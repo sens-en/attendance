@@ -252,6 +252,12 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 function showApp(name) {
   $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('logout').classList.remove('hidden');
   $('who').textContent = name;
+  // 家族はカレンダーだけ（自分と片山さんの予定）
+  if (cfg.isFamily) {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('hidden', b.dataset.tab !== 'plan'));
+    const pb = document.querySelector('.tabs button[data-tab="plan"]');
+    if (!pb.classList.contains('on')) pb.click();
+  }
 }
 function doLogin() {
   const name = $('name').value, pin = $('pin').value;
@@ -277,7 +283,7 @@ setInterval(() => { if (cfg.isAdmin && !document.hidden && !$('tab-punch').class
 function logout() { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); location.reload(); }
 
 function render(s) {
-  localStorage.setItem('attendance-state', JSON.stringify({ name: me.name, state: s, cfg: { photoRequired: cfg.photoRequired, geo: cfg.geo, isAdmin: cfg.isAdmin } }));
+  localStorage.setItem('attendance-state', JSON.stringify({ name: me.name, state: s, cfg: { photoRequired: cfg.photoRequired, geo: cfg.geo, isAdmin: cfg.isAdmin, isFamily: cfg.isFamily } }));
   $('status').textContent = s.status;
   $('photoBox').classList.toggle('hidden', s.next.indexOf('出勤') < 0 || !cfg.photoRequired);
   $('reportBox').classList.toggle('hidden', s.next.indexOf('退勤') < 0);
@@ -429,7 +435,7 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
   const staffSel = calData.isAdmin ? `<label>だれの予定</label><select id="pwho">${['全員'].concat(calData.staff).map(n => `<option ${n === (ed ? ed.name : me.name) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
   h += `<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>${ed ? '予定を修正' : 'この日に予定を入れる'}</b>
     ${staffSel}
-    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option><option ${ed && ed.kind === '撮影' ? 'selected' : ''}>撮影</option><option value="その他" ${ed && ed.kind === 'その他' ? 'selected' : ''}>その他（自由に入力）</option></select>
+    <label>種類</label><select id="pkind" onchange="togglePlanTime()">${calData.isFamily ? '<option value="その他">予定</option>' : `<option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option><option ${ed && ed.kind === '撮影' ? 'selected' : ''}>撮影</option><option value="その他" ${ed && ed.kind === 'その他' ? 'selected' : ''}>その他（自由に入力）</option>`}</select>
     <label id="palldayBox" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pallday" style="width:auto" ${ed && (ed.kind === 'その他' || ed.kind === '撮影') && !ed.start ? 'checked' : ''} onchange="togglePlanTime()"> 時間を決めない（終日）</label>
     <div class="row" id="ptime"><div><label>開始</label><input id="pstart" type="time" value="${ed && ed.start ? ed.start : '09:00'}"></div>
     <div><label>終了</label><input id="pend" type="time" value="${ed && ed.end ? ed.end : '18:00'}"></div></div>
