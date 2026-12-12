@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a73e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="出退勤">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>出退勤</title>
+<style>
+  :root { --main:#1a73e8; --ok:#188038; --warn:#e37400; --bad:#d93025; --bg:#f6f8fb; --line:#dfe3ea; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:#202124; }
+  header { background:var(--main); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:18px; margin:0; }
+  header button { background:transparent; border:1px solid #fff8; color:#fff; border-radius:6px; padding:4px 10px; font-size:13px; }
+  main { max-width:520px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:13px; color:#5f6368; margin:10px 0 4px; }
+  input, select, textarea { width:100%; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button.big { width:100%; font-size:22px; font-weight:bold; padding:22px; border:none; border-radius:14px; color:#fff; margin-top:10px; }
+  button.sub { width:100%; font-size:16px; padding:12px; border:none; border-radius:10px; color:#fff; background:var(--main); margin-top:12px; }
+  .b-出勤 { background:var(--ok); } .b-退勤 { background:var(--bad); }
+  .b-休憩開始 { background:var(--warn); } .b-休憩終了 { background:var(--main); }
+  .status { text-align:center; font-size:15px; color:#5f6368; }
+  .status b { display:block; font-size:28px; color:#202124; margin-top:4px; }
+  .clock { text-align:center; font-size:40px; font-weight:bold; letter-spacing:1px; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tabs button { flex:1; padding:10px 0; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:14px; }
+  .tabs button.on { background:var(--main); color:#fff; border-color:var(--main); }
+  .hist { font-size:14px; color:#5f6368; margin-top:10px; }
+  .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:14px; display:none; }
+  .msg.err { background:#fce8e6; color:var(--bad); display:block; }
+  .msg.ok { background:#e6f4ea; color:var(--ok); display:block; }
+  img.preview { max-width:100%; border-radius:8px; margin-top:8px; }
+  ul.list { list-style:none; padding:0; margin:0; }
+  ul.list li { border-bottom:1px solid var(--line); padding:10px 0; font-size:14px; display:flex; justify-content:space-between; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:10px; background:#eee; }
+  .pill.承認 { background:#e6f4ea; color:var(--ok); } .pill.却下 { background:#fce8e6; color:var(--bad); }
+  .row { display:flex; gap:8px; } .row > div { flex:1; }
+  .calhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .calhead b { font-size:18px; }
+  .calhead button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 14px; font-size:16px; }
+  .filter { display:flex; gap:6px; margin-bottom:8px; }
+  .filter button { flex:1; padding:6px; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:13px; }
+  .filter button.on { background:#e8f0fe; border-color:var(--main); color:var(--main); }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .dow { text-align:center; font-size:11px; color:#5f6368; padding:2px 0; }
+  .dow.sun, .day.sun .num { color:var(--bad); } .dow.sat, .day.sat .num { color:var(--main); }
+  .day { min-height:64px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:2px; font-size:10px; overflow:hidden; cursor:pointer; }
+  .day.out { background:transparent; border-color:transparent; cursor:default; }
+  .day.today { border:2px solid var(--main); }
+  .day.sel { background:#e8f0fe; }
+  .num { font-size:12px; font-weight:bold; }
+  .chip { display:block; border-radius:3px; padding:0 2px; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#fff; line-height:15px; }
+  .chip.pend { background:#fff !important; border:1px dashed; }
+  .chip.mtg { background:#fef7e0 !important; color:#202124; border-left:3px solid; border-radius:2px; }
+  .ent a { color:var(--main); word-break:break-all; }
+  .more { color:#5f6368; }
+  .legend { font-size:12px; color:#5f6368; margin-top:8px; }
+  .detail h3 { margin:0 0 8px; font-size:16px; }
+  .ent { border:1px solid var(--line); border-left-width:5px; border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:14px; }
+  .ent .acts { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+  .ent .acts button { font-size:13px; padding:5px 10px; border-radius:6px; border:1px solid var(--line); background:#fff; }
+  .ent .acts .ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .ent .acts .ng { color:var(--bad); }
+  .worked { font-size:13px; color:#5f6368; margin:4px 0 10px; }
+  .st { font-size:12px; padding:2px 8px; border-radius:10px; color:#fff; white-space:nowrap; }
+  .st.勤務中 { background:var(--ok); } .st.休憩中 { background:var(--warn); } .st.退勤済み { background:#9aa0a6; } .st.未出勤 { background:#dadce0; color:#5f6368; }
+  .hidden { display:none !important; }
+  #loadbar { position:fixed; top:0; left:0; height:3px; width:100%; background:linear-gradient(90deg,transparent,#fff,transparent); background-size:200% 100%; animation:lb 1s linear infinite; display:none; z-index:9; }
+  body.spin #loadbar { display:block; }
+  @keyframes lb { from { background-position:200% 0; } to { background-position:-200% 0; } }
+  button.big[disabled] { opacity:.6; }
+  .confirming { outline:3px solid #fbbc04; }
+</style>
+</head>
+<body>
+<div id="loadbar"></div><header><h1>出退勤</h1><button id="logout" class="hidden" onclick="logout()">ログアウト</button></header>
+<main>
+  <div id="msg" class="msg"></div>
+
+  <!-- ログイン -->
+  <section id="loginView" class="card">
+    <label>名前</label><select id="name"></select>
+    <label>PIN（4桁）</label><input id="pin" type="password" inputmode="numeric" maxlength="8">
+    <button class="sub" onclick="doLogin()">はじめる</button>
+  </section>
+
+  <section id="appView" class="hidden">
+    <div class="tabs">
+      <button data-tab="punch" class="on">打刻</button>
+      <button data-tab="plan">カレンダー</button>
+      <button data-tab="fix">修正</button>
+      <button data-tab="month">今月</button>
+    </div>
+
+    <!-- 打刻 -->
+    <div id="tab-punch">
+      <div class="card hidden" id="nowCard">
+        <div class="calhead"><b style="font-size:16px">いまの勤務状況</b><button onclick="loadNow()">更新</button></div>
+        <ul class="list" id="nowList"></ul>
+      </div>
+      <div class="card">
+        <div class="clock" id="clock">--:--</div>
+        <div class="status"><span id="who"></span>さんの状態<b id="status">-</b></div>
+        <div id="photoBox" class="hidden">
+          <label>開始前の写真</label>
+          <input id="photo" type="file" accept="image/*" capture="environment">
+          <img id="preview" class="preview hidden">
+        </div>
+        <div id="reportBox" class="hidden">
+          <label>ひとこと日報（任意）</label>
+          <textarea id="report" rows="2" placeholder="今日やったこと"></textarea>
+        </div>
+        <div id="buttons"></div>
+        <div class="hist" id="hist"></div>
+      </div>
+    </div>
+
+    <!-- カレンダー -->
+    <div id="tab-plan" class="hidden">
+      <div class="card">
+        <div class="calhead"><button onclick="moveMonth(-1)">‹</button><b id="calTitle"></b><button onclick="moveMonth(1)">›</button></div>
+        <div class="filter"><button id="fAll" class="on" onclick="setFilter('all')">全員</button><button id="fMe" onclick="setFilter('me')">自分だけ</button></div>
+        <div class="grid" id="grid"></div>
+        <div class="legend">■ 勤務　<span style="color:var(--bad)">■</span> 休み　<span style="color:#f9ab00">■</span> 打ち合わせ　日付をタップで詳細・入力</div>
+      </div>
+      <div class="card detail" id="detail"></div>
+    </div>
+
+    <!-- 修正申請 -->
+    <div id="tab-fix" class="hidden">
+      <div class="card">
+        <label>日付</label><input id="fdate" type="date">
+        <label>種別</label>
+        <select id="fact"><option>出勤</option><option>休憩開始</option><option>休憩終了</option><option>退勤</option></select>
+        <label>正しい時刻</label><input id="ftime" type="time">
+        <div class="hist">夜勤で日付をまたいだときは、出勤した日の日付で申請してください（例：15日22時出勤→翌2時退勤なら、日付は15日・時刻は02:00）</div>
+        <label>理由</label><input id="freason" placeholder="例：退勤を押し忘れた">
+        <button class="sub" onclick="sendFix()">修正を申請する</button>
+      </div>
+    </div>
+
+    <!-- 今月 -->
+    <div id="tab-month" class="hidden">
+      <div class="card status">今月の出勤<b id="mdays">-</b><br>今月の実働<b id="mhours">-</b></div>
+    </div>
+  </section>
+</main>
+
+<script>
+let me = JSON.parse(localStorage.getItem('attendance-me') || 'null');
+let cfg = {}, photoData = null;
+
+const $ = id => document.getElementById(id);
+function show(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (ok) setTimeout(() => m.className = 'msg', 3000); }
+window.onerror = (m) => { busy = 0; setBusy(0); show('エラー: ' + m); };
+window.onunhandledrejection = (e) => { busy = 0; setBusy(0); show('エラー: ' + (e.reason && e.reason.message || e.reason)); };
+let busy = 0;
+function setBusy(k) { busy = Math.max(0, busy + k); document.body.classList.toggle('spin', busy > 0); }
+// 記録はGoogle（Apps Script）に送る
+const API = 'https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec';
+async function call(fn, ...args) {
+  setBusy(1);
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit', redirect: 'follow' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j.data;
+  } catch (e) {
+    const err = e instanceof TypeError ? new Error('通信できませんでした。電波の良い所でもう一度お試しください') : e;
+    show(err.message); throw err;
+  } finally { setBusy(-1); }
+}
+// 2回タップで確定（スマホではブラウザの確認ダイアログが出ないことがあるため）
+function twoTap(el, label, fn) {
+  if (!el) return fn();
+  if (el.dataset.armed) { delete el.dataset.armed; el.classList.remove('confirming'); return fn(); }
+  el.dataset.armed = '1'; el.classList.add('confirming'); const orig = el.textContent; el.textContent = label;
+  setTimeout(() => { if (el.dataset.armed) { delete el.dataset.armed; el.classList.remove('confirming'); el.textContent = orig; } }, 4000);
+}
+
+setInterval(() => { const d = new Date(); $('clock').textContent = d.toTimeString().slice(0, 5); }, 1000);
+const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+$('fdate').value = today;
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['punch', 'plan', 'fix', 'month'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'plan') loadPlans();
+  if (b.dataset.tab === 'month') loadMonth();
+});
+
+function showApp(name) {
+  $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); $('logout').classList.remove('hidden');
+  $('who').textContent = name;
+}
+function doLogin() {
+  const name = $('name').value, pin = $('pin').value;
+  call('login', name, pin, today.slice(0, 7)).then(r => {
+    me = { name, pin }; cfg = r;
+    if (r.cal) { calCache[today.slice(0, 7)] = r.cal; if (calYM === today.slice(0, 7)) calData = r.cal; }
+    localStorage.setItem('attendance-me', JSON.stringify(me));
+    showApp(name);
+    render(r.state);
+    if (r.now) renderNow(r.now);
+  }).catch(() => { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); });
+}
+function renderNow(list) {
+  $('nowCard').classList.remove('hidden');
+  const order = { '勤務中': 0, '休憩中': 1, '退勤済み': 2, '未出勤': 3 };
+  $('nowList').innerHTML = list.slice().sort((a, b) => order[a.status] - order[b.status]).map(x =>
+    `<li><span><b>${esc(x.name)}</b><br><small>${x.status === '未出勤' ? (x.plan ? '今日の予定 ' + esc(x.plan) : '今日の予定なし') : (x.firstIn ? x.firstIn + ' 出勤' : '') + (x.since && x.status !== '勤務中' ? '／' + esc(x.since) + ' から' : '')}</small></span>
+      <span class="st ${esc(x.status)}">${esc(x.status)}</span></li>`).join('');
+}
+function loadNow() { if (cfg.isAdmin) call('nowStatus', me.name, me.pin).then(renderNow); }
+setInterval(() => { if (cfg.isAdmin && !document.hidden && !$('tab-punch').classList.contains('hidden')) loadNow(); }, 60000);
+function logout() { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); location.reload(); }
+
+function render(s) {
+  localStorage.setItem('attendance-state', JSON.stringify({ name: me.name, state: s, cfg: { photoRequired: cfg.photoRequired, geo: cfg.geo, isAdmin: cfg.isAdmin } }));
+  $('status').textContent = s.status;
+  $('photoBox').classList.toggle('hidden', s.next.indexOf('出勤') < 0);
+  $('reportBox').classList.toggle('hidden', s.next.indexOf('退勤') < 0);
+  $('buttons').innerHTML = (s.status === '退勤済み' ? '<p class="status">おつかれさまでした。このあと別の時間帯に働くときは、もう一度「出勤」を押してください</p>' : '')
+    + s.next.map(a => `<button class="big b-${a}" onclick="doPunch('${a}', this)">${a}</button>`).join('');
+  $('hist').textContent = s.history.map(h => h.act + ' ' + h.time).join(' ／ ');
+}
+
+$('photo').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const max = 1024, sc = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = img.width * sc; c.height = img.height * sc;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    photoData = c.toDataURL('image/jpeg', 0.7);
+    $('preview').src = photoData; $('preview').classList.remove('hidden');
+  };
+  img.src = URL.createObjectURL(f);
+};
+
+function getPos() {
+  return new Promise(res => {
+    if (!cfg.geo || !navigator.geolocation) return res({});
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => res({}), { enableHighAccuracy: true, timeout: 10000 });
+  });
+}
+
+function doPunch(action, el) {
+  if (action === '出勤' && cfg.photoRequired && !photoData) return show('開始前の写真を撮ってください');
+  if (action === '退勤') return twoTap(el, 'もう一度押すと退勤します', () => sendPunch(action, el));
+  sendPunch(action, el);
+}
+async function sendPunch(action, el) {
+  document.querySelectorAll('#buttons button').forEach(b => b.disabled = true);
+  if (el) el.textContent = action + '中…';
+  try {
+    const pos = await getPos();
+    const s = await call('punch', { name: me.name, pin: me.pin, action, photo: action === '出勤' ? photoData : null,
+      lat: pos.lat, lng: pos.lng, report: action === '退勤' ? $('report').value : '' });
+    photoData = null; $('preview').classList.add('hidden'); $('photo').value = ''; $('report').value = '';
+    show(action + 'しました', true);
+    render(s);
+    delete calCache[today.slice(0, 7)];
+  } catch (e) {
+    document.querySelectorAll('#buttons button').forEach(b => b.disabled = false);
+    if (el) el.textContent = action;
+  }
+}
+
+let calCache = {}, calYM = today.slice(0, 7), calData = null, calSel = today, calFilter = 'all', editRow = null;
+const COLORS = ['#1a73e8', '#188038', '#9334e6', '#e37400', '#00838f', '#c2185b', '#5d4037', '#3949ab'];
+function colorOf(n) { const i = (calData ? calData.staff.indexOf(n) : 0); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
+function shortName(n) { return n.slice(0, 2); }
+function hm(t) { return t ? t.replace(/^0/, '').replace(':00', '') : ''; }
+function endHm(p) { return p.end === '00:00' ? '24' : (p.end <= p.start ? '翌' : '') + hm(p.end); }
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function loadPlans() {
+  const ym = calYM;
+  if (calCache[ym]) { calData = calCache[ym]; drawCal(); }   // 前に読んだ月はすぐ表示
+  call('calendarMonth', me.name, me.pin, ym).then(d => { calCache[ym] = d; if (calYM === ym) { calData = d; drawCal(); } });
+}
+function setCal(d) { calData = d; calCache[calYM] = d; drawCal(); }
+function moveMonth(k) {
+  const [y, m] = calYM.split('-').map(Number); const d = new Date(y, m - 1 + k, 1);
+  calYM = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  calSel = calYM === today.slice(0, 7) ? today : calYM + '-01'; editRow = null; loadPlans();
+}
+function setFilter(f) { calFilter = f; $('fAll').classList.toggle('on', f === 'all'); $('fMe').classList.toggle('on', f === 'me'); drawCal(); }
+function visible(list) {
+  const l = calFilter === 'me' ? list.filter(x => x.name === me.name || x.name === '全員') : list.slice();
+  const order = { '休み希望': 0, '勤務可能': 1, '打ち合わせ': 2 };
+  return l.sort((a, b) => (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
+}
+function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '全員' ? '#5f6368' : colorOf(p.name); }
+function timeRange(p) { return p.start ? p.start + '〜' + (p.end === '00:00' ? '24:00' : (p.end <= p.start ? '翌' : '') + p.end) : ''; }
+function safeLink(u) { return /^https?:\/\//.test(u || '') ? u : ''; }
+
+function drawCal() {
+  const [y, m] = calYM.split('-').map(Number);
+  $('calTitle').textContent = y + '年' + m + '月';
+  const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
+  let h = ['日', '月', '火', '水', '木', '金', '土'].map((w, i) => `<div class="dow ${i == 0 ? 'sun' : i == 6 ? 'sat' : ''}">${w}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div class="day out"></div>';
+  for (let d = 1; d <= days; d++) {
+    const ds = calYM + '-' + String(d).padStart(2, '0'), wd = (first + d - 1) % 7;
+    const ps = visible(calData.plans.filter(p => p.date === ds && p.status !== '却下'));
+    // 勤務は1人1つのチップにまとめる（例：槇橋 9-14/21-24）
+    const merged = [];
+    ps.forEach(p => {
+      if (p.kind !== '勤務可能') return merged.push(p);
+      const m = merged.find(x => x.kind === '勤務可能' && x.name === p.name);
+      if (m) { m.ranges.push(hm(p.start) + '-' + endHm(p)); if (p.status !== '承認') m.status = p.status; }
+      else merged.push(Object.assign({}, p, { ranges: [hm(p.start) + '-' + endHm(p)] }));
+    });
+    const chips = merged.slice(0, 3).map(p => {
+      const c = pcolor(p);
+      if (p.kind === '打ち合わせ') {
+        return `<span class="chip mtg" style="border-left-color:${c}">${esc((p.name === '全員' ? '全' : shortName(p.name)) + ' ' + hm(p.start) + ' ' + (p.memo || ''))}</span>`;
+      }
+      const txt = shortName(p.name) + ' ' + (p.kind === '休み希望' ? '休' : p.ranges.join('/'));
+      return `<span class="chip ${p.status === '承認' ? '' : 'pend'}" style="${p.status === '承認' ? 'background:' + c : 'color:' + c + ';border-color:' + c}">${esc(txt)}</span>`;
+    }).join('') + (merged.length > 3 ? `<span class="more">他${merged.length - 3}件</span>` : '');
+    h += `<div class="day ${wd == 0 ? 'sun' : wd == 6 ? 'sat' : ''} ${ds === today ? 'today' : ''} ${ds === calSel ? 'sel' : ''}" onclick="pickDay('${ds}')"><div class="num">${d}</div>${chips}</div>`;
+  }
+  $('grid').innerHTML = h;
+  drawDetail();
+}
+function pickDay(ds) { calSel = ds; editRow = null; drawCal(); $('detail').scrollIntoView({ behavior: 'smooth' }); }
+
+function drawDetail() {
+  const ds = calSel, [, mm, dd] = ds.split('-');
+  const ps = visible(calData.plans.filter(p => p.date === ds));
+  const ws = visible(calData.worked.filter(w => w.date === ds));
+  let h = `<h3>${Number(mm)}月${Number(dd)}日の予定</h3>`;
+  h += ps.map(p => {
+    const c = pcolor(p);
+    const canEdit = p.mine || calData.isAdmin;
+    if (p.kind === '打ち合わせ') {
+      const lk = safeLink(p.link);
+      return `<div class="ent" style="border-left-color:${c};background:#fffbeb"><b>${esc(p.memo)}</b>　${timeRange(p)}<br><small>${esc(p.name)}</small>
+        ${lk ? '<br><a href="' + esc(lk) + '" target="_blank" rel="noopener">参加リンクを開く</a>' : ''}
+        ${canEdit ? '<div class="acts"><button onclick="startEdit(' + p.row + ')">修正</button><button class="ng" onclick="delPlan(' + p.row + ', this)">削除</button></div>' : ''}</div>`;
+    }
+    let acts = '';
+    if (canEdit) acts += `<button onclick="startEdit(${p.row})">修正</button><button class="ng" onclick="delPlan(${p.row}, this)">削除</button>`;
+    return `<div class="ent" style="border-left-color:${c}"><b>${esc(p.name)}</b>　${esc(p.kind)}${p.start ? '　' + timeRange(p) : ''}
+${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
+      ${acts ? '<div class="acts">' + acts + '</div>' : ''}</div>`;
+  }).join('') || '<p class="worked">予定はまだありません</p>';
+  if (ws.length) h += '<div class="worked"><b>実績</b><br>' + ws.map(w => `${esc(w.name)}：${esc(w.span || ((w.in || '?') + '〜' + (w.out || '?')))}${w.hours ? '（' + w.hours + 'h）' : ''}${w.warn ? ' ⚠' + esc(w.warn) : ''}`).join('<br>') + '</div>';
+
+  const ed = editRow ? calData.plans.find(p => p.row === editRow) : null;
+  const staffSel = calData.isAdmin ? `<label>だれの予定</label><select id="pwho">${['全員'].concat(calData.staff).map(n => `<option ${n === (ed ? ed.name : me.name) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
+  h += `<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>${ed ? '予定を修正' : 'この日に予定を入れる'}</b>
+    ${staffSel}
+    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option></select>
+    <div class="row" id="ptime"><div><label>開始</label><input id="pstart" type="time" value="${ed && ed.start ? ed.start : '09:00'}"></div>
+    <div><label>終了</label><input id="pend" type="time" value="${ed && ed.end ? ed.end : '18:00'}"></div></div>
+    <div class="row hidden" id="ptime2"><div><label>開始（2つ目）</label><input id="pstart2" type="time" value="21:00"></div>
+    <div><label>終了（2つ目）</label><input id="pend2" type="time" value="00:00"></div></div>
+    ${ed ? '' : '<a href="javascript:void(0)" id="addRange" onclick="toggleRange2()" style="font-size:13px;color:var(--main)">＋ 時間帯をもう1つ追加（例：9〜14時と21〜24時）</a>'}
+    <div class="worked">終了を開始より早い時刻にすると「翌日」の終了になります（例：22:00〜06:00）。24時は 00:00 で入れてください</div>
+    <label id="pmemoLabel">メモ（任意）</label><input id="pmemo" value="${ed ? esc(ed.memo) : ''}">
+    <div id="plinkBox"><label>参加リンク（任意・ZOOMなど）</label><input id="plink" type="url" placeholder="https://zoom.us/j/..." value="${ed ? esc(ed.link || '') : ''}"></div>
+    <button class="sub" onclick="sendPlan()">${ed ? '修正する' : '登録する'}</button>
+    ${ed ? '<button class="sub" style="background:#9aa0a6" onclick="editRow=null;drawDetail()">やめる</button>' : ''}</div>`;
+  $('detail').innerHTML = h;
+  togglePlanTime();
+}
+function togglePlanTime() {
+  const k = $('pkind'); if (!k) return;
+  const mtg = k.value === '打ち合わせ';
+  $('ptime').classList.toggle('hidden', k.value === '休み希望');
+  const ar = $('addRange'); if (ar) ar.classList.toggle('hidden', k.value !== '勤務可能');
+  if (k.value !== '勤務可能' && $('ptime2')) $('ptime2').classList.add('hidden');
+  $('plinkBox').classList.toggle('hidden', !mtg);
+  $('pmemoLabel').textContent = mtg ? '内容（例：ZOOM 〇〇社と定例）' : 'メモ（任意）';
+  if (mtg && !editRow && $('pstart').value === '09:00' && $('pend').value === '18:00') { $('pstart').value = '10:00'; $('pend').value = '11:00'; }
+  const who = $('pwho'); if (who && !mtg && who.value === '全員') who.value = me.name;
+}
+function startEdit(row) { editRow = row; drawDetail(); }
+function toggleRange2() { const r = $('ptime2'); r.classList.toggle('hidden'); $('addRange').textContent = r.classList.contains('hidden') ? '＋ 時間帯をもう1つ追加（例：9〜14時と21〜24時）' : '－ 2つ目の時間帯をやめる'; }
+function sendPlan() {
+  const kind = $('pkind').value;
+  const base = { name: me.name, pin: me.pin, row: editRow, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
+    memo: $('pmemo').value, link: kind === '打ち合わせ' ? $('plink').value : '' };
+  const first = Object.assign({}, base, { start: kind !== '休み希望' ? $('pstart').value : '', end: kind !== '休み希望' ? $('pend').value : '' });
+  const two = kind === '勤務可能' && !editRow && $('ptime2') && !$('ptime2').classList.contains('hidden');
+  const done = d => { editRow = null; setCal(d); show('登録しました', true); };
+  call('savePlan', first).then(d => two
+    ? call('savePlan', Object.assign({}, base, { row: null, start: $('pstart2').value, end: $('pend2').value })).then(done)
+    : done(d));
+}
+function delPlan(row, el) { twoTap(el, 'もう一度押すと削除', () => call('deletePlan', me.name, me.pin, row).then(d => { setCal(d); show('削除しました', true); })); }
+function decide(row, v) { call('decidePlan', me.name, me.pin, row, v).then(d => { calData = d; drawCal(); show(v + 'しました', true); }); }
+function sendFix() {
+  call('requestFix', { name: me.name, pin: me.pin, date: $('fdate').value, action: $('fact').value, time: $('ftime').value, reason: $('freason').value })
+    .then(() => { $('freason').value = ''; show('修正を申請しました。管理者の承認後に反映されます', true); });
+}
+function loadMonth() { call('myMonth', me.name, me.pin).then(r => { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; }); }
+
+// ---- 起動 ----
+function fillStaff(list) {
+  const cur = $('name').value;
+  $('name').innerHTML = list.map(n => `<option>${esc(n)}</option>`).join('');
+  if (cur && list.indexOf(cur) >= 0) $('name').value = cur;
+  if (me && list.indexOf(me.name) >= 0) $('name').value = me.name;
+}
+fillStaff(JSON.parse(localStorage.getItem('attendance-staff') || (me ? JSON.stringify([me.name]) : '[]')));
+call('getStaffNames').then(list => { localStorage.setItem('attendance-staff', JSON.stringify(list)); fillStaff(list); });
+if (me) {
+  $('name').value = me.name; $('pin').value = me.pin;
+  // 前回の状態をすぐ表示して、裏で最新に更新する
+  const cached = JSON.parse(localStorage.getItem('attendance-state') || 'null');
+  if (cached && cached.name === me.name) { cfg = cached.cfg; showApp(me.name); render(cached.state); }
+  doLogin();
+}
+</script>
+</body>
+</html>
