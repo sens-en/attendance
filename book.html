@@ -45,10 +45,12 @@
   </div>
 
   <div class="card done hidden" id="done"></div>
+  <div class="card hidden" id="cancelBox"></div>
 </main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec';
-const token = new URLSearchParams(location.search).get('t') || '';
+const qs = new URLSearchParams(location.search);
+const token = qs.get('t') || '', code = qs.get('c') || '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let data = null, pick = null;
@@ -88,11 +90,36 @@ function book() {
     .then(r => {
       $('list').classList.add('hidden'); $('form').classList.add('hidden'); $('lead').classList.add('hidden');
       $('done').classList.remove('hidden');
-      $('done').innerHTML = `予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b><span class="muted">当日お会いできるのを楽しみにしています。<br>ご変更・キャンセルはご連絡ください。</span>`;
+      $('done').innerHTML = `予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b><span class="muted">当日お会いできるのを楽しみにしています。</span>
+        <div style="text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px"><span class="muted">キャンセルする場合は、下のURLから手続きできます。このURLを保存しておいてください${/@/.test($('contact').value) ? '（入力いただいたメールにもお送りしました）' : ''}。</span>
+        <input readonly value="${esc(r.cancelUrl)}" onclick="this.select()" style="margin-top:8px;font-size:13px">
+        <button class="sub" style="background:#5f6368" onclick="copyUrl(this, '${esc(r.cancelUrl)}')">キャンセル用URLをコピー</button></div>`;
     })
     .catch(e => { err(e.message); $('send').disabled = false; $('send').textContent = 'この時間で予約する'; if (/埋まって/.test(e.message)) { pick = null; $('form').classList.add('hidden'); load(); } });
 }
-load();
+function copyUrl(b, u) { navigator.clipboard.writeText(u).then(() => { b.textContent = 'コピーしました'; }, () => {}); }
+
+// キャンセル用URLで開いたとき
+function loadCancel() {
+  $('list').classList.add('hidden'); $('lead').classList.add('hidden');
+  $('title').textContent = 'ご予約の確認・キャンセル';
+  call('bookInfo', { token, code }).then(x => {
+    const when = fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end;
+    $('cancelBox').classList.remove('hidden');
+    if (x.cancelled) { $('cancelBox').innerHTML = `<b>${esc(when)}</b><p>このご予約はキャンセル済みです。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`; return; }
+    if (x.past) { $('cancelBox').innerHTML = `<b>${esc(when)}</b><p class="muted">開始時刻を過ぎているため、ここからはキャンセルできません。</p>`; return; }
+    $('cancelBox').innerHTML = `<span class="muted">${esc(x.guest)} 様のご予約</span><br><b style="font-size:18px">${esc(when)}</b>
+      <button class="sub" style="background:var(--bad)" id="cbtn" onclick="doCancel(this)">この予約をキャンセルする</button>`;
+  }).catch(e => err(e.message));
+}
+function doCancel(b) {
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'もう一度押すとキャンセルします'; return; }
+  b.disabled = true; b.textContent = 'キャンセルしています…';
+  call('bookCancel', { token, code }).then(x => {
+    $('cancelBox').innerHTML = `<b>${esc(fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end)}</b><p>キャンセルしました。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`;
+  }).catch(e => { err(e.message); b.disabled = false; b.textContent = 'この予約をキャンセルする'; delete b.dataset.armed; });
+}
+if (code) loadCancel(); else load();
 </script>
 </body>
 </html>
