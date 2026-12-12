@@ -454,10 +454,11 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
 }
 function togglePlanTime() {
   const k = $('pkind'); if (!k) return;
-  const free = k.value === 'その他', shoot = k.value === '撮影' || k.value === '日勤';
+  const day = k.value === '日勤'; // 日勤は時間なし（終日）で入れる
+  const free = k.value === 'その他', shoot = k.value === '撮影';
   const mtg = k.value === '打ち合わせ' || free;
   $('palldayBox').classList.toggle('hidden', !free && !shoot);
-  $('ptime').classList.toggle('hidden', k.value === '休み希望' || ((free || shoot) && $('pallday').checked));
+  $('ptime').classList.toggle('hidden', day || k.value === '休み希望' || ((free || shoot) && $('pallday').checked));
   const ar = $('addRange'); if (ar) ar.classList.toggle('hidden', k.value !== '勤務可能');
   if (k.value !== '勤務可能' && $('ptime2')) $('ptime2').classList.add('hidden');
   $('plinkBox').classList.toggle('hidden', !mtg);
@@ -471,7 +472,7 @@ function sendPlan() {
   const kind = $('pkind').value;
   const base = { name: me.name, pin: me.pin, row: editRow, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
     memo: $('pmemo').value, link: (kind === '打ち合わせ' || kind === 'その他') ? $('plink').value : '' };
-  const noTime = kind === '休み希望' || ((kind === 'その他' || kind === '撮影' || kind === '日勤') && $('pallday').checked);
+  const noTime = kind === '休み希望' || kind === '日勤' || ((kind === 'その他' || kind === '撮影') && $('pallday').checked);
   const first = Object.assign({}, base, { start: noTime ? '' : $('pstart').value, end: noTime ? '' : $('pend').value });
   const two = kind === '勤務可能' && !editRow && $('ptime2') && !$('ptime2').classList.contains('hidden');
   const done = d => { editRow = null; setCal(d); show('登録しました', true); };
