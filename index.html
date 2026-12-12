@@ -98,7 +98,7 @@
       <button data-tab="plan">カレンダー</button>
       <button data-tab="todo">ToDo・日報</button>
       <button data-tab="fix">修正</button>
-      <button data-tab="month">今月</button>
+      <button data-tab="month">マイページ</button>
     </div>
 
     <!-- 打刻 -->
@@ -179,6 +179,23 @@
     <!-- 今月 -->
     <div id="tab-month" class="hidden">
       <div class="card status">今月の出勤<b id="mdays">-</b><br>今月の実働<b id="mhours">-</b></div>
+      <div class="card">
+        <b style="font-size:16px" id="pfTitle">自分のプロフィール</b>
+        <label>誕生日</label><input id="pfBirth" type="date">
+        <label>住所</label><input id="pfAddr" placeholder="例：岡山県岡山市北区〇〇 1-2-3">
+        <label>電話番号</label><input id="pfTel" type="tel" inputmode="tel" placeholder="例：090-1234-5678">
+        <button class="sub" onclick="saveProfile()">保存する</button>
+        <button class="sub hidden" id="pfCancel" style="background:#9aa0a6" onclick="editProfile(null)">自分のプロフィールに戻る</button>
+        <p style="color:#5f6368;font-size:12px;margin:8px 0 0">住所と電話番号は、本人と片山さんだけが見られます。誕生日の朝にLINEでお祝いの通知が届きます。</p>
+      </div>
+      <div class="card hidden" id="rosterCard">
+        <b style="font-size:16px">みんなのプロフィール</b>
+        <ul class="list" id="roster"></ul>
+      </div>
+      <div class="card">
+        <b style="font-size:16px">会社概要</b>
+        <ul class="list" id="company"></ul>
+      </div>
     </div>
   </section>
 </main>
@@ -522,7 +539,36 @@ function saveReport() {
     .then(d => { drawReport(d); show('日報を保存しました', true); });
 }
 
-function loadMonth() { call('myMonth', me.name, me.pin).then(r => { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; }); }
+function loadMonth() {
+  call('myMonth', me.name, me.pin).then(r => { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; });
+  if (info) drawInfo();
+  call('infoGet', me.name, me.pin).then(d => { info = d; drawInfo(); });
+}
+// ---- マイページ: プロフィール・名簿・会社概要 ----
+let info = null, pfTarget = null;
+function fmtBirth(b) { if (!b) return '未入力'; const [y, m, d] = b.split('-'); return Number(m) + '月' + Number(d) + '日（' + y + '年）'; }
+function drawInfo() {
+  editProfile(pfTarget, true);
+  $('company').innerHTML = info.company.map(c => {
+    const lk = /^(https?:|tel:)/.test(c.link) ? c.link : '';
+    return `<li style="display:block"><b>${esc(c.label)}</b><br><span style="font-size:14px">${lk ? `<a href="${esc(lk)}" ${lk.startsWith('tel:') ? '' : 'target="_blank" rel="noopener"'}>${esc(c.text)}</a>` : esc(c.text)}</span></li>`;
+  }).join('');
+  $('rosterCard').classList.toggle('hidden', !info.all);
+  if (info.all) $('roster').innerHTML = info.all.map(p => `<li><span><b>${esc(p.name)}</b><br><small>🎂 ${esc(fmtBirth(p.birthday))}<br>📞 ${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : '未入力'}<br>🏠 ${esc(p.address || '未入力')}</small></span>
+      <button onclick="editProfile('${esc(p.name)}')">編集</button></li>`).join('');
+}
+function editProfile(target, keep) {
+  pfTarget = target && target !== me.name ? target : null;
+  const p = pfTarget ? info.all.find(x => x.name === pfTarget) : info.me;
+  $('pfTitle').textContent = pfTarget ? pfTarget + 'さんのプロフィール' : '自分のプロフィール';
+  $('pfBirth').value = p.birthday; $('pfAddr').value = p.address; $('pfTel').value = p.phone;
+  $('pfCancel').classList.toggle('hidden', !pfTarget);
+  if (!keep) $('pfTitle').scrollIntoView({ behavior: 'smooth' });
+}
+function saveProfile() {
+  call('profileSave', { name: me.name, pin: me.pin, target: pfTarget || '', birthday: $('pfBirth').value, address: $('pfAddr').value.trim(), phone: $('pfTel').value.trim() })
+    .then(d => { info = d; drawInfo(); show('保存しました', true); });
+}
 
 // ---- 起動 ----
 function fillStaff(list) {
