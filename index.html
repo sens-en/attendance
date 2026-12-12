@@ -29,7 +29,7 @@
   .status b { display:block; font-size:28px; color:#202124; margin-top:4px; }
   .clock { text-align:center; font-size:40px; font-weight:bold; letter-spacing:1px; }
   .tabs { display:flex; gap:6px; margin-bottom:14px; }
-  .tabs button { flex:1; padding:10px 0; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:14px; }
+  .tabs button { flex:1; padding:10px 0; white-space:nowrap; font-size:13px !important; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:14px; }
   .tabs button.on { background:var(--main); color:#fff; border-color:var(--main); }
   .hist { font-size:14px; color:#5f6368; margin-top:10px; }
   .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; font-size:14px; display:none; }
@@ -59,6 +59,7 @@
   .chip.pend { background:#fff !important; border:1px dashed; }
   .chip.mtg { background:#fef7e0 !important; color:#202124; border-left:3px solid; border-radius:2px; }
   .ent a { color:var(--main); word-break:break-all; }
+  .chip.mtg.free { background:#f3e8fd !important; }
   .more { color:#5f6368; }
   .legend { font-size:12px; color:#5f6368; margin-top:8px; }
   .detail h3 { margin:0 0 8px; font-size:16px; }
@@ -94,6 +95,7 @@
     <div class="tabs">
       <button data-tab="punch" class="on">打刻</button>
       <button data-tab="plan">カレンダー</button>
+      <button data-tab="todo">ToDo・日報</button>
       <button data-tab="fix">修正</button>
       <button data-tab="month">今月</button>
     </div>
@@ -127,9 +129,32 @@
         <div class="calhead"><button onclick="moveMonth(-1)">‹</button><b id="calTitle"></b><button onclick="moveMonth(1)">›</button></div>
         <div class="filter"><button id="fAll" class="on" onclick="setFilter('all')">全員</button><button id="fMe" onclick="setFilter('me')">自分だけ</button></div>
         <div class="grid" id="grid"></div>
-        <div class="legend">■ 勤務　<span style="color:var(--bad)">■</span> 休み　<span style="color:#f9ab00">■</span> 打ち合わせ　日付をタップで詳細・入力</div>
+        <div class="legend">■ 勤務　<span style="color:var(--bad)">■</span> 休み　<span style="color:#f9ab00">■</span> 打ち合わせ　<span style="color:#9334e6">■</span> その他　日付をタップで詳細・入力</div>
       </div>
       <div class="card detail" id="detail"></div>
+    </div>
+
+    <!-- ToDo・日報 -->
+    <div id="tab-todo" class="hidden">
+      <div class="card">
+        <div class="calhead"><b style="font-size:16px">ToDo</b>
+          <span class="filter" style="margin:0;flex:0 0 auto"><button id="tdOpen" class="on" onclick="setTodoView('open')">未完了</button><button id="tdDone" onclick="setTodoView('done')">完了</button></span></div>
+        <div id="todoWhoBox" class="hidden"><select id="todoWho" onchange="drawTodo()"></select></div>
+        <ul class="list" id="todoList"></ul>
+        <label>新しいToDo</label><input id="tdText" placeholder="例：見積書を送る">
+        <div class="row"><div><label>期限（任意）</label><input id="tdDue" type="date"></div>
+        <div id="tdForBox" class="hidden"><label>だれのToDo</label><select id="tdFor"></select></div></div>
+        <button class="sub" onclick="addTodo()">追加する</button>
+      </div>
+      <div class="card">
+        <div class="calhead"><b style="font-size:16px">日報</b><input id="rpDate" type="date" style="width:auto" onchange="loadReport()"></div>
+        <label>やったこと</label><textarea id="rpDone" rows="3"></textarea>
+        <label>明日やること</label><textarea id="rpNext" rows="2"></textarea>
+        <label>メモ・共有したいこと（任意）</label><textarea id="rpMemo" rows="2"></textarea>
+        <button class="sub" onclick="saveReport()">日報を保存</button>
+        <div class="hist" id="rpSaved"></div>
+      </div>
+      <div class="card"><b id="rpListTitle">最近の日報</b><div id="rpList"></div></div>
     </div>
 
     <!-- 修正申請 -->
@@ -139,9 +164,10 @@
         <label>種別</label>
         <select id="fact"><option>出勤</option><option>休憩開始</option><option>休憩終了</option><option>退勤</option></select>
         <label>正しい時刻</label><input id="ftime" type="time">
-        <div class="hist">夜勤で日付をまたいだときは、出勤した日の日付で申請してください（例：15日22時出勤→翌2時退勤なら、日付は15日・時刻は02:00）</div>
+        <div class="hist">夜勤で日付をまたいだときは、出勤した日の日付で入れてください（例：15日22時出勤→翌2時退勤なら、日付は15日・時刻は02:00）</div>
         <label>理由</label><input id="freason" placeholder="例：退勤を押し忘れた">
-        <button class="sub" onclick="sendFix()">修正を申請する</button>
+        <button class="sub" onclick="sendFix()">打刻を修正する</button>
+        <div class="hist">修正はすぐ反映されます。元の打刻と修正の記録はスプレッドシートに残ります。</div>
       </div>
     </div>
 
@@ -190,7 +216,8 @@ $('fdate').value = today;
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['punch', 'plan', 'fix', 'month'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['punch', 'plan', 'todo', 'fix', 'month'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  if (b.dataset.tab === 'todo') { loadTodo(); loadReport(); }
   if (b.dataset.tab === 'plan') loadPlans();
   if (b.dataset.tab === 'month') loadMonth();
 });
@@ -296,7 +323,7 @@ function moveMonth(k) {
 function setFilter(f) { calFilter = f; $('fAll').classList.toggle('on', f === 'all'); $('fMe').classList.toggle('on', f === 'me'); drawCal(); }
 function visible(list) {
   const l = calFilter === 'me' ? list.filter(x => x.name === me.name || x.name === '全員') : list.slice();
-  const order = { '休み希望': 0, '勤務可能': 1, '打ち合わせ': 2 };
+  const order = { '休み希望': 0, '勤務可能': 1, '打ち合わせ': 2, 'その他': 3 };
   return l.sort((a, b) => (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
 }
 function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '全員' ? '#5f6368' : colorOf(p.name); }
@@ -322,8 +349,8 @@ function drawCal() {
     });
     const chips = merged.slice(0, 3).map(p => {
       const c = pcolor(p);
-      if (p.kind === '打ち合わせ') {
-        return `<span class="chip mtg" style="border-left-color:${c}">${esc((p.name === '全員' ? '全' : shortName(p.name)) + ' ' + hm(p.start) + ' ' + (p.memo || ''))}</span>`;
+      if (p.kind === '打ち合わせ' || p.kind === 'その他') {
+        return `<span class="chip mtg ${p.kind === 'その他' ? 'free' : ''}" style="border-left-color:${c}">${esc((p.name === '全員' ? '全' : shortName(p.name)) + ' ' + (p.start ? hm(p.start) + ' ' : '') + (p.memo || ''))}</span>`;
       }
       const txt = shortName(p.name) + ' ' + (p.kind === '休み希望' ? '休' : p.ranges.join('/'));
       return `<span class="chip ${p.status === '承認' ? '' : 'pend'}" style="${p.status === '承認' ? 'background:' + c : 'color:' + c + ';border-color:' + c}">${esc(txt)}</span>`;
@@ -343,9 +370,9 @@ function drawDetail() {
   h += ps.map(p => {
     const c = pcolor(p);
     const canEdit = p.mine || calData.isAdmin;
-    if (p.kind === '打ち合わせ') {
+    if (p.kind === '打ち合わせ' || p.kind === 'その他') {
       const lk = safeLink(p.link);
-      return `<div class="ent" style="border-left-color:${c};background:#fffbeb"><b>${esc(p.memo)}</b>　${timeRange(p)}<br><small>${esc(p.name)}</small>
+      return `<div class="ent" style="border-left-color:${c};background:${p.kind === 'その他' ? '#f3e8fd' : '#fffbeb'}"><b>${esc(p.memo)}</b>　${p.start ? timeRange(p) : '終日'}<br><small>${esc(p.name)}</small>
         ${lk ? '<br><a href="' + esc(lk) + '" target="_blank" rel="noopener">参加リンクを開く</a>' : ''}
         ${canEdit ? '<div class="acts"><button onclick="startEdit(' + p.row + ')">修正</button><button class="ng" onclick="delPlan(' + p.row + ', this)">削除</button></div>' : ''}</div>`;
     }
@@ -361,7 +388,8 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
   const staffSel = calData.isAdmin ? `<label>だれの予定</label><select id="pwho">${['全員'].concat(calData.staff).map(n => `<option ${n === (ed ? ed.name : me.name) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
   h += `<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>${ed ? '予定を修正' : 'この日に予定を入れる'}</b>
     ${staffSel}
-    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option></select>
+    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option><option value="その他" ${ed && ed.kind === 'その他' ? 'selected' : ''}>その他（自由に入力）</option></select>
+    <label id="palldayBox" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pallday" style="width:auto" ${ed && ed.kind === 'その他' && !ed.start ? 'checked' : ''} onchange="togglePlanTime()"> 時間を決めない（終日）</label>
     <div class="row" id="ptime"><div><label>開始</label><input id="pstart" type="time" value="${ed && ed.start ? ed.start : '09:00'}"></div>
     <div><label>終了</label><input id="pend" type="time" value="${ed && ed.end ? ed.end : '18:00'}"></div></div>
     <div class="row hidden" id="ptime2"><div><label>開始（2つ目）</label><input id="pstart2" type="time" value="21:00"></div>
@@ -377,12 +405,14 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
 }
 function togglePlanTime() {
   const k = $('pkind'); if (!k) return;
-  const mtg = k.value === '打ち合わせ';
-  $('ptime').classList.toggle('hidden', k.value === '休み希望');
+  const free = k.value === 'その他';
+  const mtg = k.value === '打ち合わせ' || free;
+  $('palldayBox').classList.toggle('hidden', !free);
+  $('ptime').classList.toggle('hidden', k.value === '休み希望' || (free && $('pallday').checked));
   const ar = $('addRange'); if (ar) ar.classList.toggle('hidden', k.value !== '勤務可能');
   if (k.value !== '勤務可能' && $('ptime2')) $('ptime2').classList.add('hidden');
   $('plinkBox').classList.toggle('hidden', !mtg);
-  $('pmemoLabel').textContent = mtg ? '内容（例：ZOOM 〇〇社と定例）' : 'メモ（任意）';
+  $('pmemoLabel').textContent = free ? '内容（自由に入力。例：病院、研修、現場〇〇）' : mtg ? '内容（例：ZOOM 〇〇社と定例）' : 'メモ（任意）';
   if (mtg && !editRow && $('pstart').value === '09:00' && $('pend').value === '18:00') { $('pstart').value = '10:00'; $('pend').value = '11:00'; }
   const who = $('pwho'); if (who && !mtg && who.value === '全員') who.value = me.name;
 }
@@ -391,8 +421,9 @@ function toggleRange2() { const r = $('ptime2'); r.classList.toggle('hidden'); $
 function sendPlan() {
   const kind = $('pkind').value;
   const base = { name: me.name, pin: me.pin, row: editRow, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
-    memo: $('pmemo').value, link: kind === '打ち合わせ' ? $('plink').value : '' };
-  const first = Object.assign({}, base, { start: kind !== '休み希望' ? $('pstart').value : '', end: kind !== '休み希望' ? $('pend').value : '' });
+    memo: $('pmemo').value, link: (kind === '打ち合わせ' || kind === 'その他') ? $('plink').value : '' };
+  const noTime = kind === '休み希望' || (kind === 'その他' && $('pallday').checked);
+  const first = Object.assign({}, base, { start: noTime ? '' : $('pstart').value, end: noTime ? '' : $('pend').value });
   const two = kind === '勤務可能' && !editRow && $('ptime2') && !$('ptime2').classList.contains('hidden');
   const done = d => { editRow = null; setCal(d); show('登録しました', true); };
   call('savePlan', first).then(d => two
@@ -403,8 +434,67 @@ function delPlan(row, el) { twoTap(el, 'もう一度押すと削除', () => call
 function decide(row, v) { call('decidePlan', me.name, me.pin, row, v).then(d => { calData = d; drawCal(); show(v + 'しました', true); }); }
 function sendFix() {
   call('requestFix', { name: me.name, pin: me.pin, date: $('fdate').value, action: $('fact').value, time: $('ftime').value, reason: $('freason').value })
-    .then(() => { $('freason').value = ''; show('修正を申請しました。管理者の承認後に反映されます', true); });
+    .then(s => { $('freason').value = ''; show('修正しました', true); render(s); calCache = {}; });
 }
+// ---- ToDo ----
+let todoData = null, todoView = 'open';
+function setTodoView(v) { todoView = v; $('tdOpen').classList.toggle('on', v === 'open'); $('tdDone').classList.toggle('on', v === 'done'); drawTodo(); }
+function loadTodo() {
+  if (todoData) drawTodo();
+  call('todoList', me.name, me.pin).then(d => { todoData = d; setupTodoSelects(); drawTodo(); });
+}
+function setupTodoSelects() {
+  if (!todoData.isAdmin || $('todoWho').options.length) return;
+  $('todoWhoBox').classList.remove('hidden'); $('tdForBox').classList.remove('hidden');
+  $('todoWho').innerHTML = ['全員分', '全員'].concat(todoData.staff).map(n => `<option>${esc(n)}</option>`).join('');
+  $('tdFor').innerHTML = [me.name, '全員'].concat(todoData.staff.filter(n => n !== me.name)).map(n => `<option>${esc(n)}</option>`).join('');
+}
+function drawTodo() {
+  const who = todoData.isAdmin ? $('todoWho').value : '';
+  let l = todoData.list.filter(t => (todoView === 'done') === t.done);
+  if (who && who !== '全員分') l = l.filter(t => t.name === who);
+  l.sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1);
+  $('todoList').innerHTML = l.map(t => {
+    const late = !t.done && t.due && t.due < today;
+    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" ${t.done ? 'checked' : ''} onchange="toggleTodo('${t.id}')">
+      <span><span style="${t.done ? 'text-decoration:line-through;color:#9aa0a6' : ''}">${esc(t.text)}</span><br>
+      <small style="color:${late ? 'var(--bad)' : '#5f6368'}">${t.due ? '期限 ' + t.due.slice(5).replace('-', '/') + (late ? '（過ぎています）' : '') : ''}${t.name !== me.name ? '　' + esc(t.name) : ''}${t.done && t.doneAt ? '　完了 ' + t.doneAt : ''}</small></span></span>
+      <button class="ng" style="border:none;background:none;color:var(--bad);font-size:13px" onclick="delTodo('${t.id}', this)">削除</button></li>`;
+  }).join('') || `<li><span style="color:#5f6368">${todoView === 'done' ? '完了したToDoはありません' : 'ToDoはありません'}</span></li>`;
+}
+function addTodo() {
+  const text = $('tdText').value.trim(); if (!text) return show('内容を入れてください');
+  call('todoSave', { name: me.name, pin: me.pin, text, due: $('tdDue').value, forName: todoData && todoData.isAdmin ? $('tdFor').value : '' })
+    .then(d => { todoData = d; $('tdText').value = ''; $('tdDue').value = ''; drawTodo(); show('追加しました', true); });
+}
+function toggleTodo(id) { call('todoToggle', me.name, me.pin, id).then(d => { todoData = d; drawTodo(); }); }
+function delTodo(id, el) { twoTap(el, 'もう一度で削除', () => call('todoDelete', me.name, me.pin, id).then(d => { todoData = d; drawTodo(); show('削除しました', true); })); }
+
+// ---- 日報 ----
+function loadReport() {
+  if (!$('rpDate').value) $('rpDate').value = today;
+  call('reportGet', me.name, me.pin, $('rpDate').value).then(drawReport);
+}
+function drawReport(d) {
+  const m = d.mine || {};
+  $('rpDone').value = m.done || ''; $('rpNext').value = m.next || ''; $('rpMemo').value = m.memo || '';
+  $('rpSaved').textContent = d.mine ? '保存済み（' + d.mine.at + '）' : '';
+  $('rpListTitle').textContent = d.isAdmin ? '最近の日報（全員）' : '最近の自分の日報';
+  const items = d.recent.map(r => ({ date: r.date, name: r.name, html:
+      (r.done ? '<div><small>やったこと</small><br>' + esc(r.done).replace(/\n/g, '<br>') + '</div>' : '') +
+      (r.next ? '<div style="margin-top:4px"><small>明日やること</small><br>' + esc(r.next).replace(/\n/g, '<br>') + '</div>' : '') +
+      (r.memo ? '<div style="margin-top:4px"><small>メモ</small><br>' + esc(r.memo).replace(/\n/g, '<br>') + '</div>' : '') }))
+    .concat(d.quick.filter(q => !d.recent.some(r => r.date === q.date && r.name === q.name))
+      .map(q => ({ date: q.date, name: q.name, html: '<div><small>退勤時のひとこと</small><br>' + esc(q.text) + '</div>' })))
+    .sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 30);
+  $('rpList').innerHTML = items.map(x => `<div class="ent" style="border-left-color:${colorOf(x.name)}"><b>${x.date.slice(5).replace('-', '/')}</b>　${esc(x.name)}${x.html}</div>`).join('')
+    || '<p class="worked">まだ日報はありません</p>';
+}
+function saveReport() {
+  call('reportSave', { name: me.name, pin: me.pin, date: $('rpDate').value || today, done: $('rpDone').value, next: $('rpNext').value, memo: $('rpMemo').value })
+    .then(d => { drawReport(d); show('日報を保存しました', true); });
+}
+
 function loadMonth() { call('myMonth', me.name, me.pin).then(r => { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; }); }
 
 // ---- 起動 ----
