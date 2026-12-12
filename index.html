@@ -61,6 +61,7 @@
   .ent a { color:var(--main); word-break:break-all; }
   .chip.mtg.free { background:#f3e8fd !important; }
   .chip.mtg.shoot { background:#e6f4ea !important; }
+  .chip.bday { background:#fce8f3 !important; color:#b31372; }
   .more { color:#5f6368; }
   .legend { font-size:12px; color:#5f6368; margin-top:8px; }
   .detail h3 { margin:0 0 8px; font-size:16px; }
@@ -327,7 +328,11 @@ async function sendPunch(action, el) {
 let calCache = {}, calYM = today.slice(0, 7), calData = null, calSel = today, calFilter = 'all', editRow = null;
 const COLORS = ['#1a73e8', '#188038', '#9334e6', '#e37400', '#00838f', '#c2185b', '#5d4037', '#3949ab'];
 function colorOf(n) { const i = (calData ? calData.staff.indexOf(n) : 0); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
-function shortName(n) { return n.slice(0, 2); }
+// カレンダーの短い名前。名字が同じ人（岸本史也・岸本知也）がいるときは下の名前にする
+function shortName(n) {
+  const s = n.slice(0, 2), staff = (calData && calData.staff) || [];
+  return staff.some(x => x !== n && x.slice(0, 2) === s) ? (n.slice(2, 4) || s) : s;
+}
 function hm(t) { return t ? t.replace(/^0/, '').replace(':00', '') : ''; }
 function endHm(p) { return p.end === '00:00' ? '24' : (p.end <= p.start ? '翌' : '') + hm(p.end); }
 function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -370,7 +375,8 @@ function drawCal() {
       if (m) { m.ranges.push(hm(p.start) + '-' + endHm(p)); if (p.status !== '承認') m.status = p.status; }
       else merged.push(Object.assign({}, p, { ranges: [hm(p.start) + '-' + endHm(p)] }));
     });
-    const chips = merged.slice(0, 3).map(p => {
+    const bds = (calData.birthdays || []).filter(b => b.md === ds.slice(5));
+    const chips = bds.map(b => `<span class="chip bday">🎂${esc(shortName(b.name))}</span>`).join('') + merged.slice(0, 3).map(p => {
       const c = pcolor(p);
       if (p.kind === '撮影') {
         return `<span class="chip mtg shoot" style="border-left-color:${c}">${esc(shortName(p.name) + ' 撮影' + (p.start ? ' ' + hm(p.start) : ''))}</span>`;
@@ -393,6 +399,7 @@ function drawDetail() {
   const ps = visible(calData.plans.filter(p => p.date === ds));
   const ws = visible(calData.worked.filter(w => w.date === ds));
   let h = `<h3>${Number(mm)}月${Number(dd)}日の予定</h3>`;
+  h += (calData.birthdays || []).filter(b => b.md === ds.slice(5)).map(b => `<div class="ent" style="border-left-color:#e52592;background:#fce8f3">🎂 <b>${esc(b.name)}さんの誕生日</b></div>`).join('');
   h += ps.map(p => {
     const c = pcolor(p);
     const canEdit = p.mine || calData.isAdmin;
