@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="出退勤">
 <link rel="manifest" href="manifest.json">
+<script>/* 家族の専用URL（?k=）では、ホーム画面に追加したときにURLごと残るように manifest を外す */ if (/[?&]k=/.test(location.search)) document.querySelector('link[rel=manifest]').remove();</script>
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>出退勤</title>
@@ -629,8 +630,21 @@ function fillStaff(list) {
   if (cur && list.indexOf(cur) >= 0) $('name').value = cur;
   if (me && list.indexOf(me.name) >= 0) $('name').value = me.name;
 }
-fillStaff(JSON.parse(localStorage.getItem('attendance-staff') || (me ? JSON.stringify([me.name]) : '[]')));
-call('getStaffNames').then(list => { localStorage.setItem('attendance-staff', JSON.stringify(list)); fillStaff(list); });
+const famKey = new URLSearchParams(location.search).get('k');
+if (famKey) {
+  // 家族: PINなし。URLの合言葉でログインする
+  if (me && me.pin === famKey) { $('name').innerHTML = `<option>${esc(me.name)}</option>`; }
+  else {
+    me = null;
+    call('keyLogin', famKey).then(name => {
+      me = { name, pin: famKey }; localStorage.setItem('attendance-me', JSON.stringify(me));
+      $('name').innerHTML = `<option>${esc(name)}</option>`; $('name').value = name; $('pin').value = famKey; doLogin();
+    });
+  }
+} else {
+  fillStaff(JSON.parse(localStorage.getItem('attendance-staff') || (me ? JSON.stringify([me.name]) : '[]')));
+  call('getStaffNames').then(list => { localStorage.setItem('attendance-staff', JSON.stringify(list)); fillStaff(list); });
+}
 if (me) {
   $('name').value = me.name; $('pin').value = me.pin;
   // 前回の状態をすぐ表示して、裏で最新に更新する
