@@ -61,6 +61,8 @@
   .ent a { color:var(--main); word-break:break-all; }
   .chip.mtg.free { background:#f3e8fd !important; }
   .chip.mtg.shoot { background:#e6f4ea !important; }
+  .mic { display:inline-block; width:auto !important; margin-top:6px; padding:7px 12px !important; border:1px solid var(--line); background:#fff; color:#202124; border-radius:16px; font-size:13px !important; }
+  .mic.on { background:#d93025; color:#fff; border-color:#d93025; }
   .chip.bday { background:#fce8f3 !important; color:#b31372; }
   .more { color:#5f6368; }
   .legend { font-size:12px; color:#5f6368; margin-top:8px; }
@@ -118,7 +120,7 @@
         </div>
         <div id="reportBox" class="hidden">
           <label>ひとこと日報（任意）</label>
-          <textarea id="report" rows="2" placeholder="今日やったこと"></textarea>
+          <textarea id="report" data-voice rows="2" placeholder="今日やったこと"></textarea>
         </div>
         <div id="buttons"></div>
         <div class="hist" id="hist"></div>
@@ -147,16 +149,16 @@
           <span class="filter" style="margin:0;flex:0 0 auto"><button id="tdOpen" class="on" onclick="setTodoView('open')">未完了</button><button id="tdDone" onclick="setTodoView('done')">完了</button></span></div>
         <div id="todoWhoBox" class="hidden"><select id="todoWho" onchange="drawTodo()"></select></div>
         <ul class="list" id="todoList"></ul>
-        <label>新しいToDo</label><input id="tdText" placeholder="例：見積書を送る">
+        <label>新しいToDo</label><input id="tdText" data-voice placeholder="例：見積書を送る">
         <div class="row"><div><label>期限（任意）</label><input id="tdDue" type="date"></div>
         <div id="tdForBox" class="hidden"><label>だれのToDo</label><select id="tdFor"></select></div></div>
         <button class="sub" onclick="addTodo()">追加する</button>
       </div>
       <div class="card">
         <div class="calhead"><b style="font-size:16px">日報</b><input id="rpDate" type="date" style="width:auto" onchange="loadReport()"></div>
-        <label>やったこと</label><textarea id="rpDone" rows="3"></textarea>
-        <label>明日やること</label><textarea id="rpNext" rows="2"></textarea>
-        <label>メモ・共有したいこと（任意）</label><textarea id="rpMemo" rows="2"></textarea>
+        <label>やったこと</label><textarea id="rpDone" data-voice rows="3"></textarea>
+        <label>明日やること</label><textarea id="rpNext" data-voice rows="2"></textarea>
+        <label>メモ・共有したいこと（任意）</label><textarea id="rpMemo" data-voice rows="2"></textarea>
         <button class="sub" onclick="saveReport()">日報を保存</button>
         <div class="hist" id="rpSaved"></div>
       </div>
@@ -576,6 +578,39 @@ function saveProfile() {
   call('profileSave', { name: me.name, pin: me.pin, target: pfTarget || '', birthday: $('pfBirth').value, address: $('pfAddr').value.trim(), phone: $('pfTel').value.trim() })
     .then(d => { info = d; drawInfo(); show('保存しました', true); });
 }
+
+// ---- 音声入力（話した言葉を文字にして入れる）----
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let voiceRec = null;
+function setupVoice() {
+  document.querySelectorAll('[data-voice]').forEach(el => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mic'; b.textContent = '🎤 話して入力';
+    b.onclick = () => toggleVoice(el, b);
+    el.insertAdjacentElement('afterend', b);
+  });
+}
+function toggleVoice(el, b) {
+  if (voiceRec) { voiceRec.stop(); return; }
+  if (!SpeechRec) return show('この画面では音声入力が使えません。キーボードのマイクボタンを使ってください');
+  const rec = new SpeechRec();
+  rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = true;
+  const base = el.value ? el.value.replace(/\s+$/, '') + (el.tagName === 'TEXTAREA' ? '\n' : ' ') : '';
+  let fixed = '';
+  rec.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) fixed += t; else interim += t;
+    }
+    el.value = base + fixed + interim;
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') show('マイクが許可されていません。キーボードのマイクボタンを使うか、設定でマイクを許可してください'); };
+  rec.onend = () => { voiceRec = null; b.textContent = '🎤 話して入力'; b.classList.remove('on'); };
+  try { rec.start(); } catch (e) { return show('音声入力を始められませんでした。キーボードのマイクボタンを使ってください'); }
+  voiceRec = rec; b.textContent = '■ 止める（話し終わったら押す）'; b.classList.add('on');
+}
+setupVoice();
 
 // ---- 起動 ----
 function fillStaff(list) {
