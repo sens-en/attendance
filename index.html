@@ -186,7 +186,7 @@
         <label>電話番号</label><input id="pfTel" type="tel" inputmode="tel" placeholder="例：090-1234-5678">
         <button class="sub" onclick="saveProfile()">保存する</button>
         <button class="sub hidden" id="pfCancel" style="background:#9aa0a6" onclick="editProfile(null)">自分のプロフィールに戻る</button>
-        <p style="color:#5f6368;font-size:12px;margin:8px 0 0">住所と電話番号は、本人と片山さんだけが見られます。誕生日の朝にLINEでお祝いの通知が届きます。</p>
+        <p style="color:#5f6368;font-size:12px;margin:8px 0 0">入力した誕生日・住所・電話番号は、下の「みんなのプロフィール」でスタッフ全員が見られます。誕生日の朝にLINEでお祝いの通知が届きます。</p>
       </div>
       <div class="card hidden" id="rosterCard">
         <b style="font-size:16px">みんなのプロフィール</b>
@@ -555,7 +555,7 @@ function drawInfo() {
   }).join('');
   $('rosterCard').classList.toggle('hidden', !info.all);
   if (info.all) $('roster').innerHTML = info.all.map(p => `<li><span><b>${esc(p.name)}</b><br><small>🎂 ${esc(fmtBirth(p.birthday))}<br>📞 ${p.phone ? `<a href="tel:${esc(p.phone.replace(/[^0-9+]/g, ''))}">${esc(p.phone)}</a>` : '未入力'}<br>🏠 ${esc(p.address || '未入力')}</small></span>
-      <button onclick="editProfile('${esc(p.name)}')">編集</button></li>`).join('');
+      ${info.isAdmin ? `<button onclick="editProfile('${esc(p.name)}')">編集</button>` : ''}</li>`).join('');
 }
 function editProfile(target, keep) {
   pfTarget = target && target !== me.name ? target : null;
