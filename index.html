@@ -256,7 +256,7 @@ function logout() { localStorage.removeItem('attendance-me'); localStorage.remov
 function render(s) {
   localStorage.setItem('attendance-state', JSON.stringify({ name: me.name, state: s, cfg: { photoRequired: cfg.photoRequired, geo: cfg.geo, isAdmin: cfg.isAdmin } }));
   $('status').textContent = s.status;
-  $('photoBox').classList.toggle('hidden', s.next.indexOf('出勤') < 0);
+  $('photoBox').classList.toggle('hidden', s.next.indexOf('出勤') < 0 || !cfg.photoRequired);
   $('reportBox').classList.toggle('hidden', s.next.indexOf('退勤') < 0);
   $('buttons').innerHTML = (s.status === '退勤済み' ? '<p class="status">おつかれさまでした。このあと別の時間帯に働くときは、もう一度「出勤」を押してください</p>' : '')
     + s.next.map(a => `<button class="big b-${a}" onclick="doPunch('${a}', this)">${a}</button>`).join('');
