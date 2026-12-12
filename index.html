@@ -60,6 +60,7 @@
   .chip.mtg { background:#fef7e0 !important; color:#202124; border-left:3px solid; border-radius:2px; }
   .ent a { color:var(--main); word-break:break-all; }
   .chip.mtg.free { background:#f3e8fd !important; }
+  .chip.mtg.shoot { background:#e6f4ea !important; }
   .more { color:#5f6368; }
   .legend { font-size:12px; color:#5f6368; margin-top:8px; }
   .detail h3 { margin:0 0 8px; font-size:16px; }
@@ -133,7 +134,7 @@
         <div class="calhead"><button onclick="moveMonth(-1)">‹</button><b id="calTitle"></b><button onclick="moveMonth(1)">›</button></div>
         <div class="filter"><button id="fAll" class="on" onclick="setFilter('all')">全員</button><button id="fMe" onclick="setFilter('me')">自分だけ</button></div>
         <div class="grid" id="grid"></div>
-        <div class="legend">■ 勤務　<span style="color:var(--bad)">■</span> 休み　<span style="color:#f9ab00">■</span> 打ち合わせ　<span style="color:#9334e6">■</span> その他　日付をタップで詳細・入力</div>
+        <div class="legend">■ 勤務　<span style="color:var(--bad)">■</span> 休み　<span style="color:#f9ab00">■</span> 打ち合わせ　<span style="color:#9334e6">■</span> その他　<span style="color:#1e8e3e">■</span> 撮影　日付をタップで詳細・入力</div>
       </div>
       <div class="card detail" id="detail"></div>
     </div>
@@ -328,7 +329,7 @@ function moveMonth(k) {
 function setFilter(f) { calFilter = f; $('fAll').classList.toggle('on', f === 'all'); $('fMe').classList.toggle('on', f === 'me'); drawCal(); }
 function visible(list) {
   const l = calFilter === 'me' ? list.filter(x => x.name === me.name || x.name === '全員') : list.slice();
-  const order = { '休み希望': 0, '勤務可能': 1, '打ち合わせ': 2, 'その他': 3 };
+  const order = { '休み希望': 0, '勤務可能': 1, '撮影': 2, '打ち合わせ': 3, 'その他': 4 };
   return l.sort((a, b) => (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
 }
 function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '全員' ? '#5f6368' : colorOf(p.name); }
@@ -354,6 +355,9 @@ function drawCal() {
     });
     const chips = merged.slice(0, 3).map(p => {
       const c = pcolor(p);
+      if (p.kind === '撮影') {
+        return `<span class="chip mtg shoot" style="border-left-color:${c}">${esc(shortName(p.name) + ' 撮影' + (p.start ? ' ' + hm(p.start) : ''))}</span>`;
+      }
       if (p.kind === '打ち合わせ' || p.kind === 'その他') {
         return `<span class="chip mtg ${p.kind === 'その他' ? 'free' : ''}" style="border-left-color:${c}">${esc((p.name === '全員' ? '全' : shortName(p.name)) + ' ' + (p.start ? hm(p.start) + ' ' : '') + (p.memo || ''))}</span>`;
       }
@@ -375,6 +379,10 @@ function drawDetail() {
   h += ps.map(p => {
     const c = pcolor(p);
     const canEdit = p.mine || calData.isAdmin;
+    if (p.kind === '撮影') {
+      return `<div class="ent" style="border-left-color:${c};background:#e6f4ea"><b>撮影</b>　${p.start ? timeRange(p) : '終日'}${p.memo ? '　' + esc(p.memo) : ''}<br><small>${esc(p.name)}</small>
+        ${canEdit ? '<div class="acts"><button onclick="startEdit(' + p.row + ')">修正</button><button class="ng" onclick="delPlan(' + p.row + ', this)">削除</button></div>' : ''}</div>`;
+    }
     if (p.kind === '打ち合わせ' || p.kind === 'その他') {
       const lk = safeLink(p.link);
       return `<div class="ent" style="border-left-color:${c};background:${p.kind === 'その他' ? '#f3e8fd' : '#fffbeb'}"><b>${esc(p.memo)}</b>　${p.start ? timeRange(p) : '終日'}<br><small>${esc(p.name)}</small>
@@ -393,8 +401,8 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
   const staffSel = calData.isAdmin ? `<label>だれの予定</label><select id="pwho">${['全員'].concat(calData.staff).map(n => `<option ${n === (ed ? ed.name : me.name) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : '';
   h += `<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>${ed ? '予定を修正' : 'この日に予定を入れる'}</b>
     ${staffSel}
-    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option><option value="その他" ${ed && ed.kind === 'その他' ? 'selected' : ''}>その他（自由に入力）</option></select>
-    <label id="palldayBox" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pallday" style="width:auto" ${ed && ed.kind === 'その他' && !ed.start ? 'checked' : ''} onchange="togglePlanTime()"> 時間を決めない（終日）</label>
+    <label>種類</label><select id="pkind" onchange="togglePlanTime()"><option ${ed && ed.kind === '勤務可能' ? 'selected' : ''}>勤務可能</option><option ${ed && ed.kind === '休み希望' ? 'selected' : ''}>休み希望</option><option ${ed && ed.kind === '打ち合わせ' ? 'selected' : ''}>打ち合わせ</option><option ${ed && ed.kind === '撮影' ? 'selected' : ''}>撮影</option><option value="その他" ${ed && ed.kind === 'その他' ? 'selected' : ''}>その他（自由に入力）</option></select>
+    <label id="palldayBox" class="hidden" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="pallday" style="width:auto" ${ed && (ed.kind === 'その他' || ed.kind === '撮影') && !ed.start ? 'checked' : ''} onchange="togglePlanTime()"> 時間を決めない（終日）</label>
     <div class="row" id="ptime"><div><label>開始</label><input id="pstart" type="time" value="${ed && ed.start ? ed.start : '09:00'}"></div>
     <div><label>終了</label><input id="pend" type="time" value="${ed && ed.end ? ed.end : '18:00'}"></div></div>
     <div class="row hidden" id="ptime2"><div><label>開始（2つ目）</label><input id="pstart2" type="time" value="21:00"></div>
@@ -410,14 +418,14 @@ ${p.memo ? '<br><small>' + esc(p.memo) + '</small>' : ''}
 }
 function togglePlanTime() {
   const k = $('pkind'); if (!k) return;
-  const free = k.value === 'その他';
+  const free = k.value === 'その他', shoot = k.value === '撮影';
   const mtg = k.value === '打ち合わせ' || free;
-  $('palldayBox').classList.toggle('hidden', !free);
-  $('ptime').classList.toggle('hidden', k.value === '休み希望' || (free && $('pallday').checked));
+  $('palldayBox').classList.toggle('hidden', !free && !shoot);
+  $('ptime').classList.toggle('hidden', k.value === '休み希望' || ((free || shoot) && $('pallday').checked));
   const ar = $('addRange'); if (ar) ar.classList.toggle('hidden', k.value !== '勤務可能');
   if (k.value !== '勤務可能' && $('ptime2')) $('ptime2').classList.add('hidden');
   $('plinkBox').classList.toggle('hidden', !mtg);
-  $('pmemoLabel').textContent = free ? '内容（自由に入力。例：病院、研修、現場〇〇）' : mtg ? '内容（例：ZOOM 〇〇社と定例）' : 'メモ（任意）';
+  $('pmemoLabel').textContent = shoot ? '場所・内容（任意。例：〇〇邸 外観）' : free ? '内容（自由に入力。例：病院、研修、現場〇〇）' : mtg ? '内容（例：ZOOM 〇〇社と定例）' : 'メモ（任意）';
   if (mtg && !editRow && $('pstart').value === '09:00' && $('pend').value === '18:00') { $('pstart').value = '10:00'; $('pend').value = '11:00'; }
   const who = $('pwho'); if (who && !mtg && who.value === '全員') who.value = me.name;
 }
@@ -427,7 +435,7 @@ function sendPlan() {
   const kind = $('pkind').value;
   const base = { name: me.name, pin: me.pin, row: editRow, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
     memo: $('pmemo').value, link: (kind === '打ち合わせ' || kind === 'その他') ? $('plink').value : '' };
-  const noTime = kind === '休み希望' || (kind === 'その他' && $('pallday').checked);
+  const noTime = kind === '休み希望' || ((kind === 'その他' || kind === '撮影') && $('pallday').checked);
   const first = Object.assign({}, base, { start: noTime ? '' : $('pstart').value, end: noTime ? '' : $('pend').value });
   const two = kind === '勤務可能' && !editRow && $('ptime2') && !$('ptime2').classList.contains('hidden');
   const done = d => { editRow = null; setCal(d); show('登録しました', true); };
