@@ -187,6 +187,8 @@
         <label>誕生日</label><input id="pfBirth" type="date">
         <label>住所</label><input id="pfAddr" placeholder="例：岡山県岡山市北区〇〇 1-2-3">
         <label>電話番号</label><input id="pfTel" type="tel" inputmode="tel" placeholder="例：090-1234-5678">
+        <div id="pfGmailBox"><label>予定の通知用Gmail（任意）</label><input id="pfGmail" type="email" inputmode="email" placeholder="例：yamada@gmail.com">
+        <p style="color:#5f6368;font-size:12px;margin:6px 0 0">入れると、時刻を入れた自分の予定がこのGmailのGoogleカレンダーに入り、5分前に通知が鳴ります（携帯のGoogleカレンダーアプリで、このGmailにログインし、通知を「5分前」にしておく）。ほかの人には見えません。</p></div>
         <button class="sub" onclick="saveProfile()">保存する</button>
         <button class="sub hidden" id="pfCancel" style="background:#9aa0a6" onclick="editProfile(null)">自分のプロフィールに戻る</button>
         <p style="color:#5f6368;font-size:12px;margin:8px 0 0">入力した誕生日・住所・電話番号は、下の「みんなのプロフィール」でスタッフ全員が見られます。誕生日の朝にLINEでお祝いの通知が届きます。</p>
@@ -570,12 +572,14 @@ function editProfile(target, keep) {
   pfTarget = target && target !== me.name ? target : null;
   const p = pfTarget ? info.all.find(x => x.name === pfTarget) : info.me;
   $('pfTitle').textContent = pfTarget ? pfTarget + 'さんのプロフィール' : '自分のプロフィール';
-  $('pfBirth').value = p.birthday; $('pfAddr').value = p.address; $('pfTel').value = p.phone;
+  $('pfBirth').value = p.birthday; $('pfAddr').value = p.address; $('pfTel').value = p.phone; $('pfGmail').value = p.gmail || '';
+  // 片山さん（管理者）はカレンダーの持ち主なので Gmail 不要（自分の予定に5分前通知が付く）
+  $('pfGmailBox').classList.toggle('hidden', !!(info.isAdmin && !pfTarget));
   $('pfCancel').classList.toggle('hidden', !pfTarget);
   if (!keep) $('pfTitle').scrollIntoView({ behavior: 'smooth' });
 }
 function saveProfile() {
-  call('profileSave', { name: me.name, pin: me.pin, target: pfTarget || '', birthday: $('pfBirth').value, address: $('pfAddr').value.trim(), phone: $('pfTel').value.trim() })
+  call('profileSave', { name: me.name, pin: me.pin, target: pfTarget || '', birthday: $('pfBirth').value, address: $('pfAddr').value.trim(), phone: $('pfTel').value.trim(), gmail: $('pfGmailBox').classList.contains('hidden') ? undefined : $('pfGmail').value.trim() })
     .then(d => { info = d; drawInfo(); show('保存しました', true); });
 }
 
