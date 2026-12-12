@@ -121,6 +121,10 @@
         <div id="buttons"></div>
         <div class="hist" id="hist"></div>
       </div>
+      <div class="card hidden" id="homeTodoCard">
+        <div class="calhead"><b style="font-size:16px">未完了のToDo</b><button onclick="openTodoTab()">すべて見る</button></div>
+        <ul class="list" id="homeTodo"></ul>
+      </div>
     </div>
 
     <!-- カレンダー -->
@@ -235,6 +239,7 @@ function doLogin() {
     showApp(name);
     render(r.state);
     if (r.now) renderNow(r.now);
+    call('todoList', me.name, me.pin).then(d => { todoData = d; drawHomeTodo(); });
   }).catch(() => { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); });
 }
 function renderNow(list) {
@@ -449,7 +454,21 @@ function setupTodoSelects() {
   $('todoWho').innerHTML = ['全員分', '全員'].concat(todoData.staff).map(n => `<option>${esc(n)}</option>`).join('');
   $('tdFor').innerHTML = [me.name, '全員'].concat(todoData.staff.filter(n => n !== me.name)).map(n => `<option>${esc(n)}</option>`).join('');
 }
+// 打刻画面: 自分と全員宛ての未完了ToDo（期限の近い順に5件まで）
+function drawHomeTodo() {
+  if (!todoData) return;
+  const l = todoData.list.filter(t => !t.done && (t.name === me.name || t.name === '全員'))
+    .sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1);
+  $('homeTodoCard').classList.toggle('hidden', !l.length);
+  $('homeTodo').innerHTML = l.slice(0, 5).map(t => {
+    const late = t.due && t.due < today;
+    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="toggleTodo('${t.id}')">
+      <span>${esc(t.text)}<br><small style="color:${late ? 'var(--bad)' : '#5f6368'}">${t.due ? '期限 ' + t.due.slice(5).replace('-', '/') + (late ? '（過ぎています）' : '') : ''}${t.name === '全員' ? '　全員' : ''}</small></span></span></li>`;
+  }).join('') + (l.length > 5 ? `<li><small style="color:#5f6368">ほか ${l.length - 5} 件</small></li>` : '');
+}
+function openTodoTab() { document.querySelector('.tabs button[data-tab="todo"]').click(); }
 function drawTodo() {
+  drawHomeTodo();
   const who = todoData.isAdmin ? $('todoWho').value : '';
   let l = todoData.list.filter(t => (todoView === 'done') === t.done);
   if (who && who !== '全員分') l = l.filter(t => t.name === who);
