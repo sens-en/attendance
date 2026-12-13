@@ -51,12 +51,14 @@
   .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
   .dow { text-align:center; font-size:11px; color:#5f6368; padding:2px 0; }
   .dow.sun, .day.sun .num { color:var(--bad); } .dow.sat, .day.sat .num { color:var(--main); }
-  .day { min-height:64px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:2px; font-size:10px; overflow:hidden; cursor:pointer; }
+  .day { min-height:76px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:1px; font-size:11px; overflow:hidden; cursor:pointer; }
   .day.out { background:transparent; border-color:transparent; cursor:default; }
   .day.today { border:2px solid var(--main); }
   .day.sel { background:#e8f0fe; }
   .num { font-size:12px; font-weight:bold; }
-  .chip { display:block; border-radius:3px; padding:0 2px; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#fff; line-height:15px; }
+  .chip { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; border-radius:3px; padding:1px 2px; margin-top:2px; white-space:normal; word-break:break-all; overflow:hidden; color:#fff; line-height:13px; }
+  @media (max-width:560px) { .card.calcard { margin-left:-12px; margin-right:-12px; padding:10px 3px; } }
+  .grid { gap:1px; }
   .chip.pend { background:#fff !important; border:1px dashed; }
   .chip.mtg { background:#fef7e0 !important; color:#202124; border-left:3px solid; border-radius:2px; }
   .ent a { color:var(--main); word-break:break-all; }
@@ -136,7 +138,7 @@
 
     <!-- カレンダー -->
     <div id="tab-plan" class="hidden">
-      <div class="card">
+      <div class="card calcard">
         <div class="calhead"><button onclick="moveMonth(-1)">‹</button><b id="calTitle"></b><button onclick="moveMonth(1)">›</button></div>
         <div class="filter"><button id="fAll" class="on" onclick="setFilter('all')">全員</button><button id="fMe" onclick="setFilter('me')">自分だけ</button></div>
         <div class="grid" id="grid"></div>
@@ -389,7 +391,7 @@ function drawCal() {
       else merged.push(Object.assign({}, p, { ranges: [hm(p.start) + '-' + endHm(p)] }));
     });
     const bds = (calData.birthdays || []).filter(b => b.md === ds.slice(5));
-    const chips = bds.map(b => `<span class="chip bday">🎂${esc(shortName(b.name))}</span>`).join('') + merged.slice(0, 3).map(p => {
+    const chips = bds.map(b => `<span class="chip bday">🎂${esc(shortName(b.name))}</span>`).join('') + merged.slice(0, 5).map(p => {
       const c = pcolor(p);
       if (p.kind === '子供') {
         return `<span class="chip mtg kid">${esc('子 ' + (p.start ? hm(p.start) + ' ' : '') + (p.memo || ''))}</span>`;
@@ -398,11 +400,11 @@ function drawCal() {
         return `<span class="chip mtg ${p.kind === '撮影' ? 'shoot' : 'day'}" style="border-left-color:${c}">${esc(shortName(p.name) + ' ' + p.kind + (p.start ? ' ' + hm(p.start) : ''))}</span>`;
       }
       if (p.kind === '打ち合わせ' || p.kind === 'その他') {
-        return `<span class="chip mtg ${p.kind === 'その他' ? 'free' : ''}" style="border-left-color:${c}">${esc((p.name === '全員' ? '全' : shortName(p.name)) + ' ' + (p.start ? hm(p.start) + ' ' : '') + (p.memo || ''))}</span>`;
+        return `<span class="chip mtg ${p.kind === 'その他' ? 'free' : ''}" style="border-left-color:${c}">${esc((p.name === '全員' ? '全 ' : p.name === me.name ? '' : shortName(p.name) + ' ') + (p.start ? hm(p.start) + ' ' : '') + (p.memo || ''))}</span>`;
       }
       const txt = shortName(p.name) + ' ' + (p.kind === '休み希望' ? '休' : p.ranges.join('/'));
       return `<span class="chip ${p.status === '承認' ? '' : 'pend'}" style="${p.status === '承認' ? 'background:' + c : 'color:' + c + ';border-color:' + c}">${esc(txt)}</span>`;
-    }).join('') + (merged.length > 3 ? `<span class="more">他${merged.length - 3}件</span>` : '');
+    }).join('') + (merged.length > 5 ? `<span class="more">他${merged.length - 5}件</span>` : '');
     h += `<div class="day ${wd == 0 ? 'sun' : wd == 6 ? 'sat' : ''} ${ds === today ? 'today' : ''} ${ds === calSel ? 'sel' : ''}" onclick="pickDay('${ds}')"><div class="num">${d}</div>${chips}</div>`;
   }
   $('grid').innerHTML = h;
