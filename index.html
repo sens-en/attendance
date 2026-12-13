@@ -364,10 +364,13 @@ function moveMonth(k) {
   calSel = calYM === today.slice(0, 7) ? today : calYM + '-01'; editRow = null; loadPlans();
 }
 function setFilter(f) { calFilter = f; $('fAll').classList.toggle('on', f === 'all'); $('fMe').classList.toggle('on', f === 'me'); drawCal(); }
+const TOP_STAFF = ['岸本史也', '岸本知也', 'ゴリ'];
 function visible(list) {
   const l = calFilter === 'me' ? list.filter(x => x.name === me.name || x.name === '全員') : list.slice();
   const order = { '休み希望': 0, '勤務可能': 1, '日勤': 1, '撮影': 2, '打ち合わせ': 3, 'その他': 4, '子供': 5 };
-  return l.sort((a, b) => (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
+  // 岸本史也・岸本知也・ゴリの予定はいちばん上に出す
+  const top = n => TOP_STAFF.indexOf(n) >= 0 ? 0 : 1;
+  return l.sort((a, b) => (top(a.name) - top(b.name)) || (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
 }
 function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '全員' ? '#5f6368' : colorOf(p.name); }
 function timeRange(p) { return p.start ? p.start + '〜' + (p.end === '00:00' ? '24:00' : (p.end <= p.start ? '翌' : '') + p.end) : ''; }
