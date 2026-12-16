@@ -370,7 +370,8 @@ function visible(list) {
   const order = { '休み希望': 0, '勤務可能': 1, '日勤': 1, '撮影': 2, '打ち合わせ': 3, 'その他': 4, '子供': 5 };
   // 岸本史也・岸本知也・ゴリの予定はいちばん上に出す
   const top = n => TOP_STAFF.indexOf(n) >= 0 ? 0 : 1;
-  return l.sort((a, b) => (top(a.name) - top(b.name)) || (order[a.kind] - order[b.kind]) || String(a.start).localeCompare(String(b.start)));
+  // 3人の次は時間順（時刻のない終日の予定が先）
+  return l.sort((a, b) => (top(a.name) - top(b.name)) || String(a.start || '').localeCompare(String(b.start || '')) || (order[a.kind] - order[b.kind]));
 }
 function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '全員' ? '#5f6368' : colorOf(p.name); }
 function timeRange(p) { return p.start ? p.start + '〜' + (p.end === '00:00' ? '24:00' : (p.end <= p.start ? '翌' : '') + p.end) : ''; }
