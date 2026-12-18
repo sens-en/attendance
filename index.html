@@ -274,7 +274,10 @@ function doLogin() {
     render(r.state);
     if (r.now) renderNow(r.now);
     call('todoList', me.name, me.pin).then(d => { todoData = d; drawHomeTodo(); });
-  }).catch(() => { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); });
+  }).catch(e => {
+    // 名前かPINが違うときだけログアウト（電波が悪いだけで消さない）
+    if (/名前かPINが違います/.test(e.message)) { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); }
+  });
 }
 function renderNow(list) {
   $('nowCard').classList.remove('hidden');
@@ -643,6 +646,8 @@ setupVoice();
 // ---- 起動 ----
 function fillStaff(list) {
   const cur = $('name').value;
+  // 家族（千波さん）は一覧に出ないので、この端末でログイン中なら残す
+  if (me && list.indexOf(me.name) < 0) list = list.concat([me.name]);
   $('name').innerHTML = list.map(n => `<option>${esc(n)}</option>`).join('');
   if (cur && list.indexOf(cur) >= 0) $('name').value = cur;
   if (me && list.indexOf(me.name) >= 0) $('name').value = me.name;
