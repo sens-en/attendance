@@ -1,0 +1,40 @@
+# 出退勤アプリの記録サーバー。デプロイ: CLOUDFLARE_ACCOUNT_ID を環境変数に入れて `npx wrangler deploy`（テスト用は `--env test`）
+# 秘密（BACKSTAGE_KEY / ADMIN_KEY / LINE_TOKEN）は `wrangler secret put` で入れる。ここには書かない。
+name = "attendance-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[observability]
+enabled = true
+
+[vars]
+APP_URL = "https://sens-en.github.io/attendance/"
+GAS_URL = "https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec"
+TEST = "0"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "attendance"
+database_id = "c5ba2d4a-b0cf-4425-9462-9ae0c85df0fb"
+
+[triggers]
+# 毎分: たまった仕事の片づけ / 毎時: 退勤の打ち忘れ / 23:00 UTC = 日本時間 8:00: 誕生日
+crons = ["* * * * *", "0 * * * *", "0 23 * * *"]
+
+# ---- テスト用（別のデータベース。Google側は「テスト_」のタブだけ、LINEは送らない） ----
+[env.test]
+name = "attendance-api-test"
+
+[env.test.vars]
+APP_URL = "https://sens-en.github.io/attendance/"
+GAS_URL = "https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec"
+TEST = "1"
+
+[[env.test.d1_databases]]
+binding = "DB"
+database_name = "attendance-test"
+database_id = "c6e64c17-46fa-4175-8bcb-e58777a9041c"
+
+[env.test.triggers]
+crons = []

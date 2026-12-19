@@ -213,6 +213,11 @@
 <script>
 let me = JSON.parse(localStorage.getItem('attendance-me') || 'null');
 let cfg = {}, photoData = null;
+// 前回の内容を端末に覚えておき、起動してすぐ表示する（裏で最新に更新する）
+let cache = null;
+try { cache = JSON.parse(localStorage.getItem('attendance-cache') || 'null'); } catch (e) {}
+if (!cache || !me || cache.name !== me.name) cache = { name: me ? me.name : '', cal: {} };
+function keep(k, v) { cache[k] = v; try { localStorage.setItem('attendance-cache', JSON.stringify(cache)); } catch (e) {} }
 
 const $ = id => document.getElementById(id);
 function show(text, ok) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (ok) setTimeout(() => m.className = 'msg', 3000); }
@@ -220,12 +225,14 @@ window.onerror = (m) => { busy = 0; setBusy(0); show('エラー: ' + m); };
 window.onunhandledrejection = (e) => { busy = 0; setBusy(0); show('エラー: ' + (e.reason && e.reason.message || e.reason)); };
 let busy = 0;
 function setBusy(k) { busy = Math.max(0, busy + k); document.body.classList.toggle('spin', busy > 0); }
-// 記録はGoogle（Apps Script）に送る
-const API = 'https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec';
+// 記録は Cloudflare の記録サーバーに送る（Googleカレンダー・スプレッドシートへは、サーバーが後から写す）
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 async function call(fn, ...args) {
   setBusy(1);
   try {
-    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit', redirect: 'follow' });
+    const body = JSON.stringify({ fn, args });
+    // 小さい送信は、画面を閉じても最後まで送る
+    const r = await fetch(API, { method: 'POST', body, credentials: 'omit', keepalive: body.length < 60000 });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error);
     return j.data;
@@ -266,20 +273,23 @@ function showApp(name) {
 }
 function doLogin() {
   const name = $('name').value, pin = $('pin').value;
+  const seq = stateSeq;
   call('login', name, pin, today.slice(0, 7)).then(r => {
     me = { name, pin }; cfg = r;
-    if (r.cal) { calCache[today.slice(0, 7)] = r.cal; if (calYM === today.slice(0, 7)) calData = r.cal; }
+    if (cache.name !== name) { cache = { name, cal: {} }; calCache = {}; todoData = null; info = null; }
+    if (r.cal && !calOps) { calCache[today.slice(0, 7)] = r.cal; saveCal(); if (calYM === today.slice(0, 7)) { calData = r.cal; if (!$('tab-plan').classList.contains('hidden')) drawCal(true); } }
     localStorage.setItem('attendance-me', JSON.stringify(me));
     showApp(name);
-    render(r.state);
+    if (seq === stateSeq) render(r.state);   // 待っているあいだに打刻していたら、古い状態で上書きしない
     if (r.now) renderNow(r.now);
-    call('todoList', me.name, me.pin).then(d => { todoData = d; drawHomeTodo(); });
+    call('todoList', me.name, me.pin).then(d => { if (todoOps) return; todoData = d; keep('todo', d); drawHomeTodo(); });
   }).catch(e => {
     // 名前かPINが違うときだけログアウト（電波が悪いだけで消さない）
-    if (/名前かPINが違います/.test(e.message)) { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); }
+    if (/名前かPINが違います/.test(e.message)) { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); localStorage.removeItem('attendance-cache'); }
   });
 }
 function renderNow(list) {
+  keep('now', list);
   $('nowCard').classList.remove('hidden');
   const order = { '勤務中': 0, '休憩中': 1, '退勤済み': 2, '未出勤': 3 };
   $('nowList').innerHTML = list.slice().sort((a, b) => order[a.status] - order[b.status]).map(x =>
@@ -288,9 +298,11 @@ function renderNow(list) {
 }
 function loadNow() { if (cfg.isAdmin) call('nowStatus', me.name, me.pin).then(renderNow); }
 setInterval(() => { if (cfg.isAdmin && !document.hidden && !$('tab-punch').classList.contains('hidden')) loadNow(); }, 60000);
-function logout() { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); location.reload(); }
+function logout() { localStorage.removeItem('attendance-me'); localStorage.removeItem('attendance-state'); localStorage.removeItem('attendance-cache'); location.reload(); }
 
+let lastState = null, stateSeq = 0;
 function render(s) {
+  lastState = s;
   localStorage.setItem('attendance-state', JSON.stringify({ name: me.name, state: s, cfg: { photoRequired: cfg.photoRequired, geo: cfg.geo, isAdmin: cfg.isAdmin, isFamily: cfg.isFamily } }));
   $('status').textContent = s.status;
   $('photoBox').classList.toggle('hidden', s.next.indexOf('出勤') < 0 || !cfg.photoRequired);
@@ -326,24 +338,45 @@ function doPunch(action, el) {
   if (action === '退勤') return twoTap(el, 'もう一度押すと退勤します', () => sendPunch(action, el));
   sendPunch(action, el);
 }
+// 押したあとの状態（サーバーの返事を待たずに画面に出す）
+const AFTER = { '出勤': ['勤務中', ['休憩開始', '退勤']], '休憩終了': ['勤務中', ['休憩開始', '退勤']], '休憩開始': ['休憩中', ['休憩終了']], '退勤': ['退勤済み', ['出勤']] };
+function predict(s, action) {
+  const d = new Date(), t = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.toTimeString().slice(0, 5);
+  return { date: s.date, status: AFTER[action][0], next: AFTER[action][1], history: s.history.concat([{ act: action, time: t }]) };
+}
 async function sendPunch(action, el) {
-  document.querySelectorAll('#buttons button').forEach(b => b.disabled = true);
-  if (el) el.textContent = action + '中…';
+  const lock = on => document.querySelectorAll('#buttons button').forEach(b => b.disabled = on);
+  const prev = lastState, photo = action === '出勤' ? photoData : null, report = action === '退勤' ? $('report').value : '';
+  lock(true);
+  const pos = await getPos();
+  // 押した瞬間に画面を変えて、裏で送る
+  const seq = ++stateSeq;
+  render(predict(prev, action)); lock(true);
+  show(action + 'しました', true);
+  photoData = null; $('preview').classList.add('hidden'); $('photo').value = ''; $('report').value = '';
   try {
-    const pos = await getPos();
-    const s = await call('punch', { name: me.name, pin: me.pin, action, photo: action === '出勤' ? photoData : null,
-      lat: pos.lat, lng: pos.lng, report: action === '退勤' ? $('report').value : '' });
-    photoData = null; $('preview').classList.add('hidden'); $('photo').value = ''; $('report').value = '';
-    show(action + 'しました', true);
-    render(s);
-    delete calCache[today.slice(0, 7)];
+    const s = await call('punch', { name: me.name, pin: me.pin, action, photo, lat: pos.lat, lng: pos.lng, report });
+    if (seq === stateSeq) render(s);
+    delete calCache[today.slice(0, 7)]; saveCal();
   } catch (e) {
-    document.querySelectorAll('#buttons button').forEach(b => b.disabled = false);
-    if (el) el.textContent = action;
+    // 送れなかったときだけ、元に戻して知らせる
+    if (seq === stateSeq) render(prev);
+    if (photo) { photoData = photo; $('preview').src = photo; $('preview').classList.remove('hidden'); }
+    $('report').value = report;
+    show(action + 'を記録できませんでした。' + e.message + '（もう一度押してください）');
   }
 }
 
-let calCache = {}, calYM = today.slice(0, 7), calData = null, calSel = today, calFilter = 'all', editRow = null;
+let calCache = cache.cal || {}, calYM = today.slice(0, 7), calData = null, calSel = today, calFilter = 'all', editRow = null;
+let calOps = 0, tmpSeq = 0;   // calOps = 送っている途中の予定の変更の数
+// 見た月を端末に覚えておく（6か月分まで）
+function saveCal() {
+  const ks = Object.keys(calCache).sort((a, b) => Math.abs(new Date(a) - new Date(today.slice(0, 7))) - Math.abs(new Date(b) - new Date(today.slice(0, 7))));
+  ks.slice(6).forEach(k => delete calCache[k]);
+  keep('cal', calCache);
+}
+// 入力の途中かどうか（途中なら、裏で届いた最新の内容で入力欄を作り直さない）
+function formBusy() { const a = document.activeElement; return editRow != null || !!(a && a.tagName !== 'BUTTON' && $('detail').contains(a)); }
 const COLORS = ['#1a73e8', '#188038', '#9334e6', '#e37400', '#00838f', '#c2185b', '#5d4037', '#3949ab'];
 function colorOf(n) { const i = (calData ? calData.staff.indexOf(n) : 0); return COLORS[(i < 0 ? 0 : i) % COLORS.length]; }
 // カレンダーの短い名前。名字が同じ人（岸本史也・岸本知也）がいるときは下の名前にする
@@ -358,9 +391,27 @@ function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ 
 function loadPlans() {
   const ym = calYM;
   if (calCache[ym]) { calData = calCache[ym]; drawCal(); }   // 前に読んだ月はすぐ表示
-  call('calendarMonth', me.name, me.pin, ym).then(d => { calCache[ym] = d; if (calYM === ym) { calData = d; drawCal(); } });
+  call('calendarMonth', me.name, me.pin, ym).then(d => {
+    if (calOps) return;   // 変更を送っている途中なら、その返事のほうを使う
+    const first = !calCache[ym]; calCache[ym] = d; saveCal();
+    if (calYM === ym) { calData = d; drawCal(!first); }
+  });
 }
-function setCal(d) { calData = d; calCache[calYM] = d; drawCal(); }
+function setCal(d) { calData = d; calCache[calYM] = d; saveCal(); drawCal(); }
+// 予定の変更を裏で送る（画面は先に変えてある）。calls = [[操作, 引数], ...] を順に送る。失敗したときだけ知らせて、最新の内容に戻す
+async function calSend(ym, calls, failMsg, restore) {
+  calOps++;
+  try {
+    let d;
+    for (const [fn, args] of calls) d = await call(fn, ...args);
+    calOps--; calCache[ym] = d; saveCal();
+    if (!calOps && calYM === ym) { calData = d; drawCal(true); }
+  } catch (e) {
+    calOps--; delete calCache[ym]; saveCal();
+    show(failMsg + '。' + e.message);
+    if (calYM === ym) { if (restore) restore(); call('calendarMonth', me.name, me.pin, ym).then(d => { calCache[ym] = d; saveCal(); if (calYM === ym && !calOps) { calData = d; drawCal(true); } }); }
+  }
+}
 function moveMonth(k) {
   const [y, m] = calYM.split('-').map(Number); const d = new Date(y, m - 1 + k, 1);
   calYM = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
@@ -380,7 +431,7 @@ function pcolor(p) { return p.kind === '休み希望' ? '#d93025' : p.name === '
 function timeRange(p) { return p.start ? p.start + '〜' + (p.end === '00:00' ? '24:00' : (p.end <= p.start ? '翌' : '') + p.end) : ''; }
 function safeLink(u) { return /^https?:\/\//.test(u || '') ? u : ''; }
 
-function drawCal() {
+function drawCal(keepForm) {
   const [y, m] = calYM.split('-').map(Number);
   $('calTitle').textContent = y + '年' + m + '月';
   const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
@@ -415,7 +466,7 @@ function drawCal() {
     h += `<div class="day ${wd == 0 ? 'sun' : wd == 6 ? 'sat' : ''} ${ds === today ? 'today' : ''} ${ds === calSel ? 'sel' : ''}" onclick="pickDay('${ds}')"><div class="num">${d}</div>${chips}</div>`;
   }
   $('grid').innerHTML = h;
-  drawDetail();
+  if (!(keepForm && formBusy())) drawDetail();
 }
 function pickDay(ds) { calSel = ds; editRow = null; drawCal(); $('detail').scrollIntoView({ behavior: 'smooth' }); }
 
@@ -427,7 +478,7 @@ function drawDetail() {
   h += (calData.birthdays || []).filter(b => b.md === ds.slice(5)).map(b => `<div class="ent" style="border-left-color:#e52592;background:#fce8f3">🎂 <b>${esc(b.name)}さんの誕生日</b></div>`).join('');
   h += ps.map(p => {
     const c = pcolor(p);
-    const canEdit = p.mine || calData.isAdmin;
+    const canEdit = (p.mine || calData.isAdmin) && !p.tmp;
     if (p.kind === '子供') {
       return `<div class="ent" style="border-left-color:#e8710a;background:#feefe3"><b>👧 ${esc(p.memo)}</b>　${p.start ? timeRange(p) : '終日'}<br><small>子供の予定（${esc(p.name)}が入力）</small>
         ${canEdit ? '<div class="acts"><button onclick="startEdit(' + p.row + ')">修正</button><button class="ng" onclick="delPlan(' + p.row + ', this)">削除</button></div>' : ''}</div>`;
@@ -487,29 +538,75 @@ function togglePlanTime() {
 function startEdit(row) { editRow = row; drawDetail(); }
 function toggleRange2() { const r = $('ptime2'); r.classList.toggle('hidden'); $('addRange').textContent = r.classList.contains('hidden') ? '＋ 時間帯をもう1つ追加（例：9〜14時と21〜24時）' : '－ 2つ目の時間帯をやめる'; }
 function sendPlan() {
-  const kind = $('pkind').value;
-  const base = { name: me.name, pin: me.pin, row: editRow, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
-    memo: $('pmemo').value, link: (kind === '打ち合わせ' || kind === 'その他') ? $('plink').value : '' };
+  const kind = $('pkind').value, ym = calYM, row = editRow;
+  const mtg = kind === '打ち合わせ' || kind === 'その他';
+  const base = { name: me.name, pin: me.pin, row, forName: $('pwho') ? $('pwho').value : '', kind, date: calSel,
+    memo: $('pmemo').value, link: mtg ? $('plink').value : '' };
   const noTime = kind === '休み希望' || kind === '日勤' || ((kind === 'その他' || kind === '撮影' || kind === '子供') && $('pallday').checked);
   const first = Object.assign({}, base, { start: noTime ? '' : $('pstart').value, end: noTime ? '' : $('pend').value });
-  const two = kind === '勤務可能' && !editRow && $('ptime2') && !$('ptime2').classList.contains('hidden');
-  const done = d => { editRow = null; setCal(d); show('登録しました', true); };
-  call('savePlan', first).then(d => two
-    ? call('savePlan', Object.assign({}, base, { row: null, start: $('pstart2').value, end: $('pend2').value })).then(done)
-    : done(d));
+  const two = kind === '勤務可能' && !row && $('ptime2') && !$('ptime2').classList.contains('hidden');
+  const second = two ? Object.assign({}, base, { row: null, start: $('pstart2').value, end: $('pend2').value }) : null;
+  // 送る前に入力を確かめる（サーバーと同じ決まり）
+  const bad = p => {
+    const needTime = kind === '勤務可能' || kind === '打ち合わせ' || (!noTime && (p.start || p.end));
+    if (needTime && (!p.start || !p.end)) return '開始と終了の時刻を入れてください';
+    if (needTime && p.start === p.end) return '開始と終了が同じ時刻です';
+    if ((mtg || kind === '子供') && !p.memo) return '内容を入れてください';
+    if (p.link.trim() && !/^https?:\/\//.test(p.link.trim())) return 'リンクは http から始まるURLを入れてください';
+    if (p.forName === '全員' && !mtg) return '「全員」は打ち合わせ・その他のときだけ選べます';
+    return '';
+  };
+  const err = bad(first) || (second ? bad(second) : '');
+  if (err) return show(err);
+  // 押した瞬間に画面に出して、裏で送る
+  const who = calData.isAdmin && base.forName ? base.forName : me.name;
+  const mk = p => ({ row: p.row || 'tmp' + (++tmpSeq), tmp: !p.row, name: who, kind, date: p.date, start: p.start, end: p.end, memo: p.memo, link: p.link.trim(), status: '承認', mine: who === me.name });
+  if (row) calData.plans = calData.plans.map(x => x.row === row ? mk(first) : x);
+  else { calData.plans.push(mk(first)); if (second) calData.plans.push(mk(second)); }
+  editRow = null; drawCal(); show(row ? '修正しました' : '登録しました', true);
+  // 送れなかったときは、入力していた内容を入力欄に戻す
+  const restore = () => {
+    if (calSel !== first.date || formBusy()) return;
+    editRow = row && calData.plans.some(x => x.row === row) ? row : null; drawDetail();
+    $('pkind').value = kind; if ($('pwho') && base.forName) $('pwho').value = base.forName;
+    if (noTime && $('pallday')) $('pallday').checked = true;
+    togglePlanTime();
+    if (!noTime) { $('pstart').value = first.start; $('pend').value = first.end; }
+    $('pmemo').value = base.memo; $('plink').value = base.link;
+  };
+  calSend(ym, second ? [['savePlan', [first]], ['savePlan', [second]]] : [['savePlan', [first]]], row ? '予定を修正できませんでした' : '予定を登録できませんでした', restore);
 }
-function delPlan(row, el) { twoTap(el, 'もう一度押すと削除', () => call('deletePlan', me.name, me.pin, row).then(d => { setCal(d); show('削除しました', true); })); }
+function delPlan(row, el) { twoTap(el, 'もう一度押すと削除', () => {
+  const ym = calYM;
+  calData.plans = calData.plans.filter(p => p.row !== row); if (editRow === row) editRow = null;
+  drawCal(); show('削除しました', true);
+  calSend(ym, [['deletePlan', [me.name, me.pin, row]]], '予定を削除できませんでした');
+}); }
 function decide(row, v) { call('decidePlan', me.name, me.pin, row, v).then(d => { calData = d; drawCal(); show(v + 'しました', true); }); }
 function sendFix() {
-  call('requestFix', { name: me.name, pin: me.pin, date: $('fdate').value, action: $('fact').value, time: $('ftime').value, reason: $('freason').value })
-    .then(s => { $('freason').value = ''; show('修正しました', true); render(s); calCache = {}; });
+  const p = { name: me.name, pin: me.pin, date: $('fdate').value, action: $('fact').value, time: $('ftime').value, reason: $('freason').value };
+  if (!p.date || !p.time || !p.action) return show('日付・種別・時刻を入れてください');
+  if (!p.reason) return show('理由を入れてください');
+  // 押した瞬間に「修正しました」を出して、裏で送る
+  $('freason').value = ''; show('修正しました', true);
+  const seq = ++stateSeq;
+  call('requestFix', p).then(s => { if (seq === stateSeq) render(s); calCache = {}; saveCal(); },
+    e => { $('freason').value = p.reason; show('打刻を修正できませんでした。' + e.message + '（もう一度押してください）'); });
 }
 // ---- ToDo ----
-let todoData = null, todoView = 'open';
+let todoData = cache.todo || null, todoView = 'open', todoOps = 0;   // todoOps = 送っている途中のToDoの変更の数
 function setTodoView(v) { todoView = v; $('tdOpen').classList.toggle('on', v === 'open'); $('tdDone').classList.toggle('on', v === 'done'); drawTodo(); }
 function loadTodo() {
-  if (todoData) drawTodo();
-  call('todoList', me.name, me.pin).then(d => { todoData = d; setupTodoSelects(); drawTodo(); });
+  if (todoData) { setupTodoSelects(); drawTodo(); }
+  call('todoList', me.name, me.pin).then(d => { if (todoOps) return; todoData = d; keep('todo', d); setupTodoSelects(); drawTodo(); });
+}
+// ToDoの変更を裏で送る（画面は先に変えてある）。失敗したときだけ知らせて、最新の内容に戻す
+function todoSend(fn, args, failMsg) {
+  todoOps++;
+  call(fn, ...args).then(d => { todoOps--; if (!todoOps) { todoData = d; keep('todo', d); drawTodo(); } }, e => {
+    todoOps--; show(failMsg + '。' + e.message);
+    call('todoList', me.name, me.pin).then(d => { if (todoOps) return; todoData = d; keep('todo', d); drawTodo(); });
+  });
 }
 function setupTodoSelects() {
   if (!todoData.isAdmin || $('todoWho').options.length) return;
@@ -525,7 +622,7 @@ function drawHomeTodo() {
   $('homeTodoCard').classList.toggle('hidden', !l.length);
   $('homeTodo').innerHTML = l.slice(0, 5).map(t => {
     const late = t.due && t.due < today;
-    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" onchange="toggleTodo('${t.id}')">
+    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" ${t.tmp ? 'disabled' : ''} onchange="toggleTodo('${t.id}')">
       <span>${esc(t.text)}<br><small style="color:${late ? 'var(--bad)' : '#5f6368'}">${t.due ? '期限 ' + t.due.slice(5).replace('-', '/') + (late ? '（過ぎています）' : '') : ''}${t.name === '全員' ? '　全員' : ''}</small></span></span></li>`;
   }).join('') + (l.length > 5 ? `<li><small style="color:#5f6368">ほか ${l.length - 5} 件</small></li>` : '');
 }
@@ -538,28 +635,49 @@ function drawTodo() {
   l.sort((a, b) => (a.due || '9999') < (b.due || '9999') ? -1 : 1);
   $('todoList').innerHTML = l.map(t => {
     const late = !t.done && t.due && t.due < today;
-    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" ${t.done ? 'checked' : ''} onchange="toggleTodo('${t.id}')">
+    return `<li><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" style="width:22px;height:22px;margin-top:2px" ${t.done ? 'checked' : ''} ${t.tmp ? 'disabled' : ''} onchange="toggleTodo('${t.id}')">
       <span><span style="${t.done ? 'text-decoration:line-through;color:#9aa0a6' : ''}">${esc(t.text)}</span><br>
       <small style="color:${late ? 'var(--bad)' : '#5f6368'}">${t.due ? '期限 ' + t.due.slice(5).replace('-', '/') + (late ? '（過ぎています）' : '') : ''}${t.name !== me.name ? '　' + esc(t.name) : ''}${t.done && t.doneAt ? '　完了 ' + t.doneAt : ''}</small></span></span>
-      <button class="ng" style="border:none;background:none;color:var(--bad);font-size:13px" onclick="delTodo('${t.id}', this)">削除</button></li>`;
+      ${t.tmp ? '' : `<button class="ng" style="border:none;background:none;color:var(--bad);font-size:13px" onclick="delTodo('${t.id}', this)">削除</button>`}</li>`;
   }).join('') || `<li><span style="color:#5f6368">${todoView === 'done' ? '完了したToDoはありません' : 'ToDoはありません'}</span></li>`;
 }
 function addTodo() {
   const text = $('tdText').value.trim(); if (!text) return show('内容を入れてください');
-  call('todoSave', { name: me.name, pin: me.pin, text, due: $('tdDue').value, forName: todoData && todoData.isAdmin ? $('tdFor').value : '' })
-    .then(d => { todoData = d; $('tdText').value = ''; $('tdDue').value = ''; drawTodo(); show('追加しました', true); });
+  if (!todoData) todoData = { list: [], isAdmin: false, staff: [] };
+  const p = { name: me.name, pin: me.pin, text, due: $('tdDue').value, forName: todoData.isAdmin ? $('tdFor').value : '' };
+  // 押した瞬間に一覧に出して、裏で送る
+  todoData.list.push({ id: 'tmp' + (++tmpSeq), tmp: true, name: p.forName || me.name, text, due: p.due, done: false, doneAt: '', by: me.name });
+  $('tdText').value = ''; $('tdDue').value = ''; drawTodo(); show('追加しました', true);
+  todoSend('todoSave', [p], 'ToDoを追加できませんでした');
 }
-function toggleTodo(id) { call('todoToggle', me.name, me.pin, id).then(d => { todoData = d; drawTodo(); }); }
-function delTodo(id, el) { twoTap(el, 'もう一度で削除', () => call('todoDelete', me.name, me.pin, id).then(d => { todoData = d; drawTodo(); show('削除しました', true); })); }
+function toggleTodo(id) {
+  const t = todoData.list.find(x => x.id === id);
+  if (t) { t.done = !t.done; t.doneAt = ''; drawTodo(); }
+  todoSend('todoToggle', [me.name, me.pin, id], 'ToDoを変更できませんでした');
+}
+function delTodo(id, el) { twoTap(el, 'もう一度で削除', () => {
+  todoData.list = todoData.list.filter(x => x.id !== id); drawTodo(); show('削除しました', true);
+  todoSend('todoDelete', [me.name, me.pin, id], 'ToDoを削除できませんでした');
+}); }
 
 // ---- 日報 ----
+let rpShown = null;   // 入力欄に最後に入れた内容（そのあと書き足していたら、裏で届いた内容で上書きしない）
 function loadReport() {
   if (!$('rpDate').value) $('rpDate').value = today;
-  call('reportGet', me.name, me.pin, $('rpDate').value).then(drawReport);
+  const date = $('rpDate').value;
+  if (cache.report && cache.report.date === date) drawReport(cache.report.data); else rpShown = null;
+  call('reportGet', me.name, me.pin, date).then(d => {
+    if ($('rpDate').value !== date) return;
+    keep('report', { date, data: d });
+    drawReport(d, !!rpShown && ($('rpDone').value !== rpShown.done || $('rpNext').value !== rpShown.next || $('rpMemo').value !== rpShown.memo));
+  });
 }
-function drawReport(d) {
+function drawReport(d, keepInputs) {
   const m = d.mine || {};
-  $('rpDone').value = m.done || ''; $('rpNext').value = m.next || ''; $('rpMemo').value = m.memo || '';
+  if (!keepInputs) {
+    $('rpDone').value = m.done || ''; $('rpNext').value = m.next || ''; $('rpMemo').value = m.memo || '';
+    rpShown = { done: $('rpDone').value, next: $('rpNext').value, memo: $('rpMemo').value };
+  }
   $('rpSaved').textContent = d.mine ? '保存済み（' + d.mine.at + '）' : '';
   $('rpListTitle').textContent = d.isAdmin ? '最近の日報（全員）' : '最近の自分の日報';
   const items = d.recent.map(r => ({ date: r.date, name: r.name, html:
@@ -573,20 +691,28 @@ function drawReport(d) {
     || '<p class="worked">まだ日報はありません</p>';
 }
 function saveReport() {
-  call('reportSave', { name: me.name, pin: me.pin, date: $('rpDate').value || today, done: $('rpDone').value, next: $('rpNext').value, memo: $('rpMemo').value })
-    .then(d => { drawReport(d); show('日報を保存しました', true); });
+  const p = { name: me.name, pin: me.pin, date: $('rpDate').value || today, done: $('rpDone').value, next: $('rpNext').value, memo: $('rpMemo').value };
+  if (!p.done && !p.next && !p.memo) return show('どれか1つは書いてください');
+  // 押した瞬間に「保存しました」を出して、裏で送る
+  $('rpSaved').textContent = '保存済み（いま）'; show('日報を保存しました', true);
+  rpShown = { done: p.done, next: p.next, memo: p.memo };
+  call('reportSave', p).then(d => { keep('report', { date: p.date, data: d }); if ($('rpDate').value === p.date) drawReport(d, true); },
+    e => { $('rpSaved').textContent = 'まだ保存できていません'; show('日報を保存できませんでした。' + e.message + '（もう一度「日報を保存」を押してください）'); });
 }
 
+function drawMonth(r) { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; }
 function loadMonth() {
-  call('myMonth', me.name, me.pin).then(r => { $('mdays').textContent = r.days + '日'; $('mhours').textContent = r.hours + '時間'; });
+  if (cache.month) drawMonth(cache.month);
+  call('myMonth', me.name, me.pin).then(r => { keep('month', r); drawMonth(r); });
   if (info) drawInfo();
-  call('infoGet', me.name, me.pin).then(d => { info = d; drawInfo(); });
+  // 入力の途中なら、裏で届いた内容で入力欄を上書きしない
+  call('infoGet', me.name, me.pin).then(d => { info = d; keep('info', d); drawInfo(['pfBirth', 'pfAddr', 'pfTel', 'pfGmail'].indexOf((document.activeElement || {}).id) >= 0); });
 }
 // ---- マイページ: プロフィール・名簿・会社概要 ----
-let info = null, pfTarget = null;
+let info = cache.info || null, pfTarget = null;
 function fmtBirth(b) { if (!b) return '未入力'; const [y, m, d] = b.split('-'); return Number(m) + '月' + Number(d) + '日（' + y + '年）'; }
-function drawInfo() {
-  editProfile(pfTarget, true);
+function drawInfo(keepForm) {
+  if (!keepForm) editProfile(pfTarget, true);
   $('company').innerHTML = info.company.map(c => {
     const lk = /^(https?:|tel:)/.test(c.link) ? c.link : '';
     return `<li style="display:block"><b>${esc(c.label)}</b><br><span style="font-size:14px">${lk ? `<a href="${esc(lk)}" ${lk.startsWith('tel:') ? '' : 'target="_blank" rel="noopener"'}>${esc(c.text)}</a>` : esc(c.text)}</span></li>`;
@@ -606,8 +732,10 @@ function editProfile(target, keep) {
   if (!keep) $('pfTitle').scrollIntoView({ behavior: 'smooth' });
 }
 function saveProfile() {
+  // 押した瞬間に「保存しました」を出して、裏で送る
+  show('保存しました', true);
   call('profileSave', { name: me.name, pin: me.pin, target: pfTarget || '', birthday: $('pfBirth').value, address: $('pfAddr').value.trim(), phone: $('pfTel').value.trim(), gmail: $('pfGmailBox').classList.contains('hidden') ? undefined : $('pfGmail').value.trim() })
-    .then(d => { info = d; drawInfo(); show('保存しました', true); });
+    .then(d => { info = d; keep('info', d); drawInfo(true); }, e => show('プロフィールを保存できませんでした。' + e.message + '（もう一度「保存する」を押してください）'));
 }
 
 // ---- 音声入力（話した言葉を文字にして入れる）----
@@ -661,17 +789,21 @@ if (famKey) {
     call('keyLogin', famKey).then(name => {
       me = { name, pin: famKey }; localStorage.setItem('attendance-me', JSON.stringify(me));
       $('name').innerHTML = `<option>${esc(name)}</option>`; $('name').value = name; $('pin').value = famKey; doLogin();
-    });
+    }, () => {});
   }
 } else {
   fillStaff(JSON.parse(localStorage.getItem('attendance-staff') || (me ? JSON.stringify([me.name]) : '[]')));
-  call('getStaffNames').then(list => { localStorage.setItem('attendance-staff', JSON.stringify(list)); fillStaff(list); });
+  call('getStaffNames').then(list => { localStorage.setItem('attendance-staff', JSON.stringify(list)); fillStaff(list); }, () => {});
 }
 if (me) {
   $('name').value = me.name; $('pin').value = me.pin;
   // 前回の状態をすぐ表示して、裏で最新に更新する
   const cached = JSON.parse(localStorage.getItem('attendance-state') || 'null');
-  if (cached && cached.name === me.name) { cfg = cached.cfg; showApp(me.name); render(cached.state); }
+  if (cached && cached.name === me.name) {
+    cfg = cached.cfg; showApp(me.name); render(cached.state);
+    if (cfg.isAdmin && cache.now) renderNow(cache.now);
+    if (todoData) drawHomeTodo();
+  }
   doLogin();
 }
 </script>

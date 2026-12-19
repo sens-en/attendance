@@ -1,0 +1,705 @@
+// 画面から呼ばれる操作。動きは元の Apps Script（Code.gs）と同じ。
+// 記録は D1 に書き、Google（カレンダー・写真・メール・表への写し）と LINE は c.job() にためて後から行う。
+import { AppError, fmt, parts, parseDate, parseDateTime, timeStr, toMin, fromMin, wdOf, distance, isEmail, DAY, WD } from './lib.js';
+import { P } from './ctx.js';
+
+const ACTIONS = ['出勤', '休憩開始', '休憩終了', '退勤'];
+const KINDS = ['勤務可能', '休み希望', '打ち合わせ', 'その他', '撮影', '日勤', '子供'];
+const YMD = /^\d{4}-\d{2}-\d{2}$/, YM = /^\d{4}-\d{2}$/, HM = /^\d{1,2}:\d{2}$/;
+const md = d => Number(d.slice(5, 7)) + '/' + Number(d.slice(8));
+// 新しい行の番号（= スプレッドシートの行番号）。1行目は見出しなので、空の表でも 2 から始める
+const nextId = t => `(SELECT COALESCE(MAX(id), 1) + 1 FROM ${t})`;
+
+/* ---------------- 打刻の状態 ---------------- */
+
+const STATE = {
+  null: { status: '未出勤', next: ['出勤'] },
+  '出勤': { status: '勤務中', next: ['休憩開始', '退勤'] },
+  '休憩終了': { status: '勤務中', next: ['休憩開始', '退勤'] },
+  '休憩開始': { status: '休憩中', next: ['休憩終了'] },
+  '退勤': { status: '退勤済み', next: ['出勤'] },
+};
+
+/** 最近の有効な打刻（古い順）。name を省くと全員分 */
+async function recentPunches(c, name) {
+  const since = c.now - 72 * 3600e3, d3 = fmt(c.now - 3 * DAY, 'yyyy-MM-dd');
+  const q = name
+    ? c.db.prepare("SELECT id, at, date, name, action FROM punches WHERE status = '有効' AND name = ?3 AND (at >= ?1 OR date >= ?2) ORDER BY at, id").bind(since, d3, name)
+    : c.db.prepare("SELECT id, at, date, name, action FROM punches WHERE status = '有効' AND (at >= ?1 OR date >= ?2) ORDER BY at, id").bind(since, d3);
+  return (await q.all()).results;
+}
+
+/** いまの勤務（夜勤で日付をまたいでも、出勤した日の勤務として扱う）。mine = その人の有効な打刻（古い順） */
+function stateOf(mine, now) {
+  const last = mine[mine.length - 1];
+  let date = fmt(now, 'yyyy-MM-dd');
+  if (last && last.action !== '退勤' && now - last.at < 20 * 3600e3) date = last.date;
+  const ev = mine.filter(r => r.date === date);
+  const lastAct = ev.length ? ev[ev.length - 1].action : null;
+  const st = STATE[lastAct] || STATE.null;
+  return { date, status: st.status, next: st.next, history: ev.map(r => ({ act: r.action, time: fmt(r.at, 'M/d HH:mm') })) };
+}
+async function todayState(c, name) { return stateOf(await recentPunches(c, name), c.now); }
+
+/* ---------------- 月次の計算 ---------------- */
+
+/** 退勤時刻の表示（翌日なら 24:30 のように表す） */
+function endLabel(start, end) {
+  if (fmt(start, 'yyyy-MM-dd') === fmt(end, 'yyyy-MM-dd')) return fmt(end, 'HH:mm');
+  return (Number(fmt(end, 'H')) + 24) + ':' + fmt(end, 'mm');
+}
+function nightMinutes(a, b) {
+  let n = 0;
+  for (let t = a; t < b; t += 60000) {
+    const hr = Math.floor(((t / 3600000) + 9) % 24);
+    if (hr >= 22 || hr < 5) n++;
+  }
+  return n;
+}
+/** 1人1日ごとに出勤〜退勤・休憩・残業・深夜(22-5時)を計算（分） */
+export async function summarize(c, y, m, name) {
+  const prefix = y + '-' + ('0' + m).slice(-2);
+  const std = (Number(c.getSetting('所定労働時間(時間)')) || 8) * 60;
+  const q = name
+    ? c.db.prepare("SELECT at, date, name, action, report FROM punches WHERE status = '有効' AND date >= ?1 AND date <= ?2 AND name = ?3 ORDER BY id").bind(prefix + '-00', prefix + '-99', name)
+    : c.db.prepare("SELECT at, date, name, action, report FROM punches WHERE status = '有効' AND date >= ?1 AND date <= ?2 ORDER BY id").bind(prefix + '-00', prefix + '-99');
+  const groups = {};
+  for (const r of (await q.all()).results) {
+    const k = r.name + '|' + r.date;
+    (groups[k] = groups[k] || []).push({ at: r.at, act: r.action, report: r.report });
+  }
+  return Object.keys(groups).sort().map(k => {
+    const [nm, date] = k.split('|');
+    const ev = groups[k].sort((a, b) => a.at - b.at);
+    // 出勤〜退勤の区間ごとに計算（1日に2回以上の勤務に対応）
+    const segs = [];
+    let cur = null, bs = null, brk = 0, warn = '', report = '';
+    ev.forEach(e => {
+      if (e.act === '出勤') {
+        if (cur) { warn = '退勤なし'; segs.push(cur); }
+        cur = { in: e.at, out: null, brk: 0 };
+      } else if (e.act === '休憩開始') {
+        bs = e.at;
+      } else if (e.act === '休憩終了') {
+        if (bs && cur) cur.brk += (e.at - bs) / 60000;
+        bs = null;
+      } else if (e.act === '退勤') {
+        if (!cur) { warn = '出勤なし'; return; }
+        if (bs) { cur.brk += (e.at - bs) / 60000; bs = null; warn = '休憩終了なし'; }
+        cur.out = e.at; segs.push(cur); cur = null;
+        if (e.report) report = report ? report + ' / ' + e.report : e.report;
+      }
+    });
+    if (cur) { warn = '退勤なし'; segs.push(cur); }
+    let work = 0, night = 0;
+    segs.forEach(sg => {
+      brk += sg.brk;
+      if (sg.out) { work += Math.max(0, (sg.out - sg.in) / 60000 - sg.brk); night += nightMinutes(sg.in, sg.out); }
+    });
+    const span = segs.map(sg => fmt(sg.in, 'HH:mm') + '〜' + (sg.out ? endLabel(sg.in, sg.out) : '?')).join(' / ');
+    const lastOut = segs.length ? segs[segs.length - 1].out : null;
+    return { name: nm, date, in: segs.length ? fmt(segs[0].in, 'HH:mm') : '',
+      out: lastOut ? endLabel(segs[0].in, lastOut) : '',
+      span, brk, work, over: Math.max(0, work - std), night, report, warn };
+  });
+}
+
+/* ---------------- ログイン ---------------- */
+
+/** ログイン：名前とPINを確認して今日の状態を返す */
+async function login(c, name, pin, ym) {
+  c.auth(name, pin);
+  const admin = c.isAdmin(name);
+  const [state, cal, now] = await Promise.all([
+    todayState(c, name),
+    ym ? calendarData(c, name, ym) : null,
+    admin ? nowStatusData(c) : null,
+  ]);
+  return { name, state, cal, now, photoRequired: c.photoRequired(name), geo: !!c.getSetting('職場の緯度'), isAdmin: admin, isFamily: c.isFamily(name) };
+}
+
+/** ログイン画面の名前一覧（家族は専用URLで入るので出さない） */
+async function getStaffNames(c) { return c.staffNames(); }
+
+/** 家族の専用URL（?k=合言葉）からログイン: 合言葉は16文字以上。名前を返す */
+async function keyLogin(c, key) {
+  key = String(key || '');
+  if (key.length < 16) c.deny('URLが正しくありません');
+  const r = c.staffRows().find(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && String(r[P.ROLE] || '').trim() === '家族' && String(r[P.PIN]) === key);
+  if (!r) c.deny('URLが正しくありません');
+  return String(r[P.NAME]);
+}
+
+/* ---------------- 打刻 ---------------- */
+
+/** 打刻。p: {name, pin, action, photo(base64 dataURL), lat, lng, report} */
+async function punch(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  if (c.isFamily(p.name)) throw new AppError('この名前では打刻できません');
+  const [mine, mx] = await Promise.all([
+    recentPunches(c, p.name),
+    c.db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM punches WHERE name = ?').bind(p.name).first(),
+  ]);
+  const state = stateOf(mine, c.now);
+  if (state.next.indexOf(p.action) < 0) throw new AppError('今は「' + state.next.join('／') + '」しか押せません');
+
+  // 位置チェック
+  let dist = '';
+  const wlat = Number(c.getSetting('職場の緯度')), wlng = Number(c.getSetting('職場の経度'));
+  if (wlat && wlng) {
+    if (p.lat == null) throw new AppError('位置情報を許可してください');
+    dist = Math.round(distance(wlat, wlng, p.lat, p.lng));
+    const r = Number(c.getSetting('打刻できる半径(m)')) || 300;
+    if (dist > r) throw new AppError('職場から' + dist + 'm離れています（' + r + 'm以内で打刻してください）');
+  }
+
+  // 写真（出勤時）。ドライブへの保存は後から行う
+  let photo = '';
+  if (p.action === '出勤') {
+    if (p.photo) {
+      if (!/^data:(image\/\w+);base64,(.+)$/.test(p.photo)) throw new AppError('写真の形式が読めませんでした');
+      if (p.photo.length > 1500000) throw new AppError('写真が大きすぎます。撮り直してください');
+      photo = p.photo;
+    } else if (c.photoRequired(p.name)) throw new AppError('開始前の写真を添付してください');
+  }
+
+  // 同時に2回押されても1件だけ入るように、直前に読んだ「最後の打刻」から変わっていないときだけ書く
+  const res = await c.db.prepare(
+    `INSERT INTO punches (id, at, date, name, action, photo, lat, lng, dist, report, status, note)
+     SELECT ${nextId('punches')}, ?1, ?2, ?3, ?4, '', ?5, ?6, ?7, ?8, '有効', ''
+     WHERE (SELECT COALESCE(MAX(id), 0) FROM punches WHERE name = ?3) = ?9`
+  ).bind(c.now, state.date, p.name, p.action, p.lat == null ? '' : String(p.lat), p.lng == null ? '' : String(p.lng), String(dist), String(p.report || ''), mx.m).run();
+  if (!res.meta.changes) {
+    const st2 = await todayState(c, p.name);
+    throw new AppError('今は「' + st2.next.join('／') + '」しか押せません');
+  }
+  const id = res.meta.last_row_id;
+  c.job('row', { tab: 'punches', id });
+  if (photo) {
+    await c.db.prepare('INSERT OR REPLACE INTO photos (punch_id, data) VALUES (?, ?)').bind(id, photo).run();
+    c.job('photo', { id, name: p.name, at: c.now });
+  }
+  c.notify(p.name + ' さん ' + p.action + ' ' + fmt(c.now, 'HH:mm') + (p.report ? '\n日報: ' + p.report : ''));
+
+  mine.push({ id, at: c.now, date: state.date, name: p.name, action: p.action });
+  mine.sort((a, b) => a.at - b.at || a.id - b.id);
+  return stateOf(mine, c.now);
+}
+
+/** 打刻の修正。承認なしで即反映。元の打刻は「修正済」で残る */
+async function requestFix(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  if (!p.date || !p.time || !p.action) throw new AppError('日付・種別・時刻を入れてください');
+  if (!p.reason) throw new AppError('理由を入れてください');
+  if (!YMD.test(p.date) || !HM.test(p.time) || ACTIONS.indexOf(p.action) < 0) throw new AppError('日付・種別・時刻を入れてください');
+  const d = p.date;
+  let at = parseDateTime(d, timeStr(p.time));
+  const lv = (await c.db.prepare('SELECT id, at, action, status FROM punches WHERE name = ? AND date = ? ORDER BY id').bind(p.name, d).all()).results;
+  // 夜勤：出勤より前の時刻の退勤・休憩は翌日の時刻とみなす
+  if (p.action !== '出勤') {
+    const inRow = lv.find(x => x.action === '出勤' && x.status === '有効');
+    if (inRow && at < inRow.at) at += DAY;
+  }
+  // 同じ勤務日・同じ種別で、いちばん近い時刻（6時間以内）の打刻だけ「修正済」にする
+  let best = null, bestDiff = 6 * 3600e3;
+  for (const x of lv) {
+    if (x.action === p.action && x.status === '有効') {
+      const diff = Math.abs(x.at - at);
+      if (diff <= bestDiff) { bestDiff = diff; best = x; }
+    }
+  }
+  const db = c.db, stmts = [];
+  if (best) stmts.push(db.prepare("UPDATE punches SET status = '修正済' WHERE id = ?").bind(best.id));
+  stmts.push(db.prepare(`INSERT INTO punches (id, at, date, name, action, status, note) VALUES (${nextId('punches')}, ?, ?, ?, ?, '有効', ?)`)
+    .bind(at, d, p.name, p.action, '修正申請で追加（' + p.reason + '）'));
+  stmts.push(db.prepare(`INSERT INTO fixes (id, created_at, name, date, action, time, reason, status, applied) VALUES (${nextId('fixes')}, ?, ?, ?, ?, ?, ?, '承認', ?)`)
+    .bind(c.now, p.name, d, p.action, p.time, String(p.reason), '反映済み ' + fmt(c.now, 'MM/dd HH:mm')));
+  const out = await db.batch(stmts);
+  if (best) c.job('row', { tab: 'punches', id: best.id });
+  c.job('row', { tab: 'punches', id: out[out.length - 2].meta.last_row_id });
+  c.job('row', { tab: 'fixes', id: out[out.length - 1].meta.last_row_id });
+  c.notify(p.name + ' さんが打刻を修正: ' + p.date + ' ' + p.action + ' → ' + p.time + '（' + p.reason + '）');
+  // 修正はLINEやメールで知らせない（オーナー決定）
+  return todayState(c, p.name);
+}
+
+/** 本人の今月の勤務時間 */
+async function myMonth(c, name, pin) {
+  c.auth(name, pin);
+  const t = parts(c.now);
+  const days = (await summarize(c, t.y, t.M, name)).filter(d => d.name === name);
+  const total = days.reduce((s, d) => s + d.work, 0);
+  return { days: days.length, hours: Math.round(total / 6) / 10 };
+}
+
+/* ---------------- 管理者：いまの勤務状況 ---------------- */
+
+async function nowStatus(c, name, pin) {
+  c.auth(name, pin);
+  if (!c.isAdmin(name)) throw new AppError('管理者だけが見られます');
+  return nowStatusData(c);
+}
+async function nowStatusData(c) {
+  const today = fmt(c.now, 'yyyy-MM-dd');
+  const [all, pl] = await Promise.all([
+    recentPunches(c),
+    c.db.prepare("SELECT name, kind, start_t, end_t FROM plans WHERE date = ? AND status = '承認' ORDER BY id").bind(today).all(),
+  ]);
+  return c.staffNames().map(n => {
+    const st = stateOf(all.filter(r => r.name === n), c.now);
+    const h = st.history;
+    const last = h.length ? h[h.length - 1] : null;
+    const firstIn = h.find(x => x.act === '出勤');
+    // 今日の予定（勤務・休み）
+    const plans = pl.results.filter(r => r.name === n && r.kind !== '打ち合わせ' && r.kind !== 'その他' && r.kind !== '子供')
+      .map(r => r.kind === '休み希望' ? '休み' : r.kind === '撮影' ? '撮影' + (timeStr(r.start_t) ? ' ' + timeStr(r.start_t) + '〜' + timeStr(r.end_t) : '') : timeStr(r.start_t) + '〜' + timeStr(r.end_t));
+    return { name: n, status: st.status, since: last ? last.time : '', firstIn: firstIn ? firstIn.time : '', plan: plans.join(' / ') };
+  });
+}
+
+/* ---------------- アプリ内カレンダー ---------------- */
+
+/** 月の予定と実績をまとめて返す。ym = 'yyyy-MM' */
+async function calendarMonth(c, name, pin, ym) {
+  c.auth(name, pin);
+  return calendarData(c, name, ym);
+}
+async function calendarData(c, name, ym) {
+  if (!YM.test(String(ym || ''))) throw new AppError('月の指定が正しくありません');
+  const admin = c.isAdmin(name);
+  const family = c.isFamily(name), famNames = c.familyNames();
+  // 見える予定: 管理者=全部、スタッフ=家族の予定以外、家族=自分と管理者（片山さん）と全員あて
+  // 子供の予定は家族と管理者だけ（スタッフには見せない）
+  const canSee = (who, kind) => admin ? true : family ? (who === name || who === '全員' || c.isAdmin(who)) : (famNames.indexOf(String(who)) < 0 && kind !== '子供');
+  const [y, m] = ym.split('-').map(Number);
+  const [pv, days] = await Promise.all([
+    c.db.prepare("SELECT * FROM plans WHERE date >= ?1 AND date <= ?2 AND status != '削除' ORDER BY id").bind(ym + '-00', ym + '-99').all(),
+    family ? [] : summarize(c, y, m),
+  ]);
+  const plans = [];
+  for (const r of pv.results) {
+    if (!canSee(String(r.name), r.kind)) continue;
+    plans.push({ row: r.id, name: r.name, kind: r.kind, date: r.date, start: timeStr(r.start_t), end: timeStr(r.end_t),
+      memo: r.memo, link: r.link || '', status: r.status || '申請中', mine: r.name === name });
+  }
+  const worked = days.map(d => ({ name: d.name, date: d.date, in: d.in, out: d.out, span: d.span, hours: Math.round(d.work / 6) / 10, warn: d.warn }));
+  // 誕生日（毎年）: 月日だけ返す
+  const birthdays = c.staffRows().filter(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && YMD.test(String(r[P.BIRTH] || '')))
+    .map(r => ({ name: String(r[P.NAME]), md: String(r[P.BIRTH]).slice(5) }));
+  return { plans, worked, birthdays: family ? [] : birthdays.filter(b => famNames.indexOf(b.name) < 0), isAdmin: admin, isFamily: family,
+    staff: admin ? c.staffNames().concat(famNames) : c.staffNames() };
+}
+
+/** 予定の追加・修正（row があれば修正）。承認は不要（入れた時点で確定） */
+async function savePlan(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  const admin = c.isAdmin(p.name);
+  const mtg = p.kind === '打ち合わせ' || p.kind === 'その他';
+  if (KINDS.indexOf(p.kind) < 0) throw new AppError('種類が不正です');
+  // 家族は「予定（その他）」「日勤」「子供」だけ。日勤は家族だけ（管理者が家族の分を入れるのはOK）。子供は家族と管理者だけ
+  if (c.isFamily(p.name) && ['その他', '日勤', '子供'].indexOf(p.kind) < 0) throw new AppError('種類が不正です');
+  if (p.kind === '子供' && !admin && !c.isFamily(p.name)) throw new AppError('種類が不正です');
+  if (p.kind === '子供' && !p.memo) throw new AppError('内容を入れてください');
+  if (p.kind === '日勤' && !c.isFamily(admin && p.forName ? p.forName : p.name)) throw new AppError('日勤は家族の予定だけです');
+  if (!p.date) throw new AppError('日付を選んでください');
+  if (!YMD.test(p.date)) throw new AppError('日付を選んでください');
+  const needTime = p.kind === '勤務可能' || p.kind === '打ち合わせ' || ((p.kind === 'その他' || p.kind === '撮影' || p.kind === '日勤' || p.kind === '子供') && (p.start || p.end));
+  if (needTime && (!p.start || !p.end)) throw new AppError('開始と終了の時刻を入れてください');
+  if (needTime && p.start === p.end) throw new AppError('開始と終了が同じ時刻です');
+  if (mtg && !p.memo) throw new AppError('内容を入れてください');
+  const link = mtg ? String(p.link || '').trim() : '';
+  if (link && !/^https?:\/\//.test(link)) throw new AppError('リンクは http から始まるURLを入れてください');
+  let who = p.name;
+  if (admin && p.forName) who = p.forName;
+  if (who === '全員' && !mtg) throw new AppError('「全員」は打ち合わせ・その他のときだけ選べます');
+  const label = p.date + ' ' + p.kind + (p.start ? ' ' + p.start + '〜' + p.end : '') + (p.memo && (mtg || p.kind === '撮影' || p.kind === '日勤' || p.kind === '子供') ? ' ' + p.memo : '');
+  const v = [String(who), p.kind, p.date, String(p.start || ''), String(p.end || ''), String(p.memo || ''), '承認', link];
+  if (p.row) {
+    const cur = await c.db.prepare('SELECT name FROM plans WHERE id = ?').bind(p.row).first();
+    if (!cur) throw new AppError('予定が見つかりません（ほかの人が消した可能性があります）');
+    if (cur.name !== p.name && !admin) throw new AppError('自分の予定だけ修正できます');
+    await c.db.prepare('UPDATE plans SET name = ?, kind = ?, date = ?, start_t = ?, end_t = ?, memo = ?, status = ?, link = ? WHERE id = ?').bind(...v, p.row).run();
+    c.job('plan', { id: Number(p.row), recreate: true }); // 古いカレンダー予定を外して作り直す
+    c.notify(who + ' の予定が修正されました: ' + label + (link ? '\n' + link : ''));
+  } else {
+    const res = await c.db.prepare(`INSERT INTO plans (id, created_at, name, kind, date, start_t, end_t, memo, status, link) VALUES (${nextId('plans')}, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c.now, ...v).run();
+    c.job('plan', { id: res.meta.last_row_id, recreate: false });
+    c.notify(who + ' の予定: ' + label + (link ? '\n' + link : ''));
+  }
+  return calendarData(c, p.name, p.date.slice(0, 7));
+}
+
+async function deletePlan(c, name, pin, row) {
+  c.auth(name, pin);
+  const cur = await c.db.prepare('SELECT name, kind, date FROM plans WHERE id = ?').bind(row).first();
+  if (!cur) throw new AppError('予定が見つかりません（ほかの人が消した可能性があります）');
+  if (cur.name !== name && !c.isAdmin(name)) throw new AppError('自分の予定だけ削除できます');
+  await c.db.prepare("UPDATE plans SET status = '削除' WHERE id = ?").bind(row).run();
+  c.job('plan', { id: Number(row), recreate: false });
+  c.notify(cur.name + ' さんの予定が削除されました: ' + cur.date + ' ' + cur.kind);
+  return calendarData(c, name, cur.date.slice(0, 7));
+}
+
+/** 管理者が承認／却下 */
+async function decidePlan(c, name, pin, row, decision) {
+  c.auth(name, pin);
+  if (!c.isAdmin(name)) throw new AppError('管理者だけが承認できます');
+  if (['承認', '却下'].indexOf(decision) < 0) throw new AppError('不正な操作です');
+  const cur = await c.db.prepare('SELECT name, kind, date FROM plans WHERE id = ?').bind(row).first();
+  if (!cur) throw new AppError('予定が見つかりません（ほかの人が消した可能性があります）');
+  await c.db.prepare('UPDATE plans SET status = ? WHERE id = ?').bind(decision, row).run();
+  c.job('plan', { id: Number(row), recreate: false });
+  if (decision === '却下') c.mailStaff(cur.name, cur.kind + 'が却下されました', cur.date);
+  return calendarData(c, name, cur.date.slice(0, 7));
+}
+
+/* ---------------- ToDo ---------------- */
+
+/** ToDo一覧。管理者は全員分、それ以外は自分と「全員」宛て */
+async function todoList(c, name, pin) {
+  c.auth(name, pin);
+  return todoData(c, name);
+}
+async function todoData(c, name) {
+  const admin = c.isAdmin(name);
+  const rows = (await c.db.prepare('SELECT * FROM todos ORDER BY rid').all()).results;
+  const list = rows.filter(r => r.id && (admin || r.name === name || r.name === '全員'))
+    .map(r => ({ id: String(r.id), name: r.name, text: r.text, due: String(r.due || ''), done: r.done === '済',
+      doneAt: r.done_at ? fmt(r.done_at, 'M/d HH:mm') : '', by: r.by }));
+  return { list, isAdmin: admin, staff: c.staffNames() };
+}
+async function todoRow(c, id) {
+  const r = await c.db.prepare('SELECT * FROM todos WHERE id = ? ORDER BY rid LIMIT 1').bind(String(id)).first();
+  if (!r) throw new AppError('ToDoが見つかりません（ほかの人が消した可能性があります）');
+  return r;
+}
+async function todoSave(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  if (!p.text) throw new AppError('内容を入れてください');
+  const admin = c.isAdmin(p.name);
+  const who = admin && p.forName ? p.forName : p.name;
+  if (p.id) {
+    const cur = await todoRow(c, p.id);
+    if (cur.name !== p.name && cur.by !== p.name && !admin) throw new AppError('自分のToDoだけ直せます');
+    await c.db.prepare('UPDATE todos SET name = ?, text = ?, due = ? WHERE rid = ?').bind(who, String(p.text), String(p.due || ''), cur.rid).run();
+  } else {
+    await c.db.prepare("INSERT INTO todos (id, created_at, name, text, due, done, done_at, by) VALUES (?, ?, ?, ?, ?, '', NULL, ?)")
+      .bind(crypto.randomUUID().slice(0, 8), c.now, who, String(p.text), String(p.due || ''), p.name).run();
+  }
+  c.job('todos', {});
+  return todoData(c, p.name);
+}
+async function todoToggle(c, name, pin, id) {
+  c.auth(name, pin);
+  const cur = await todoRow(c, id);
+  if (cur.name !== name && cur.name !== '全員' && cur.by !== name && !c.isAdmin(name)) throw new AppError('このToDoは操作できません');
+  const done = cur.done !== '済';
+  await c.db.prepare('UPDATE todos SET done = ?, done_at = ? WHERE rid = ?').bind(done ? '済' : '', done ? c.now : null, cur.rid).run();
+  if (done) c.notify(name + ' さんがToDoを完了: ' + cur.text);
+  c.job('todos', {});
+  return todoData(c, name);
+}
+async function todoDelete(c, name, pin, id) {
+  c.auth(name, pin);
+  const cur = await todoRow(c, id);
+  if (cur.name !== name && cur.by !== name && !c.isAdmin(name)) throw new AppError('自分のToDoだけ消せます');
+  await c.db.prepare('DELETE FROM todos WHERE rid = ?').bind(cur.rid).run();
+  c.job('todos', {});
+  return todoData(c, name);
+}
+
+/* ---------------- 日報 ---------------- */
+
+/** 日報：その日の自分の日報＋最近の日報（管理者は全員分） */
+async function reportGet(c, name, pin, date) {
+  c.auth(name, pin);
+  return reportData(c, name, date);
+}
+async function reportData(c, name, date) {
+  const admin = c.isAdmin(name), db = c.db;
+  const shape = r => ({ date: r.date, name: r.name, done: r.done, next: r.next, memo: r.memo, at: r.updated_at ? fmt(r.updated_at, 'M/d HH:mm') : '' });
+  const [mine, recent, quick] = await db.batch([
+    db.prepare("SELECT * FROM reports WHERE date = ? AND name = ? AND date != '' AND name != '' ORDER BY id LIMIT 1").bind(String(date || ''), name),
+    admin ? db.prepare("SELECT * FROM reports WHERE date != '' AND name != '' ORDER BY date DESC, id DESC LIMIT 30")
+          : db.prepare("SELECT * FROM reports WHERE date != '' AND name = ? ORDER BY date DESC, id DESC LIMIT 30").bind(name),
+    // 退勤時のひとこと日報も表示
+    admin ? db.prepare("SELECT date, name, report FROM punches WHERE action = '退勤' AND report != '' AND status = '有効' ORDER BY id DESC LIMIT 30")
+          : db.prepare("SELECT date, name, report FROM punches WHERE action = '退勤' AND report != '' AND status = '有効' AND name = ? ORDER BY id DESC LIMIT 30").bind(name),
+  ]);
+  return { mine: mine.results[0] ? shape(mine.results[0]) : null, recent: recent.results.map(shape),
+    quick: quick.results.reverse().map(r => ({ date: r.date, name: r.name, text: r.report })), isAdmin: admin };
+}
+async function reportSave(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  if (!p.date) throw new AppError('日付を選んでください');
+  if (!YMD.test(p.date)) throw new AppError('日付を選んでください');
+  if (!p.done && !p.next && !p.memo) throw new AppError('どれか1つは書いてください');
+  const cur = await c.db.prepare('SELECT id FROM reports WHERE date = ? AND name = ? ORDER BY id LIMIT 1').bind(p.date, p.name).first();
+  const v = [String(p.done || ''), String(p.next || ''), String(p.memo || ''), c.now];
+  let id;
+  if (cur) { id = cur.id; await c.db.prepare('UPDATE reports SET done = ?, next = ?, memo = ?, updated_at = ? WHERE id = ?').bind(...v, id).run(); }
+  else id = (await c.db.prepare(`INSERT INTO reports (id, date, name, done, next, memo, updated_at) VALUES (${nextId('reports')}, ?, ?, ?, ?, ?, ?)`).bind(p.date, p.name, ...v).run()).meta.last_row_id;
+  c.job('row', { tab: 'reports', id });
+  const body = p.name + ' さんの日報（' + p.date + '）' + (cur ? '【更新】' : '') +
+    '\n\n■ やったこと\n' + (p.done || '-') + '\n\n■ 明日やること\n' + (p.next || '-') + '\n\n■ メモ\n' + (p.memo || '-') +
+    '\n\nアプリで見る: ' + c.env.APP_URL;
+  c.notify(body);
+  // 管理者（片山）に通知。LINEが送れればLINE、だめならメール。管理者本人が書いたときは送らない
+  if (!c.isAdmin(p.name) && c.reportNotify(p.name)) {
+    const admin = c.getSetting('管理者メール');
+    c.line('【日報】' + body, admin ? { to: admin, subject: '【日報】' + p.name + '（' + p.date + '）' + (cur ? ' 更新' : ''), body } : null);
+  }
+  return reportData(c, p.name, p.date);
+}
+
+/* ---------------- 会社概要・プロフィール ---------------- */
+
+function profileOf(r) {
+  return { name: String(r[P.NAME]), birthday: String(r[P.BIRTH] || ''), address: String(r[P.ADDR] || ''), phone: String(r[P.TEL] || '') };
+}
+
+/** 会社概要と、自分のプロフィール（名簿は全員が見られる。Gmail は本人と管理者だけ） */
+async function infoGet(c, name, pin) {
+  c.auth(name, pin);
+  return infoData(c, name);
+}
+async function infoData(c, name) {
+  const company = (await c.db.prepare('SELECT label, text, link FROM company ORDER BY pos').all()).results;
+  const staff = c.staffRows().filter(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && String(r[P.ROLE] || '').trim() !== '家族');
+  const meRow = staff.find(r => String(r[P.NAME]) === String(name));
+  const admin = c.isAdmin(name);
+  return {
+    company: company.filter(r => r.label).map(r => ({ label: String(r.label), text: String(r.text || ''), link: String(r.link || '') })),
+    me: meRow ? Object.assign(profileOf(meRow), { gmail: String(meRow[P.GMAIL] || '') }) : { name, birthday: '', address: '', phone: '', gmail: '' },
+    all: staff.map(r => admin ? Object.assign(profileOf(r), { gmail: String(r[P.GMAIL] || '') }) : profileOf(r)),
+    isAdmin: admin,
+  };
+}
+
+/** プロフィールの保存。本人は自分の分だけ、管理者は全員分を直せる */
+async function profileSave(c, p) {
+  p = p || {};
+  c.auth(p.name, p.pin);
+  const target = p.target && c.isAdmin(p.name) ? p.target : p.name;
+  if (p.birthday && !YMD.test(p.birthday)) throw new AppError('誕生日の形がおかしいです');
+  const r = c.rowOf(target);
+  if (!r) throw new AppError('スタッフが見つかりません');
+  const birthday = String(p.birthday || ''), address = String(p.address || '').slice(0, 200), phone = String(p.phone || '').slice(0, 30);
+  let resync = false;
+  if (p.gmail !== undefined) {
+    const gmail = String(p.gmail || '').trim();
+    if (gmail && !isEmail(gmail)) throw new AppError('メールアドレスの形がおかしいです');
+    resync = String(r[P.GMAIL] || '') !== gmail; // Gmail が変わったら、これからの予定の通知を付け直す
+    await c.db.prepare('UPDATE staff SET birthday = ?, address = ?, phone = ?, gmail = ? WHERE name = ?').bind(birthday, address, phone, gmail, String(target)).run();
+    r[P.GMAIL] = gmail;
+  } else {
+    await c.db.prepare('UPDATE staff SET birthday = ?, address = ?, phone = ? WHERE name = ?').bind(birthday, address, phone, String(target)).run();
+  }
+  r[P.BIRTH] = birthday; r[P.ADDR] = address; r[P.TEL] = phone;
+  c.job('staff', { name: String(target), resync });
+  return infoData(c, p.name);
+}
+
+/* ---------------- 予約ページ（片山さんの空き時間を外の人に） ---------------- */
+// 設定: 予約ページの合言葉 / 予約の曜日 / 予約の受付時間 / 予約の枠(分) / 予約できる日数 / 予約ページの見出し / 予約できない時間
+//       予約のZoom URL / 予約のZoom ID・パスコード
+// 予定の中身は出さず、空いている枠だけを返す。予約は自動で確定し、片山さんの「打ち合わせ」に入る
+
+function bookCheck(c, token) {
+  const t = String(c.getSetting('予約ページの合言葉') || '');
+  if (!t || String(token || '') !== t) c.deny('このURLは使えません');
+}
+function bookOwner(c) {
+  const r = c.staffRows().find(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && r[P.ADMIN] === 'はい');
+  return r ? String(r[P.NAME]) : '';
+}
+
+/** 日付ごとの埋まっている時間帯（分）。終日の予定は、休みと撮影だけその日全部 */
+async function bookBusy(c, owner) {
+  const busy = {}; // date -> [[s,e]]
+  const add = (d, s, e) => { (busy[d] = busy[d] || []).push([s, e]); };
+  const from = fmt(c.now - 2 * DAY, 'yyyy-MM-dd');
+  const rows = (await c.db.prepare("SELECT kind, date, start_t, end_t FROM plans WHERE status = '承認' AND (name = ?1 OR name = '全員') AND kind != '勤務可能' AND date >= ?2 ORDER BY id").bind(owner, from).all()).results;
+  for (const r of rows) {
+    const d = r.date, st = timeStr(r.start_t), en = timeStr(r.end_t);
+    // 時間なし（終日）の予定は、休みと撮影だけ一日ふさがる扱い（結婚式の日付や飲み会などのメモはふさがない）
+    if (!st) { if (r.kind === '休み希望' || r.kind === '撮影') add(d, 0, 24 * 60); continue; }
+    const s = toMin(st), e = toMin(en || st);
+    if (e <= s) { // 日またぎ
+      add(d, s, 24 * 60);
+      add(fmt(parseDate(d) + DAY, 'yyyy-MM-dd'), 0, e);
+    } else add(d, s, e);
+  }
+  return busy;
+}
+
+async function bookSlots(c, token) {
+  bookCheck(c, token);
+  return slotsData(c);
+}
+async function slotsData(c) {
+  const owner = bookOwner(c), now = c.now;
+  const days = String(c.getSetting('予約の曜日') || '月火水木金');
+  // 受付時間は複数OK（例: 09:00-16:00,21:00-23:00）
+  const ranges = String(c.getSetting('予約の受付時間') || '10:00-19:00').split(/[,、，]/).map(x => x.trim()).filter(Boolean)
+    .map(x => x.split(/[-〜~]/).map(toMin));
+  const len = Number(c.getSetting('予約の枠(分)')) || 60;
+  const ahead = Number(c.getSetting('予約できる日数')) || 14;
+  const [busy, hol] = await Promise.all([
+    bookBusy(c, owner),
+    // 祝日も受け付けない（祝日だけ。クリスマスなどの行事は入っていない）
+    c.db.prepare('SELECT date FROM holidays WHERE date >= ? AND date <= ?').bind(fmt(now - DAY, 'yyyy-MM-dd'), fmt(now + (ahead + 2) * DAY, 'yyyy-MM-dd')).all(),
+  ]);
+  const holidays = new Set(hol.results.map(r => r.date));
+  // 予約できない時間（例: 火14:00-18:00,木09:00-11:00,毎日18:00-21:00）。曜日を書かなければ毎日
+  const blocks = String(c.getSetting('予約できない時間') || '').split(/[,、，]/).map(x => x.trim()).filter(Boolean).map(x => {
+    const m = x.match(/^([日月火水木金土]*|毎日)\s*(\d{1,2}:\d{2})\s*[-〜~]\s*(\d{1,2}:\d{2})$/);
+    return m ? { days: m[1] === '毎日' ? '' : m[1], s: toMin(m[2]), e: toMin(m[3]) } : null;
+  }).filter(Boolean);
+  const nowD = fmt(now, 'yyyy-MM-dd'), nowM = toMin(fmt(now, 'HH:mm')) + 60; // 1時間後から
+  const out = [];
+  for (let i = 0; i <= ahead; i++) {
+    const dt = now + i * DAY, d = fmt(dt, 'yyyy-MM-dd');
+    const wd = WD[parts(dt).wd];
+    if (days.indexOf(wd) < 0 || holidays.has(d)) continue;
+    const b = (busy[d] || []).concat(blocks.filter(x => !x.days || x.days.indexOf(wd) >= 0).map(x => [x.s, x.e])), slots = [];
+    ranges.forEach(([from, to]) => {
+      for (let m = from; m + len <= to; m += len) {
+        if (d === nowD && m < nowM) continue;
+        if (b.some(([s, e]) => m < e && s < m + len)) continue;
+        slots.push(fromMin(m));
+      }
+    });
+    if (slots.length) out.push({ date: d, wd, slots });
+  }
+  return { title: String(c.getSetting('予約ページの見出し') || '打ち合わせの予約'), len, days: out };
+}
+
+const whenLine = (d, wd, s, e) => Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '） ' + s + '〜' + e;
+
+/** 予約の確定。p: {token, date, time, guest, email, phone, note}（古い画面は contact に連絡先が1つ入ってくる） */
+async function bookCreate(c, p) {
+  p = p || {};
+  bookCheck(c, p.token);
+  const name = String(p.guest || '').trim().slice(0, 50), note = String(p.note || '').trim().slice(0, 300);
+  const old = String(p.contact || '').trim();
+  const email = String(p.email || (isEmail(old) ? old : '')).trim().slice(0, 100);
+  const phone = String(p.phone || (old && !isEmail(old) ? old : '')).trim().slice(0, 40);
+  if (!name) throw new AppError('お名前を入れてください');
+  if (!email) throw new AppError('メールアドレスを入れてください（予約の確認メールをお送りします）');
+  if (!isEmail(email)) throw new AppError('メールアドレスの形が正しくありません');
+  if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('日時を選び直してください');
+  const full = 'その時間は埋まってしまいました。別の時間を選んでください';
+  const ok = (await slotsData(c)).days.some(d => d.date === p.date && d.slots.indexOf(p.time) >= 0);
+  if (!ok) throw new AppError(full);
+  const owner = bookOwner(c), len = Number(c.getSetting('予約の枠(分)')) || 60;
+  const end = fromMin(toMin(p.time) + len);
+  const contact = email + (phone ? ' / ' + phone : '');
+  const zoom = String(c.getSetting('予約のZoom URL') || '').trim(), zoomId = String(c.getSetting('予約のZoom ID・パスコード') || '').trim();
+  const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  // 片山さんの打ち合わせとして入れる（スタッフにも見える予定名は「予約：お名前様」だけ。連絡先は予約の表とGoogleカレンダーの説明に）
+  // 予定と予約を1回でまとめて書く。同じ枠に先に予約が入っていたら、どちらも書かれない
+  const db = c.db;
+  let out;
+  try {
+    out = await db.batch([
+      db.prepare(`INSERT INTO plans (id, created_at, name, kind, date, start_t, end_t, memo, status, link) VALUES (${nextId('plans')}, ?, ?, '打ち合わせ', ?, ?, ?, ?, '承認', ?)`)
+        .bind(c.now, owner, p.date, p.time, end, '予約：' + name + '様', /^https?:\/\//.test(zoom) ? zoom : ''),
+      db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?)`)
+        .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone),
+    ]);
+  } catch (e) {
+    if (/UNIQUE|constraint/i.test(e.message || '')) throw new AppError(full);
+    throw e;
+  }
+  c.job('plan', { id: out[0].meta.last_row_id, recreate: false });
+  c.job('row', { tab: 'bookings', id: out[1].meta.last_row_id });
+  const wd = wdOf(p.date);
+  const cancelUrl = c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) + '&c=' + code;
+  // 確認メール（日時・Zoom・キャンセル用のURL）
+  const zoomPart = zoom || zoomId ? '\n\n当日は、下記のZoomからご参加ください。' + (zoom ? '\n' + zoom : '') + (zoomId ? '\n' + zoomId : '') : '';
+  c.mail(email, '【予約確定】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end,
+    name + ' 様\n\nご予約ありがとうございます。以下の日時で確定しました。\n\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
+    '\n\nキャンセルする場合は、こちらから手続きできます。\n' + cancelUrl + '\n\n' + String(c.getSetting('予約ページの見出し') || ''), '株式会社Sens');
+  c.line('【予約】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end + '\n' + name + '様（' + contact + '）' + (note ? '\n' + note : ''));
+  return { date: p.date, wd, start: p.time, end, cancelUrl };
+}
+
+async function bookFind(c, p) {
+  p = p || {};
+  bookCheck(c, p.token);
+  const code = String(p.code || '');
+  if (code.length < 12) throw new AppError('予約が見つかりません');
+  const r = await c.db.prepare('SELECT * FROM bookings WHERE code = ? ORDER BY id LIMIT 1').bind(code).first();
+  if (!r) throw new AppError('予約が見つかりません');
+  const d = r.date, start = timeStr(r.start_t);
+  return { r, info: { date: d, wd: wdOf(d), start, end: timeStr(r.end_t), guest: String(r.guest),
+    cancelled: String(r.status) === 'キャンセル', past: parseDateTime(d, start) <= c.now } };
+}
+/** キャンセル用URLで開いたときの予約内容 */
+async function bookInfo(c, p) { return (await bookFind(c, p)).info; }
+/** お客様のキャンセル。予定から消して（記録は「削除」で残る）、LINEとメールで知らせる */
+async function bookCancel(c, p) {
+  const f = await bookFind(c, p);
+  if (f.info.cancelled) return f.info;
+  if (f.info.past) throw new AppError('開始時刻を過ぎた予約はキャンセルできません。直接ご連絡ください');
+  const db = c.db, planId = Number(f.r.plan_id);
+  const stmts = [db.prepare("UPDATE bookings SET status = 'キャンセル' WHERE id = ? AND status != 'キャンセル'").bind(f.r.id)];
+  if (planId) stmts.push(db.prepare("UPDATE plans SET status = '削除' WHERE id = ?").bind(planId));
+  const out = await db.batch(stmts);
+  const x = f.info;
+  x.cancelled = true;
+  if (!out[0].meta.changes) return x; // 同時に2回押されたとき、知らせは1回だけ
+  if (planId) c.job('plan', { id: planId, recreate: false });
+  c.job('row', { tab: 'bookings', id: f.r.id });
+  const when = md(x.date) + '(' + x.wd + ') ' + x.start + '〜' + x.end;
+  c.line('【予約キャンセル】' + when + '\n' + x.guest + '様がキャンセルしました');
+  const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
+  if (email) {
+    c.mail(email, '【予約キャンセル】' + when,
+      x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + whenLine(x.date, x.wd, x.start, x.end) +
+      '\n\n別の日時で予約する場合は、こちらからどうぞ。\n' + c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) +
+      '\n\n' + String(c.getSetting('予約ページの見出し') || ''), '株式会社Sens');
+  }
+  return x;
+}
+
+/* ---------------- 毎日・毎時の処理 ---------------- */
+
+/** 毎朝8時: 今日が誕生日の人をLINEで知らせる */
+export async function checkBirthdays(c) {
+  const mdNow = fmt(c.now, 'MM-dd');
+  const names = c.staffRows().filter(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && String(r[P.BIRTH] || '').slice(5) === mdNow).map(r => String(r[P.NAME]));
+  if (!names.length) return [];
+  c.line('🎂 今日は ' + names.map(n => n + 'さん').join('・') + ' の誕生日です！（' + fmt(c.now, 'M/d') + '）');
+  return names;
+}
+
+/** 毎時: 出勤したまま退勤が押されていない人に知らせる（1回だけ） */
+export async function checkMissedClockOut(c) {
+  const limit = (Number(c.getSetting('打ち忘れ判定(時間)')) || 14) * 3600e3;
+  const missed = [];
+  for (const n of c.staffNames()) {
+    const last = await c.db.prepare("SELECT date, action FROM punches WHERE name = ? AND status = '有効' ORDER BY at DESC, id DESC LIMIT 1").bind(n).first();
+    if (!last || last.action === '退勤') continue;
+    const inE = await c.db.prepare("SELECT id, at, note FROM punches WHERE name = ? AND status = '有効' AND date = ? AND action = '出勤' ORDER BY at DESC, id DESC LIMIT 1").bind(n, last.date).first();
+    if (!inE || c.now - inE.at < limit) continue;
+    if (String(inE.note).indexOf('打ち忘れ通知済') >= 0) continue;
+    await c.db.prepare('UPDATE punches SET note = ? WHERE id = ?').bind((inE.note ? inE.note + ' ' : '') + '打ち忘れ通知済', inE.id).run();
+    c.job('row', { tab: 'punches', id: inE.id });
+    const at = fmt(inE.at, 'M/d HH:mm');
+    missed.push(n + '（' + at + ' 出勤）');
+    c.mailStaff(n, '退勤の打ち忘れ', at + 'に出勤したまま退勤が押されていません。退勤済みなら「修正」から時刻を申請してください。');
+  }
+  if (missed.length) c.notify('退勤の打ち忘れ: ' + missed.join('、') + '\n退勤済みなら「修正」から時刻を申請してください。');
+  // 管理者へのLINE・メール通知はしない（オーナー決定）。打刻ログの備考に「打ち忘れ通知済」が残る
+  return missed;
+}
+
+export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel };

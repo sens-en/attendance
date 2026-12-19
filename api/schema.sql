@@ -1,0 +1,72 @@
+-- 出退勤アプリの記録（D1）。スプレッドシートの各タブに対応する。
+-- 打刻ログ・予定申請・修正申請・日報・予約は「id = スプレッドシートの行番号」（表への写しでそのまま使う）。
+
+CREATE TABLE IF NOT EXISTS staff (
+  pos INTEGER PRIMARY KEY,           -- 表の並び順
+  name TEXT NOT NULL, pin TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+  active TEXT NOT NULL DEFAULT '', admin TEXT NOT NULL DEFAULT '', report_notify TEXT NOT NULL DEFAULT '', photo TEXT NOT NULL DEFAULT '',
+  birthday TEXT NOT NULL DEFAULT '', address TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', gmail TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS settings (pos INTEGER PRIMARY KEY, key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS company (pos INTEGER PRIMARY KEY, label TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '');
+
+CREATE TABLE IF NOT EXISTS punches (
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, date TEXT NOT NULL, name TEXT NOT NULL, action TEXT NOT NULL,
+  photo TEXT NOT NULL DEFAULT '', lat TEXT NOT NULL DEFAULT '', lng TEXT NOT NULL DEFAULT '', dist TEXT NOT NULL DEFAULT '',
+  report TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '有効', note TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS punches_name_at ON punches(name, at);
+CREATE INDEX IF NOT EXISTS punches_date ON punches(date);
+
+CREATE TABLE IF NOT EXISTS plans (
+  id INTEGER PRIMARY KEY, created_at INTEGER, name TEXT NOT NULL, kind TEXT NOT NULL, date TEXT NOT NULL,
+  start_t TEXT NOT NULL DEFAULT '', end_t TEXT NOT NULL DEFAULT '', memo TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS plans_date ON plans(date);
+
+CREATE TABLE IF NOT EXISTS fixes (
+  id INTEGER PRIMARY KEY, created_at INTEGER, name TEXT NOT NULL, date TEXT NOT NULL, action TEXT NOT NULL, time TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '', applied TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS todos (
+  rid INTEGER PRIMARY KEY, id TEXT NOT NULL, created_at INTEGER, name TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '',
+  due TEXT NOT NULL DEFAULT '', done TEXT NOT NULL DEFAULT '', done_at INTEGER, by TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS todos_id ON todos(id);
+
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY, date TEXT NOT NULL, name TEXT NOT NULL, done TEXT NOT NULL DEFAULT '', next TEXT NOT NULL DEFAULT '',
+  memo TEXT NOT NULL DEFAULT '', updated_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS reports_date_name ON reports(date, name);
+
+CREATE TABLE IF NOT EXISTS bookings (
+  id INTEGER PRIMARY KEY, created_at INTEGER, date TEXT NOT NULL, start_t TEXT NOT NULL, end_t TEXT NOT NULL, guest TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', plan_id INTEGER, code TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS bookings_code ON bookings(code);
+-- 同じ枠に予約が2つ入らないようにする
+CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(date, start_t) WHERE status = '予約';
+
+-- 開始前写真（Googleドライブに保存できたら消す）
+CREATE TABLE IF NOT EXISTS photos (punch_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
+
+-- 祝日（予約を受け付けない日）
+CREATE TABLE IF NOT EXISTS holidays (date TEXT PRIMARY KEY, name TEXT NOT NULL);
+
+-- 後から行う仕事（Google・LINE）。返事を先に返し、あとでここから順に片づける
+CREATE TABLE IF NOT EXISTS outbox (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0,
+  claimed_at INTEGER, created_at INTEGER NOT NULL, done_at INTEGER, result TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS outbox_status ON outbox(status, next_at);
+
+-- 切り替えスイッチなど
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+
+-- PINの総当たりを防ぐ（同じ接続元からの失敗の回数）
+CREATE TABLE IF NOT EXISTS auth_fail (ip TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, first_at INTEGER NOT NULL DEFAULT 0, blocked_until INTEGER NOT NULL DEFAULT 0);

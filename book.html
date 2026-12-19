@@ -39,7 +39,9 @@
   <div class="card hidden" id="form">
     <div><span class="muted">選んだ時間</span><br><b id="picked"></b></div>
     <label>お名前</label><input id="guest" autocomplete="name" placeholder="例：山田 太郎">
-    <label>連絡先（電話番号かメール）</label><input id="contact" autocomplete="email" placeholder="例：090-1234-5678">
+    <label>メールアドレス（必須）</label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@example.com">
+    <div class="muted" style="font-size:12px;margin-top:4px">予約の確認メール（日時・ZoomのURL・キャンセル用のURL）をお送りします。</div>
+    <label>電話番号（任意）</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="例：090-1234-5678">
     <label>ご用件（任意）</label><textarea id="note" rows="3" placeholder="例：撮影のご相談"></textarea>
     <button class="sub" id="send" onclick="book()">この時間で予約する</button>
   </div>
@@ -48,7 +50,7 @@
   <div class="card hidden" id="cancelBox"></div>
 </main>
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec';
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const qs = new URLSearchParams(location.search);
 const token = qs.get('t') || '', code = qs.get('c') || '';
 const $ = id => document.getElementById(id);
@@ -56,8 +58,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let data = null, pick = null;
 
 async function call(fn, ...args) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit', redirect: 'follow' });
-  const j = await r.json();
+  let r, j;
+  try { r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit' }); j = await r.json(); }
+  catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
   if (!j.ok) throw new Error(j.error || 'エラーが起きました');
   return j.data;
 }
@@ -85,13 +88,18 @@ function choose(b) {
 function book() {
   if (!pick) return;
   $('msg').className = 'msg';
+  const guest = $('guest').value.trim(), email = $('email').value.trim(), phone = $('phone').value.trim();
+  if (!guest) return err('お名前を入れてください');
+  if (!email) return err('メールアドレスを入れてください（予約の確認メールをお送りします）');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('メールアドレスの形が正しくありません');
   $('send').disabled = true; $('send').textContent = '予約しています…';
-  call('bookCreate', { token, date: pick.date, time: pick.time, guest: $('guest').value, contact: $('contact').value, note: $('note').value })
+  call('bookCreate', { token, date: pick.date, time: pick.time, guest, email, phone, note: $('note').value })
     .then(r => {
       $('list').classList.add('hidden'); $('form').classList.add('hidden'); $('lead').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b><span class="muted">当日お会いできるのを楽しみにしています。</span>
-        <div style="text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px"><span class="muted">キャンセルする場合は、下のURLから手続きできます。このURLを保存しておいてください${/@/.test($('contact').value) ? '（入力いただいたメールにもお送りしました）' : ''}。</span>
+        <p class="muted" style="margin:14px 0 0">確認メールを <b style="display:inline;font-size:14px;margin:0">${esc(email)}</b> にお送りしました（日時・ZoomのURL・キャンセル用のURL）。数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>
+        <div style="text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px"><span class="muted">キャンセルする場合は、下のURLから手続きできます（メールにも同じURLを書いています）。</span>
         <input readonly value="${esc(r.cancelUrl)}" onclick="this.select()" style="margin-top:8px;font-size:13px">
         <button class="sub" style="background:#5f6368" onclick="copyUrl(this, '${esc(r.cancelUrl)}')">キャンセル用URLをコピー</button></div>`;
     })
