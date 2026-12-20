@@ -89,7 +89,8 @@ export class Ctx {
 
   /** LINE公式アカウントから友だち全員に送る（後から）。テスト中は送らない */
   line(text, fallbackMail) { this.job('line', { text: String(text).slice(0, 4900), dry: this.isTest, fallback: fallbackMail || null }); }
-  mail(to, subject, body, name) { if (to) this.job('mail', { to: String(to), subject, body, name: name || '', real: !!this.mailReal }); }
+  /** メール（後から）。html を付けると HTMLメールになる（body は HTMLを表示できないメーラー向けのテキスト版） */
+  mail(to, subject, body, name, html) { if (to) this.job('mail', { to: String(to), subject, body, name: name || '', html: html || '', real: !!this.mailReal }); }
   mailStaff(name, subject, body) { const r = this.rowOf(name); if (r && r[P.EMAIL]) this.mail(r[P.EMAIL], '【出退勤】' + subject, body); }
   /** Discord（設定してあるときだけ） */
   notify(text) { if (this.getSetting('Discord Webhook URL')) this.job('discord', { text, dry: this.isTest }); }

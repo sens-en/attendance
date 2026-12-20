@@ -200,7 +200,7 @@ async function buildOp(db, j) {
     if (!ph) return null;
     return { op: 'photo', name: p.name, photo: ph.data, at: p.at, row: p.id };
   }
-  if (j.kind === 'mail') return { op: 'mail', to: p.to, subject: p.subject, body: p.body, name: p.name || '', real: !!p.real };
+  if (j.kind === 'mail') return { op: 'mail', to: p.to, subject: p.subject, body: p.body, html: p.html || '', name: p.name || '', real: !!p.real };
   return null;
 }
 

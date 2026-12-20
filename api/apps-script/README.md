@@ -46,5 +46,5 @@ Script Properties を手で入れる必要はない。合言葉は、設定シ�
 | `staffProfile` | プロフィールをスタッフ表に書く |
 | `resyncAlarms` | これからの予定の通知を付け直す |
 | `photo` | 開始前写真をドライブに保存する |
-| `mail` | メールを送る |
+| `mail` | メールを送る（`html` があれば HTMLメール。`body` はテキスト版として一緒に送る） |
 | `testSetup` / `testTeardown` | テスト用のタブを作る／消す |

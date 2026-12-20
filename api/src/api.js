@@ -582,6 +582,27 @@ async function slotsData(c) {
 
 const whenLine = (d, wd, s, e) => Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '） ' + s + '〜' + e;
 
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+/**
+ * 予約メールの本文を作る。文面は同じで、URL のところだけが違う:
+ *   text = URL をそのまま書く（HTMLを表示できないメーラー向け） / html = URL をボタンにする
+ * head = URL の前の文、foot = URL の後ろの文、color = ボタンの色
+ */
+export function bookMail(head, label, url, foot, color) {
+  // 1行がまるごとURLのとき（Zoom）だけリンクにする。お名前などの入力は文字のまま出す
+  const line = l => /^https?:\/\/\S+$/.test(l) ? '<a href="' + esc(l) + '" style="color:#1a73e8">' + esc(l) + '</a>' : esc(l);
+  const para = t => String(t).split(/\n{2,}/).filter(x => x.trim()).map(x => '<p style="margin:0 0 18px">' + x.trim().split('\n').map(line).join('<br>') + '</p>').join('');
+  const button = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px"><tr>' +
+    '<td align="center" bgcolor="' + color + '" style="border-radius:8px;background:' + color + '">' +
+    '<a href="' + esc(url) + '" target="_blank" style="display:inline-block;padding:13px 26px;font-size:16px;font-weight:bold;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px">' + esc(label) + '</a>' +
+    '</td></tr></table>';
+  return {
+    text: head + '\n' + url + '\n\n' + foot,
+    html: '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Hiragino Sans\',\'Yu Gothic\',Meiryo,sans-serif;font-size:15px;line-height:1.7;color:#202124">' +
+      para(head) + button + para(foot) + '</div>',
+  };
+}
+
 /** 予約の確定。p: {token, date, time, guest, email, phone, note}（古い画面は contact に連絡先が1つ入ってくる） */
 async function bookCreate(c, p) {
   p = p || {};
@@ -623,9 +644,9 @@ async function bookCreate(c, p) {
   const cancelUrl = c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) + '&c=' + code;
   // 確認メール（日時・Zoom・キャンセル用のURL）
   const zoomPart = zoom || zoomId ? '\n\n当日は、下記のZoomからご参加ください。' + (zoom ? '\n' + zoom : '') + (zoomId ? '\n' + zoomId : '') : '';
-  c.mail(email, '【予約確定】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end,
-    name + ' 様\n\nご予約ありがとうございます。以下の日時で確定しました。\n\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
-    '\n\nキャンセルする場合は、こちらから手続きできます。\n' + cancelUrl + '\n\n' + String(c.getSetting('予約ページの見出し') || ''), '株式会社Sens');
+  const m = bookMail(name + ' 様\n\nご予約ありがとうございます。以下の日時で確定しました。\n\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
+    '\n\nキャンセルする場合は、こちらから手続きできます。', '予約をキャンセルする', cancelUrl, String(c.getSetting('予約ページの見出し') || ''), '#d93025');
+  c.mail(email, '【予約確定】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end, m.text, '株式会社Sens', m.html);
   c.line('【予約】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end + '\n' + name + '様（' + contact + '）' + (note ? '\n' + note : ''));
   return { date: p.date, wd, start: p.time, end, cancelUrl };
 }
@@ -661,10 +682,10 @@ async function bookCancel(c, p) {
   c.line('【予約キャンセル】' + when + '\n' + x.guest + '様がキャンセルしました');
   const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
   if (email) {
-    c.mail(email, '【予約キャンセル】' + when,
-      x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + whenLine(x.date, x.wd, x.start, x.end) +
-      '\n\n別の日時で予約する場合は、こちらからどうぞ。\n' + c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) +
-      '\n\n' + String(c.getSetting('予約ページの見出し') || ''), '株式会社Sens');
+    const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + whenLine(x.date, x.wd, x.start, x.end) +
+      '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する', c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
+      String(c.getSetting('予約ページの見出し') || ''), '#1a73e8');
+    c.mail(email, '【予約キャンセル】' + when, m.text, '株式会社Sens', m.html);
   }
   return x;
 }

@@ -171,11 +171,17 @@ const OPS = {
     if (o.row) { const sh = sheet_(SH.LOG); ensureRows_(sh, o.row); sh.getRange(o.row, 5).setValue(url); }
     return { url: url };
   },
-  /** メール送信: {to, subject, body, name(差出人名)}。テストでは real=true のときだけ本当に送る */
+  /**
+   * メール送信: {to, subject, body, html, name(差出人名)}。テストでは real=true のときだけ本当に送る。
+   * html があれば HTMLメールにする（body は HTMLを表示できないメーラー向けのテキスト版として一緒に送る）
+   */
   mail: function (o) {
     if (_test && !o.real) return { dry: true, quota: MailApp.getRemainingDailyQuota() };
-    MailApp.sendEmail(String(o.to), String(o.subject), String(o.body), o.name ? { name: String(o.name) } : {});
-    return { sent: true };
+    const opt = {};
+    if (o.name) opt.name = String(o.name);
+    if (o.html) opt.htmlBody = String(o.html);
+    MailApp.sendEmail(String(o.to), String(o.subject), String(o.body), opt);
+    return { sent: true, html: !!o.html };
   },
   /** テスト用のタブを作る（「テスト_」で始まる9つ）。{staff:[[...]], settings:{項目:値}} */
   testSetup: function (o) {
