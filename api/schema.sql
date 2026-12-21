@@ -45,8 +45,11 @@ CREATE INDEX IF NOT EXISTS reports_date_name ON reports(date, name);
 CREATE TABLE IF NOT EXISTS bookings (
   id INTEGER PRIMARY KEY, created_at INTEGER, date TEXT NOT NULL, start_t TEXT NOT NULL, end_t TEXT NOT NULL, guest TEXT NOT NULL DEFAULT '',
   contact TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', plan_id INTEGER, code TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT ''
+  email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
+  purpose TEXT NOT NULL DEFAULT ''   -- 予約ページで選んだ用件（note は自由記入のメモ）
 );
+-- purpose は後から足した列。前からある D1 には1回だけ:
+--   wrangler d1 execute <名前> --remote --command "ALTER TABLE bookings ADD COLUMN purpose TEXT NOT NULL DEFAULT ''"
 CREATE INDEX IF NOT EXISTS bookings_code ON bookings(code);
 -- 同じ枠に予約が2つ入らないようにする
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(date, start_t) WHERE status = '予約';

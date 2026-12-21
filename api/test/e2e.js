@@ -146,16 +146,29 @@ async function scenario(which) {
   await t('プロフィールを保存', 'profileSave', P(U, { birthday: '1990-05-06', address: '岡山市9-9', phone: '090-0000-0009', gmail: '' }));
 
   // 予約ページ
-  const s = await t('予約ページを開く（空き時間）', 'bookSlots', [TOKEN], { check: x => (x.days.length ? '' : '空きがない') });
+  // 用件（新サーバーだけ）: 設定に「予約の用件」が無ければ決まった3つ。選んだ用件が、予定名・予約の内容に出る
+  const isNew = which === 'new', PURPOSE = '結 無料相談';
+  const s = await t('予約ページを開く（空き時間）', 'bookSlots', [TOKEN], { check: x => (!x.days.length ? '空きがない'
+    : isNew && (x.purposes || []).join('/') !== '結 無料相談/結 打ち合わせ/結 最終打ち合わせ' ? '用件が ' + JSON.stringify(x.purposes) : '') });
   const day = s.days[s.days.length - 1], time = day.slots[day.slots.length - 1];
   const b = await t('予約する', 'bookCreate', [which === 'old'
     ? { token: TOKEN, date: day.date, time, guest: 'テスト（自動）', contact: 'guest@example.com', note: 'テストの予約' }
-    : { token: TOKEN, date: day.date, time, guest: 'テスト（自動）', email: 'guest@example.com', phone: '090-0000-0000', note: 'テストの予約' }]);
+    : { token: TOKEN, date: day.date, time, purpose: PURPOSE, guest: 'テスト（自動）', email: 'guest@example.com', phone: '090-0000-0000', note: 'テストの予約' }],
+    { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : '') });
   const code = b.cancelUrl.split('&c=')[1];
-  await t('同じ枠はもう予約できない', 'bookCreate', [{ token: TOKEN, date: day.date, time, guest: '別の人', contact: 'x@example.com', email: 'x@example.com' }], { expectErr: true });
-  await t('予約の確認（キャンセル用URL）', 'bookInfo', [{ token: TOKEN, code }]);
+  await t('同じ枠はもう予約できない', 'bookCreate', [{ token: TOKEN, date: day.date, time, purpose: PURPOSE, guest: '別の人', contact: 'x@example.com', email: 'x@example.com' }], { expectErr: true });
+  await t('予約の確認（キャンセル用URL）', 'bookInfo', [{ token: TOKEN, code }], { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : '') });
+  if (isNew) {
+    await t('予定名は「用件：お名前様」', 'calendarMonth', [...A, day.date.slice(0, 7)],
+      { check: x => (x.plans.some(q => q.date === day.date && q.memo === PURPOSE + '：テスト（自動）様') ? '' : '予定名が違う') });
+  }
   await t('予約をキャンセル', 'bookCancel', [{ token: TOKEN, code }], { check: x => (x.cancelled ? '' : 'キャンセルになっていない') });
   await t('キャンセル後は枠が空く', 'bookSlots', [TOKEN], { check: x => (x.days.some(q => q.date === day.date && q.slots.indexOf(time) >= 0) ? '' : '枠が戻っていない') });
+  if (isNew) {
+    const B = o => [Object.assign({ token: TOKEN, date: day.date, time, guest: 'テスト（自動）', email: 'guest@example.com' }, o)];
+    await t('用件を選ばないと予約できない', 'bookCreate', B({}), { expectErr: true });
+    await t('設定にない用件では予約できない', 'bookCreate', B({ purpose: 'ほかの用件' }), { expectErr: true });
+  }
   return { times, problems };
 }
 

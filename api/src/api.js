@@ -507,7 +507,7 @@ async function profileSave(c, p) {
 
 /* ---------------- 予約ページ（片山さんの空き時間を外の人に） ---------------- */
 // 設定: 予約ページの合言葉 / 予約の曜日 / 予約の受付時間 / 予約の枠(分) / 予約できる日数 / 予約ページの見出し / 予約できない時間
-//       予約のZoom URL / 予約のZoom ID・パスコード
+//       予約のZoom URL / 予約のZoom ID・パスコード / 予約の用件
 // 予定の中身は出さず、空いている枠だけを返す。予約は自動で確定し、片山さんの「打ち合わせ」に入る
 
 function bookCheck(c, token) {
@@ -517,6 +517,14 @@ function bookCheck(c, token) {
 function bookOwner(c) {
   const r = c.staffRows().find(r => r[P.NAME] && r[P.ACTIVE] !== 'いいえ' && r[P.ADMIN] === 'はい');
   return r ? String(r[P.NAME]) : '';
+}
+
+/** 予約ページで選ぶ用件。設定「予約の用件」にカンマ区切りで書く（無ければ下の3つ） */
+const PURPOSES = ['結 無料相談', '結 打ち合わせ', '結 最終打ち合わせ'];
+function bookPurposes(c) {
+  const list = String(c.getSetting('予約の用件') || '').split(/[,、，\n]/).map(x => x.trim().slice(0, 40)).filter(Boolean);
+  const uniq = list.filter((x, i) => list.indexOf(x) === i);
+  return uniq.length ? uniq : PURPOSES;
 }
 
 /** 日付ごとの埋まっている時間帯（分）。終日の予定は、休みと撮影だけその日全部 */
@@ -577,7 +585,7 @@ async function slotsData(c) {
     });
     if (slots.length) out.push({ date: d, wd, slots });
   }
-  return { title: String(c.getSetting('予約ページの見出し') || '打ち合わせの予約'), len, days: out };
+  return { title: String(c.getSetting('予約ページの見出し') || '打ち合わせの予約'), len, days: out, purposes: bookPurposes(c) };
 }
 
 const whenLine = (d, wd, s, e) => Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '） ' + s + '〜' + e;
@@ -603,7 +611,7 @@ export function bookMail(head, label, url, foot, color) {
   };
 }
 
-/** 予約の確定。p: {token, date, time, guest, email, phone, note}（古い画面は contact に連絡先が1つ入ってくる） */
+/** 予約の確定。p: {token, date, time, purpose, guest, email, phone, note}（古い画面は contact に連絡先が1つ入ってくる） */
 async function bookCreate(c, p) {
   p = p || {};
   bookCheck(c, p.token);
@@ -615,6 +623,9 @@ async function bookCreate(c, p) {
   if (!email) throw new AppError('メールアドレスを入れてください（予約の確認メールをお送りします）');
   if (!isEmail(email)) throw new AppError('メールアドレスの形が正しくありません');
   if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('日時を選び直してください');
+  // 用件は必ず選ぶ（設定にあるものだけ）。用件を選ぶところがない古い画面のままだと、ここで止まる
+  const purpose = String(p.purpose || '').trim();
+  if (bookPurposes(c).indexOf(purpose) < 0) throw new AppError('ご用件を選んでください（選ぶところが出ていないときは、ページを開き直してください）');
   const full = 'その時間は埋まってしまいました。別の時間を選んでください';
   const ok = (await slotsData(c)).days.some(d => d.date === p.date && d.slots.indexOf(p.time) >= 0);
   if (!ok) throw new AppError(full);
@@ -623,16 +634,16 @@ async function bookCreate(c, p) {
   const contact = email + (phone ? ' / ' + phone : '');
   const zoom = String(c.getSetting('予約のZoom URL') || '').trim(), zoomId = String(c.getSetting('予約のZoom ID・パスコード') || '').trim();
   const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-  // 片山さんの打ち合わせとして入れる（スタッフにも見える予定名は「予約：お名前様」だけ。連絡先は予約の表とGoogleカレンダーの説明に）
+  // 片山さんの打ち合わせとして入れる（スタッフにも見える予定名は「用件：お名前様」だけ。連絡先とメモは予約の表とGoogleカレンダーの説明に）
   // 予定と予約を1回でまとめて書く。同じ枠に先に予約が入っていたら、どちらも書かれない
   const db = c.db;
   let out;
   try {
     out = await db.batch([
       db.prepare(`INSERT INTO plans (id, created_at, name, kind, date, start_t, end_t, memo, status, link) VALUES (${nextId('plans')}, ?, ?, '打ち合わせ', ?, ?, ?, ?, '承認', ?)`)
-        .bind(c.now, owner, p.date, p.time, end, '予約：' + name + '様', /^https?:\/\//.test(zoom) ? zoom : ''),
-      db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?)`)
-        .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone),
+        .bind(c.now, owner, p.date, p.time, end, purpose + '：' + name + '様', /^https?:\/\//.test(zoom) ? zoom : ''),
+      db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone, purpose) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?, ?)`)
+        .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone, purpose),
     ]);
   } catch (e) {
     if (/UNIQUE|constraint/i.test(e.message || '')) throw new AppError(full);
@@ -642,13 +653,14 @@ async function bookCreate(c, p) {
   c.job('row', { tab: 'bookings', id: out[1].meta.last_row_id });
   const wd = wdOf(p.date);
   const cancelUrl = c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) + '&c=' + code;
-  // 確認メール（日時・Zoom・キャンセル用のURL）
+  // 確認メール（用件・日時・Zoom・キャンセル用のURL）
   const zoomPart = zoom || zoomId ? '\n\n当日は、下記のZoomからご参加ください。' + (zoom ? '\n' + zoom : '') + (zoomId ? '\n' + zoomId : '') : '';
-  const m = bookMail(name + ' 様\n\nご予約ありがとうございます。以下の日時で確定しました。\n\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
+  const m = bookMail(name + ' 様\n\nご予約ありがとうございます。以下の内容で確定しました。\n\n' + purpose + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
     '\n\nキャンセルする場合は、こちらから手続きできます。', '予約をキャンセルする', cancelUrl, String(c.getSetting('予約ページの見出し') || ''), '#d93025');
-  c.mail(email, '【予約確定】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end, m.text, '株式会社Sens', m.html);
-  c.line('【予約】' + md(p.date) + '(' + wd + ') ' + p.time + '〜' + end + '\n' + name + '様（' + contact + '）' + (note ? '\n' + note : ''));
-  return { date: p.date, wd, start: p.time, end, cancelUrl };
+  const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
+  c.mail(email, '【予約確定】' + purpose + ' ' + when, m.text, '株式会社Sens', m.html);
+  c.line('【予約】' + purpose + '\n' + when + '\n' + name + '様（' + contact + '）' + (note ? '\n' + note : ''));
+  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose };
 }
 
 async function bookFind(c, p) {
@@ -660,7 +672,7 @@ async function bookFind(c, p) {
   if (!r) throw new AppError('予約が見つかりません');
   const d = r.date, start = timeStr(r.start_t);
   return { r, info: { date: d, wd: wdOf(d), start, end: timeStr(r.end_t), guest: String(r.guest),
-    cancelled: String(r.status) === 'キャンセル', past: parseDateTime(d, start) <= c.now } };
+    cancelled: String(r.status) === 'キャンセル', past: parseDateTime(d, start) <= c.now, purpose: String(r.purpose || '') } };
 }
 /** キャンセル用URLで開いたときの予約内容 */
 async function bookInfo(c, p) { return (await bookFind(c, p)).info; }
@@ -678,14 +690,15 @@ async function bookCancel(c, p) {
   if (!out[0].meta.changes) return x; // 同時に2回押されたとき、知らせは1回だけ
   if (planId) c.job('plan', { id: planId, recreate: false });
   c.job('row', { tab: 'bookings', id: f.r.id });
+  // 用件を選ぶ前に入った予約には用件がない（そのときは日時だけ）
   const when = md(x.date) + '(' + x.wd + ') ' + x.start + '〜' + x.end;
-  c.line('【予約キャンセル】' + when + '\n' + x.guest + '様がキャンセルしました');
+  c.line('【予約キャンセル】' + (x.purpose ? x.purpose + '\n' : '') + when + '\n' + x.guest + '様がキャンセルしました');
   const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
   if (email) {
-    const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + whenLine(x.date, x.wd, x.start, x.end) +
+    const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (x.purpose ? x.purpose + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end) +
       '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する', c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
       String(c.getSetting('予約ページの見出し') || ''), '#1a73e8');
-    c.mail(email, '【予約キャンセル】' + when, m.text, '株式会社Sens', m.html);
+    c.mail(email, '【予約キャンセル】' + (x.purpose ? x.purpose + ' ' : '') + when, m.text, '株式会社Sens', m.html);
   }
   return x;
 }

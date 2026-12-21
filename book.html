@@ -19,6 +19,11 @@
   .slot.on { background:var(--main); color:#fff; }
   label { display:block; font-size:13px; color:#5f6368; margin:12px 0 4px; }
   input, textarea { width:100%; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:8px; }
+  .purposes { display:grid; gap:8px; }
+  .purpose { display:flex; align-items:center; gap:10px; margin:0; padding:12px; border:1px solid var(--line); border-radius:8px; font-size:16px; color:#202124; cursor:pointer; }
+  .purpose input { flex:none; width:18px; height:18px; margin:0; padding:0; accent-color:var(--main); }
+  .purpose:has(input:checked) { border-color:var(--main); background:#e8f0fe; }
+  .purpose:focus-within { outline:2px solid var(--main); outline-offset:1px; }
   button.sub { width:100%; font-size:17px; padding:13px; border:none; border-radius:10px; color:#fff; background:var(--main); margin-top:14px; cursor:pointer; }
   button.sub[disabled] { opacity:.6; }
   .msg { padding:10px; border-radius:8px; margin-bottom:12px; display:none; font-size:14px; }
@@ -38,11 +43,13 @@
 
   <div class="card hidden" id="form">
     <div><span class="muted">選んだ時間</span><br><b id="picked"></b></div>
+    <label id="purposeLabel">ご用件（必須）</label>
+    <div class="purposes" id="purposes" role="radiogroup" aria-labelledby="purposeLabel"></div>
     <label>お名前</label><input id="guest" autocomplete="name" placeholder="例：山田 太郎">
     <label>メールアドレス（必須）</label><input id="email" type="email" inputmode="email" autocomplete="email" placeholder="例：yamada@example.com">
     <div class="muted" style="font-size:12px;margin-top:4px">予約の確認メール（日時・ZoomのURL・キャンセル用のURL）をお送りします。</div>
     <label>電話番号（任意）</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="例：090-1234-5678">
-    <label>ご用件（任意）</label><textarea id="note" rows="3" placeholder="例：撮影のご相談"></textarea>
+    <label>メモ（任意）</label><textarea id="note" rows="3" placeholder="例：ご相談したい内容など"></textarea>
     <button class="sub" id="send" onclick="book()">この時間で予約する</button>
   </div>
 
@@ -56,6 +63,8 @@ const token = qs.get('t') || '', code = qs.get('c') || '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let data = null, pick = null;
+// 選べる用件は、設定タブの「予約の用件」から届く（届かないときは下の3つ）
+const PURPOSES = ['結 無料相談', '結 打ち合わせ', '結 最終打ち合わせ'];
 
 async function call(fn, ...args) {
   let r, j;
@@ -72,11 +81,16 @@ function load() {
   call('bookSlots', token).then(d => {
     data = d; $('title').textContent = d.title; document.title = d.title;
     $('lead').textContent = 'ご都合のよい時間を選んでください（1回 ' + d.len + '分）。';
+    // 用件の選択肢（読み込み直しても、選んであるものは残す）
+    const cur = purposeOf();
+    $('purposes').innerHTML = (d.purposes && d.purposes.length ? d.purposes : PURPOSES).map(x =>
+      `<label class="purpose"><input type="radio" name="purpose" value="${esc(x)}"${x === cur ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('');
     $('list').innerHTML = d.days.length ? d.days.map(day => `<div class="card day"><h2>${fmtDay(day.date, day.wd)}</h2><div class="slots">${
       day.slots.map(t => `<button class="slot" data-d="${day.date}" data-t="${t}" onclick="choose(this)">${t}〜</button>`).join('')}</div></div>`).join('')
       : '<div class="card muted">いま予約できる時間がありません。時間をおいて開き直してください。</div>';
   }).catch(e => { $('list').innerHTML = ''; err(e.message); });
 }
+function purposeOf() { const r = document.querySelector('input[name="purpose"]:checked'); return r ? r.value : ''; }
 function choose(b) {
   document.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === b));
   const day = data.days.find(x => x.date === b.dataset.d);
@@ -88,16 +102,17 @@ function choose(b) {
 function book() {
   if (!pick) return;
   $('msg').className = 'msg';
-  const guest = $('guest').value.trim(), email = $('email').value.trim(), phone = $('phone').value.trim();
+  const purpose = purposeOf(), guest = $('guest').value.trim(), email = $('email').value.trim(), phone = $('phone').value.trim();
+  if (!purpose) return err('ご用件を選んでください');
   if (!guest) return err('お名前を入れてください');
   if (!email) return err('メールアドレスを入れてください（予約の確認メールをお送りします）');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('メールアドレスの形が正しくありません');
   $('send').disabled = true; $('send').textContent = '予約しています…';
-  call('bookCreate', { token, date: pick.date, time: pick.time, guest, email, phone, note: $('note').value })
+  call('bookCreate', { token, date: pick.date, time: pick.time, purpose, guest, email, phone, note: $('note').value })
     .then(r => {
       $('list').classList.add('hidden'); $('form').classList.add('hidden'); $('lead').classList.add('hidden');
       $('done').classList.remove('hidden');
-      $('done').innerHTML = `予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b><span class="muted">当日お会いできるのを楽しみにしています。</span>
+      $('done').innerHTML = `予約が確定しました<b>${esc(r.purpose || purpose)}<br>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b><span class="muted">当日お会いできるのを楽しみにしています。</span>
         <p class="muted" style="margin:14px 0 0">確認メールを <b style="display:inline;font-size:14px;margin:0">${esc(email)}</b> にお送りしました（日時・ZoomのURL・キャンセル用のURL）。数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>
         <div style="text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px"><span class="muted">キャンセルする場合は、下のURLから手続きできます（メールにも同じURLを書いています）。</span>
         <input readonly value="${esc(r.cancelUrl)}" onclick="this.select()" style="margin-top:8px;font-size:13px">
@@ -113,10 +128,11 @@ function loadCancel() {
   $('title').textContent = 'ご予約の確認・キャンセル';
   call('bookInfo', { token, code }).then(x => {
     const when = fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end;
+    const what = x.purpose ? esc(x.purpose) + '<br>' : ''; // 用件を選ぶ前に入った予約には用件がない
     $('cancelBox').classList.remove('hidden');
-    if (x.cancelled) { $('cancelBox').innerHTML = `<b>${esc(when)}</b><p>このご予約はキャンセル済みです。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`; return; }
-    if (x.past) { $('cancelBox').innerHTML = `<b>${esc(when)}</b><p class="muted">開始時刻を過ぎているため、ここからはキャンセルできません。</p>`; return; }
-    $('cancelBox').innerHTML = `<span class="muted">${esc(x.guest)} 様のご予約</span><br><b style="font-size:18px">${esc(when)}</b>
+    if (x.cancelled) { $('cancelBox').innerHTML = `<b>${what}${esc(when)}</b><p>このご予約はキャンセル済みです。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`; return; }
+    if (x.past) { $('cancelBox').innerHTML = `<b>${what}${esc(when)}</b><p class="muted">開始時刻を過ぎているため、ここからはキャンセルできません。</p>`; return; }
+    $('cancelBox').innerHTML = `<span class="muted">${esc(x.guest)} 様のご予約</span><br><b style="font-size:18px">${what}${esc(when)}</b>
       <button class="sub" style="background:var(--bad)" id="cbtn" onclick="doCancel(this)">この予約をキャンセルする</button>`;
   }).catch(e => err(e.message));
 }
@@ -124,7 +140,7 @@ function doCancel(b) {
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'もう一度押すとキャンセルします'; return; }
   b.disabled = true; b.textContent = 'キャンセルしています…';
   call('bookCancel', { token, code }).then(x => {
-    $('cancelBox').innerHTML = `<b>${esc(fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end)}</b><p>キャンセルしました。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`;
+    $('cancelBox').innerHTML = `<b>${x.purpose ? esc(x.purpose) + '<br>' : ''}${esc(fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end)}</b><p>キャンセルしました。</p><a href="book.html?t=${encodeURIComponent(token)}">別の時間で予約する</a>`;
   }).catch(e => { err(e.message); b.disabled = false; b.textContent = 'この予約をキャンセルする'; delete b.dataset.armed; });
 }
 if (code) loadCancel(); else load();

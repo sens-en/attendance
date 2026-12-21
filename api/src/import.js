@@ -45,7 +45,7 @@ export function convert(tabs) {
     let contact = str(r[5]);
     if (typeof r[5] === 'number' && /^[1-9]\d{8,9}$/.test(contact)) contact = '0' + contact;
     return [row, tsOf(r[0]), dateOf(r[1]), timeOf(r[2]), timeOf(r[3]), str(r[4]), contact, str(r[6]), r[7] === '' || r[7] == null ? null : Number(r[7]), str(r[8]), str(r[9]),
-      isEmail(contact) ? contact : '', isEmail(contact) ? '' : contact];
+      isEmail(contact) ? contact : '', isEmail(contact) ? '' : contact, str(r[10])];
   });
   return out;
 }
@@ -59,7 +59,7 @@ export const COLS = {
   fixes: ['id', 'created_at', 'name', 'date', 'action', 'time', 'reason', 'status', 'applied'],
   todos: ['rid', 'id', 'created_at', 'name', 'text', 'due', 'done', 'done_at', 'by'],
   reports: ['id', 'date', 'name', 'done', 'next', 'memo', 'updated_at'],
-  bookings: ['id', 'created_at', 'date', 'start_t', 'end_t', 'guest', 'contact', 'note', 'plan_id', 'code', 'status', 'email', 'phone'],
+  bookings: ['id', 'created_at', 'date', 'start_t', 'end_t', 'guest', 'contact', 'note', 'plan_id', 'code', 'status', 'email', 'phone', 'purpose'],
 };
 const KEY = { staff: 'pos', settings: 'pos', company: 'pos', todos: 'rid' };
 const CONFIG = ['staff', 'settings', 'company'];
