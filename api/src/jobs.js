@@ -15,8 +15,8 @@ export const TABS = {
   punches: { tab: '打刻ログ', cols: 11, text: [2], row: r => [T(r.at), r.date, r.name, r.action, r.photo, num(r.lat), num(r.lng), num(r.dist), r.report, r.status, r.note] },
   fixes: { tab: '修正申請', cols: 8, text: [3, 4, 5], row: r => [T(r.created_at), r.name, r.date, r.action, r.time, r.reason, r.status, r.applied] },
   reports: { tab: '日報', cols: 6, text: [1], row: r => [r.date, r.name, r.done, r.next, r.memo, T(r.updated_at)] },
-  // 予約の表: G列「メモ」は自由記入、K列「用件」は予約ページで選んだ用件
-  bookings: { tab: '予約', cols: 11, text: [2, 3, 4, 6], row: r => [T(r.created_at), r.date, r.start_t, r.end_t, r.guest, r.contact, r.note, r.plan_id == null ? '' : r.plan_id, r.code, r.status, r.purpose || ''] },
+  // 予約の表: G列「メモ」は自由記入、K列「用件」は予約ページで選んだ用件、L列「形式」はオンライン／オフライン、M列「希望の場所」はオフラインのときの自由記入
+  bookings: { tab: '予約', cols: 13, text: [2, 3, 4, 6, 12, 13], row: r => [T(r.created_at), r.date, r.start_t, r.end_t, r.guest, r.contact, r.note, r.plan_id == null ? '' : r.plan_id, r.code, r.status, r.purpose || '', r.meet || '', r.place || ''] },
 };
 export const planRow = r => [T(r.created_at), r.name, r.kind, r.date, r.start_t, r.end_t, r.memo, r.status];
 export const todoRow = r => [r.id, T(r.created_at), r.name, r.text, r.due, r.done, T(r.done_at), r.by];
@@ -175,9 +175,10 @@ async function buildOp(db, j) {
     const r = await db.prepare('SELECT * FROM plans WHERE id = ?').bind(p.id).first();
     if (!r || r.id < 2) return null; // 1行目は見出し。そこには絶対に書かない
     const op = { op: 'plan', row: r.id, values: planRow(r), link: r.link || '', recreate: !!p.recreate };
-    // 予約から入った予定は、用件・連絡先・メモをGoogleカレンダーの説明に入れる（アプリの予定名には用件とお名前だけ）
-    const b = await db.prepare("SELECT guest, contact, note, purpose FROM bookings WHERE plan_id = ? AND status = '予約' ORDER BY id LIMIT 1").bind(r.id).first();
-    if (b) op.desc = '予約ページから' + (b.purpose ? '\n用件: ' + b.purpose : '') + '\nお名前: ' + b.guest + '\n連絡先: ' + b.contact + (b.note ? '\nメモ: ' + b.note : '') + (r.link ? '\nZoom: ' + r.link : '');
+    // 予約から入った予定は、形式・用件・連絡先・希望の場所・メモをGoogleカレンダーの説明に入れる（アプリの予定名には形式・用件・お名前だけ）
+    const b = await db.prepare("SELECT guest, contact, note, purpose, meet, place FROM bookings WHERE plan_id = ? AND status = '予約' ORDER BY id LIMIT 1").bind(r.id).first();
+    if (b) op.desc = '予約ページから' + (b.meet ? '\n形式: ' + b.meet : '') + (b.purpose ? '\n用件: ' + b.purpose : '') + '\nお名前: ' + b.guest + '\n連絡先: ' + b.contact +
+      (b.place ? '\n希望の場所: ' + b.place : '') + (b.note ? '\nメモ: ' + b.note : '') + (r.link ? '\nZoom: ' + r.link : '');
     return op;
   }
   if (j.kind === 'row') {

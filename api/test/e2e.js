@@ -17,6 +17,8 @@ const today = ymd(jstNow()), ym = today.slice(0, 7);
 const T = s => ({ t: new Date(s + '+09:00').getTime() });
 
 const FAM = 'e2e-family-key-0123456789ab', TOKEN = 'e2etoken12345678';
+// 予約のテスト用: Zoom のURL（オンラインの予定にだけ付く）と、お客様が書く「ご希望の場所」
+const ZOOM = 'https://example.com/zoom-e2e', PLACE = '岡山駅の近く（テスト）';
 const A = ['テスト管理', '7001'], U = ['テスト太郎', '7002'], H = ['テスト花子', '7003'], F = ['テスト家族', FAM];
 const staff = [
   ['テスト太郎', '7002', '', 'はい', 'いいえ', 'はい', 'はい', '1990-05-05', '岡山市1-1', '090-0000-0001', '', ''],
@@ -65,7 +67,9 @@ async function gas(ops) {
 }
 async function setup() {
   const d = dataset();
-  await gas([{ id: 's1', op: 'testSetup', staff, settings: { '予約ページの合言葉': TOKEN, '予約の受付時間': '09:00-12:00,13:00-17:00', '予約できる日数': 21, '管理者メール': '', 'Discord Webhook URL': '' } }]);
+  await gas([{ id: 's1', op: 'testSetup', staff, settings: { '予約ページの合言葉': TOKEN, '予約の受付時間': '09:00-12:00,13:00-17:00', '予約できる日数': 21, '管理者メール': '', 'Discord Webhook URL': '',
+    // 本番の設定に左右されないように: 用件は空（＝決まった3つ）、Zoom はテスト用、オフラインの場所は空（＝「追ってご連絡します」）
+    '予約の用件': '', '予約のZoom URL': ZOOM, '予約のZoom ID・パスコード': 'ID 000 / パスコード e2e', 'オフラインの場所': '' } }]);
   await gas([
     { id: 's2', op: 'tab', tab: '打刻ログ', cols: 11, values: d.punches, text: [2] },
     { id: 's3', op: 'tab', tab: '予定申請', cols: 11, values: d.plans, text: [4, 5, 6] },
@@ -147,27 +151,42 @@ async function scenario(which) {
 
   // 予約ページ
   // 用件（新サーバーだけ）: 設定に「予約の用件」が無ければ決まった3つ。選んだ用件が、予定名・予約の内容に出る
-  const isNew = which === 'new', PURPOSE = '結 無料相談';
+  // オンライン／オフライン（新サーバーだけ）: どちらかを必ず選ぶ。予定名は「【オンライン】用件：お名前様」
+  const isNew = which === 'new', PURPOSE = '結 無料相談', MEET = 'オンライン';
   const s = await t('予約ページを開く（空き時間）', 'bookSlots', [TOKEN], { check: x => (!x.days.length ? '空きがない'
     : isNew && (x.purposes || []).join('/') !== '結 無料相談/結 打ち合わせ/結 最終打ち合わせ' ? '用件が ' + JSON.stringify(x.purposes) : '') });
   const day = s.days[s.days.length - 1], time = day.slots[day.slots.length - 1];
   const b = await t('予約する', 'bookCreate', [which === 'old'
     ? { token: TOKEN, date: day.date, time, guest: 'テスト（自動）', contact: 'guest@example.com', note: 'テストの予約' }
-    : { token: TOKEN, date: day.date, time, purpose: PURPOSE, guest: 'テスト（自動）', email: 'guest@example.com', phone: '090-0000-0000', note: 'テストの予約' }],
-    { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : '') });
+    : { token: TOKEN, date: day.date, time, purpose: PURPOSE, meet: MEET, guest: 'テスト（自動）', email: 'guest@example.com', phone: '090-0000-0000', note: 'テストの予約' }],
+    { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : isNew && x.meet !== MEET ? '形式が ' + x.meet : '') });
   const code = b.cancelUrl.split('&c=')[1];
-  await t('同じ枠はもう予約できない', 'bookCreate', [{ token: TOKEN, date: day.date, time, purpose: PURPOSE, guest: '別の人', contact: 'x@example.com', email: 'x@example.com' }], { expectErr: true });
-  await t('予約の確認（キャンセル用URL）', 'bookInfo', [{ token: TOKEN, code }], { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : '') });
+  await t('同じ枠はもう予約できない', 'bookCreate', [{ token: TOKEN, date: day.date, time, purpose: PURPOSE, meet: MEET, guest: '別の人', contact: 'x@example.com', email: 'x@example.com' }], { expectErr: true });
+  await t('予約の確認（キャンセル用URL）', 'bookInfo', [{ token: TOKEN, code }], { check: x => (isNew && x.purpose !== PURPOSE ? '用件が ' + x.purpose : isNew && x.meet !== MEET ? '形式が ' + x.meet : '') });
+  // 予定名と、予定に付く Zoom のURL（オンラインだけ）
+  const planOf = (x, memo) => x.plans.find(q => q.date === day.date && q.memo === memo);
   if (isNew) {
-    await t('予定名は「用件：お名前様」', 'calendarMonth', [...A, day.date.slice(0, 7)],
-      { check: x => (x.plans.some(q => q.date === day.date && q.memo === PURPOSE + '：テスト（自動）様') ? '' : '予定名が違う') });
+    await t('予定名は「【オンライン】用件：お名前様」（Zoomつき）', 'calendarMonth', [...A, day.date.slice(0, 7)],
+      { check: x => { const q = planOf(x, '【オンライン】' + PURPOSE + '：テスト（自動）様'); return !q ? '予定名が違う' : q.link !== ZOOM ? 'Zoom のURLが付いていない' : ''; } });
   }
   await t('予約をキャンセル', 'bookCancel', [{ token: TOKEN, code }], { check: x => (x.cancelled ? '' : 'キャンセルになっていない') });
   await t('キャンセル後は枠が空く', 'bookSlots', [TOKEN], { check: x => (x.days.some(q => q.date === day.date && q.slots.indexOf(time) >= 0) ? '' : '枠が戻っていない') });
   if (isNew) {
     const B = o => [Object.assign({ token: TOKEN, date: day.date, time, guest: 'テスト（自動）', email: 'guest@example.com' }, o)];
-    await t('用件を選ばないと予約できない', 'bookCreate', B({}), { expectErr: true });
-    await t('設定にない用件では予約できない', 'bookCreate', B({ purpose: 'ほかの用件' }), { expectErr: true });
+    await t('用件を選ばないと予約できない', 'bookCreate', B({ meet: MEET }), { expectErr: true });
+    await t('設定にない用件では予約できない', 'bookCreate', B({ purpose: 'ほかの用件', meet: MEET }), { expectErr: true });
+    await t('オンライン／オフラインを選ばないと予約できない', 'bookCreate', B({ purpose: PURPOSE }), { expectErr: true });
+    await t('オンライン・オフライン以外では予約できない', 'bookCreate', B({ purpose: PURPOSE, meet: 'どちらでも' }), { expectErr: true });
+    // オフライン: 予定名は「【オフライン】…」、Zoom は付かない。希望の場所（任意）を受け取る
+    const OFF = 'オフライン', P2 = '結 打ち合わせ';
+    const b2 = await t('予約する（オフライン・希望の場所つき）', 'bookCreate', B({ purpose: P2, meet: OFF, place: PLACE, guest: 'テスト（自動・対面）', phone: '090-0000-0000', note: 'テストの予約（対面）' }),
+      { check: x => (x.meet !== OFF ? '形式が ' + x.meet : '') });
+    const code2 = b2.cancelUrl.split('&c=')[1];
+    await t('予約の確認（オフライン）', 'bookInfo', [{ token: TOKEN, code: code2 }], { check: x => (x.purpose !== P2 || x.meet !== OFF ? '内容が ' + JSON.stringify(x) : '') });
+    await t('予定名は「【オフライン】用件：お名前様」（Zoomなし）', 'calendarMonth', [...A, day.date.slice(0, 7)],
+      { check: x => { const q = planOf(x, '【オフライン】' + P2 + '：テスト（自動・対面）様'); return !q ? '予定名が違う' : q.link ? 'Zoom のURLが付いている' : ''; } });
+    await t('予約をキャンセル（オフライン）', 'bookCancel', [{ token: TOKEN, code: code2 }], { check: x => (x.cancelled && x.meet === OFF ? '' : 'キャンセルになっていない') });
+    await t('キャンセル後は枠が空く（オフライン）', 'bookSlots', [TOKEN], { check: x => (x.days.some(q => q.date === day.date && q.slots.indexOf(time) >= 0) ? '' : '枠が戻っていない') });
   }
   return { times, problems };
 }

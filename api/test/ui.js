@@ -1,6 +1,6 @@
 // 画面（index.html / book.html）を本物のブラウザで動かして確かめる。相手はテスト用の Worker（テスト用のデータ）。
 // 確かめること: ボタンを押した瞬間に画面が変わる / 送れなかったときは元に戻って知らせる / 起動時に前回の内容がすぐ出る /
-//               家族の専用URL / 予約ページ（用件を選ぶ・メール必須・電話任意）とキャンセル
+//               家族の専用URL / 予約ページ（用件とオンライン／オフラインを選ぶ・メール必須・電話任意）とキャンセル
 // 使い方: node test/ui.js <画面を置いたURL（例 http://localhost:8765/）> <playwright-core の場所> <chrome の実行ファイル> [本当にメールを送る宛先]
 //   先に test/e2e.js new を流しておくこと（テスト用のデータが入る）。ADMIN_KEY は、本当にメールを送るときだけ使う。
 const [base, pwPath, chromePath, realMailTo] = process.argv.slice(2);
@@ -226,6 +226,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await book.locator('.purpose', { hasText: '結 最終打ち合わせ' }).click();
   ok('予約ページ: 用件を選べる', (await book.locator('input[name="purpose"]:checked').inputValue()) === '結 最終打ち合わせ');
   await book.click('#send');
+  // オンライン／オフライン（必須）。「ご希望の場所」はオフラインを選んだときだけ出る
+  const meets = await book.locator('#meets input[name="meet"]').evaluateAll(xs => xs.map(x => x.value));
+  ok('予約ページ: オンライン／オフラインの選択肢が出る', meets.join('/') === 'オンライン/オフライン', (await book.locator('#meets').innerText()).split('\n').join('／'));
+  ok('予約ページ: オンライン／オフラインを選ばないと予約できない', /オンラインかオフラインかを選んでください/.test(await book.locator('#msg').innerText()));
+  ok('予約ページ: 選ぶ前は「ご希望の場所」が出ない', !(await book.locator('#place').isVisible()));
+  await book.locator('#meets .purpose', { hasText: 'オンライン' }).click();
+  ok('予約ページ: オンラインでは「ご希望の場所」が出ず、メールの案内は Zoom', !(await book.locator('#place').isVisible()) && /ZoomのURL/.test(await book.locator('#mailHint').innerText()));
+  await book.locator('#meets .purpose', { hasText: 'オフライン' }).click();
+  ok('予約ページ: オフラインでは「ご希望の場所」が出て、メールの案内は場所', (await book.locator('#place').isVisible()) && /場所のご案内/.test(await book.locator('#mailHint').innerText()) && !/Zoom/.test(await book.locator('#mailHint').innerText()));
+  await book.fill('#place', '岡山駅の近く（自動テスト）');
+  await book.click('#send');
   ok('予約ページ: メールなしでは予約できない', /メールアドレスを入れてください/.test(await book.locator('#msg').innerText()));
   await book.fill('#email', 'aaa');
   await book.click('#send');
@@ -236,13 +247,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await book.click('#send');
   await book.waitForSelector('#done:not(.hidden)');
   const done = await book.locator('#done').innerText();
-  ok('予約ページ: 予約が確定し、用件と確認メールの案内が出る', /予約が確定しました/.test(done) && /結 最終打ち合わせ/.test(done) && /確認メールを/.test(done), done.split('\n').slice(0, 3).join(' '));
+  ok('予約ページ: 予約が確定し、用件・オフライン・確認メールの案内が出る', /予約が確定しました/.test(done) && /結 最終打ち合わせ（オフライン）/.test(done) && /確認メールを/.test(done) && /場所のご案内/.test(done) && !/Zoom/.test(done), done.split('\n').slice(0, 3).join(' '));
   const cancelUrl = await book.locator('#done input').inputValue();
   ok('予約ページ: キャンセル用URLが出る', /book\.html\?t=.+&c=[0-9a-f]{16}$/.test(cancelUrl));
   await book.goto(base + 'book.html' + cancelUrl.slice(cancelUrl.indexOf('?')));
   await book.waitForSelector('#cbtn');
   const cbox = await book.locator('#cancelBox').innerText();
-  ok('キャンセル用URL: 予約の内容（お名前・用件）が出る', /テスト（新サーバーの確認・対応不要） 様のご予約/.test(cbox) && /結 最終打ち合わせ/.test(cbox));
+  ok('キャンセル用URL: 予約の内容（お名前・用件・オフライン）が出る', /テスト（新サーバーの確認・対応不要） 様のご予約/.test(cbox) && /結 最終打ち合わせ（オフライン）/.test(cbox));
   await book.click('#cbtn'); await book.click('#cbtn');
   await book.waitForFunction(() => /キャンセルしました/.test(document.querySelector('#cancelBox').textContent));
   ok('キャンセル用URL: キャンセルできる', true);

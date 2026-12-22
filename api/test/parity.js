@@ -83,7 +83,7 @@ const tabs = {
 
 let now = D('2026-12-18T10:00:00').getTime();
 const PHOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ';
-const PURPOSE = '結 無料相談'; // 予約の用件（新サーバーだけ）
+const PURPOSE = '結 無料相談', MEET = 'オンライン'; // 予約の用件と、オンライン／オフライン（新サーバーだけ）
 
 async function worker(fn, args, at) {
   const res = await fetch(url, { method: 'POST', body: JSON.stringify({ fn, args }), headers: { 'X-Test-Key': ADMIN_KEY, 'X-Test-Now': String(at) } });
@@ -101,8 +101,9 @@ const admin = (op, p) => worker('_admin', [ADMIN_KEY, op, p || {}], now);
 
   let n = 0, bad = 0;
   const idMap = {}; // 旧のToDo ID・予約コード → 新
-  // 意図した違い: 新サーバーは予約で用件を選ぶ（旧にはない）。用件のところを除いて比べる
-  const norm = o => JSON.stringify(o).replace(/,"purposes":\[[^\]]*\]/g, '').replace(/,"purpose":"[^"]*"/g, '').split(PURPOSE + '：').join('予約：');
+  // 意図した違い: 新サーバーは予約で用件とオンライン／オフラインを選ぶ（旧にはない）。そこを除いて比べる
+  const norm = o => JSON.stringify(o).replace(/,"purposes":\[[^\]]*\]/g, '').replace(/,"purpose":"[^"]*"/g, '').replace(/,"meet":"[^"]*"/g, '')
+    .split('【' + MEET + '】' + PURPOSE + '：').join('予約：');
   /** 同じ操作を両方に送って比べる。opt.newArgs = 新サーバーにだけ違う引数、opt.expect = わざと変えた所の確かめ方 */
   async function step(label, fn, args, opt = {}) {
     now += 61000; gas.setNow(now); n++;
@@ -267,7 +268,7 @@ const admin = (op, p) => worker('_admin', [ADMIN_KEY, op, p || {}], now);
   // ---- 予約 ----
   const [, slots] = await step('bookSlots', 'bookSlots', [TOKEN]);
   const day = slots.data.days.find(d => d.slots.length >= 2), t1 = day.slots[0], t2 = day.slots[1];
-  const B = o => Object.assign({ token: TOKEN, date: day.date, time: t1, purpose: PURPOSE, guest: '山田 太郎', note: '撮影の相談' }, o);
+  const B = o => Object.assign({ token: TOKEN, date: day.date, time: t1, purpose: PURPOSE, meet: MEET, guest: '山田 太郎', note: '撮影の相談' }, o);
   await step('bookCreate 合言葉違い', 'bookCreate', [B({ token: 'x' })]);
   await step('bookCreate 名前なし', 'bookCreate', [B({ guest: ' ', contact: 'a@example.com' })]);
   await step('bookCreate 日時がおかしい', 'bookCreate', [B({ contact: 'a@example.com', time: '9:00' })]);
@@ -302,7 +303,7 @@ const admin = (op, p) => worker('_admin', [ADMIN_KEY, op, p || {}], now);
   const v = await admin('verify', { tabs: JSON.parse(s) });
   console.log('\n記録の突き合わせ（旧のシート／新のD1）');
   // 意図した違い: 写真のURLは後から入る（打刻ログ）、予約の連絡先（電話だけの予約は新では入らない）、
-  //               予約の用件（新だけ。予約の表の用件の列と、予定名の「用件：お名前様」）
+  //               予約の用件とオンライン／オフライン（新だけ。予約の表の用件・形式の列と、予定名の「【オンライン】用件：お名前様」）
   for (const [k, r] of Object.entries(v.data)) console.log(' ', r.diff ? '△' : '✓', k, '旧', r.sheet, '件 / 新', r.d1, '件', r.diff ? '違い ' + r.diff + ' ' + JSON.stringify(r.examples) : '');
   const st = await admin('status');
   console.log('たまった仕事:', JSON.stringify(st.data.outbox));
