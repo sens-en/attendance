@@ -62,7 +62,7 @@ check('確認メールは予約サーバーからは送らず、中身を管理�
 check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（初回お打合せお申込みフォーム）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
   mail.text.indexOf('yui.html?t=TOKEN123&c=' + b[0].code) !== -1 && /予約の変更・キャンセル/.test(mail.html) && /結-yui-/.test(mail.text), mail && mail.text);
 check('公式LINEを受付番号つきで開くURL（完了画面・確認メール）', r1.lineUrl === 'https://line.me/R/oaMessage/%40123abcde/?' + encodeURIComponent('LINEでのご案内を希望します（受付番号 ' + b[0].code + '）') &&
-  mail.text.indexOf(r1.lineUrl) !== -1 && /LINEでもご案内をお受け取りいただけます/.test(mail.text) && mail.html.indexOf('oaMessage') !== -1, r1.lineUrl);
+  mail.text.indexOf(r1.lineUrl) !== -1 && /公式LINEのご登録のお願い/.test(mail.text) && mail.html.indexOf('oaMessage') !== -1, r1.lineUrl);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
 const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;
