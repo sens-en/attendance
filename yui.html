@@ -80,6 +80,7 @@
   .lineBox { margin:22px 0 0; padding:18px 16px 20px; border:1px solid var(--line); background:var(--white); }
   .lineBox .lt { margin:0 0 6px; font-weight:500; letter-spacing:.1em; }
   .lineBox a { display:inline-block; margin-top:12px; padding:12px 28px; background:#06c755; color:#fff; text-decoration:none; font-size:15px; letter-spacing:.1em; }
+  .lineBox a.share { display:inline-flex; align-items:center; min-height:44px; margin-top:8px; padding:0 18px; background:none; border:1px solid #06c755; color:#06a14a; font-size:14px; }
   .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   a { color:var(--sub); }
   /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
@@ -142,7 +143,7 @@
 <main>
   <div class="hero" id="hero">
     <h1>初回お打合せお申込みフォーム</h1>
-    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、いくつかの質問にお答えのうえ、お申込みください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、いくつかの質問にお答えのうえ、お申込みください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。<br>※お申込みは、お二人のどちらか1名様からお願いします（お相手に内緒のサプライズの場合は、ご依頼の方から）。</p>
   </div>
 
   <div id="formArea">
@@ -166,6 +167,9 @@
       <div class="q"><label class="qt" for="weddingDate">挙式予定日<span class="req">必須</span></label>
         <p class="help">「未定」の場合は現時点での希望日でOKです。</p>
         <input type="date" id="weddingDate"></div>
+      <div class="q"><span class="qt" id="surpriseLabel">サプライズでのご依頼</span>
+        <p class="help">お相手には内緒で準備されたい場合は、チェックしてください。お相手の方には、結からご連絡いたしません。</p>
+        <label class="opt"><input type="checkbox" id="surprise"><span>お相手には内緒のサプライズでのご依頼です</span></label></div>
     </section>
 
     <section class="step hidden" data-step="2">
@@ -327,9 +331,13 @@ function track(n) {
 }
 // ── 完了画面の「カレンダーに追加」（Googleカレンダー・iPhoneなどのカレンダー）。ZoomのURLはまだ決まっていないので、メールを見てもらう ──
 // 完了画面：公式LINEのご登録のお願い（受付番号つきのメッセージが入った状態でLINEが開く。予約サーバーの設定「結のLINE ID」がなければ出さない）
-function lineBox(url) {
+function lineBox(url, share) {
   if (!/^https:\/\/line\.me\/R\/oaMessage\//.test(url || '')) return '';
-  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a></div>`;
+  // お相手の方にも同じボタンを送る（サプライズのときは出さない）。同じ受付番号なので、お二人とも同じお客様としてつながる
+  const forPartner = share ? '<p class="muted" style="margin:16px 0 0">お相手の方もご登録いただけます。</p><a class="share" href="https://line.me/R/share?text=' +
+    encodeURIComponent('結-yui- の初回お打合せのご案内を、公式LINEでも受け取れます。下のURLを開いて、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。\n' + url) +
+    '" target="_blank" rel="noopener">お相手の方にもLINEで送る</a>' : '';
+  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a>${forPartner}</div>`;
 }
 // 完了画面のいちばん下：送れたか不安で何度も送り直さないように
 const CLOSE_OK = '<p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>';
@@ -412,7 +420,7 @@ function go(n) {
 function survey() {
   const v = id => $(id).value.trim();
   return { groom: noSpace(v('groom')), bride: noSpace(v('bride')), account: v('account'), weddingDate: $('weddingDate').value,
-    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked };
+    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked, surprise: $('surprise').checked };
 }
 function checkStep(n) {
   errId = '';
@@ -510,7 +518,7 @@ function apply() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + lineBox(r.lineUrl) + calLinks(r) + CLOSE_OK;
+        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + lineBox(r.lineUrl, !s.surprise) + calLinks(r) + CLOSE_OK;
       window.scrollTo({ top: 0 });
       clearDraft();
       track(LAST + 1);
@@ -528,6 +536,7 @@ function drawConfirm() {
   $('confirmBox').innerHTML = '<p class="ct">この内容で申し込みます</p><dl>' +
     '<dt>初回お打合せの日時</dt>' + (when ? `<dd>${esc(when)}</dd>` : '<dd class="none">まだ選ばれていません</dd>') +
     '<dt>メールアドレス</dt>' + (email ? `<dd>${esc(email)}</dd>` : '<dd class="none">まだ入力されていません</dd>') +
+    ($('surprise').checked ? '<dt>ご依頼</dt><dd>サプライズ（お相手には内緒）</dd>' : '') +
     '</dl><p class="note2">※ このメールアドレスに、予約確定とZoomのご案内をお送りします。お間違いがないかご確認ください。</p>';
 }
 
@@ -538,7 +547,7 @@ function saveDraft() {
     const v = id => $(id).value;
     const box = name => ({ on: [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value), other: $(name + 'Other') ? $(name + 'Other').value : '' });
     localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: v('weddingDate'),
-      menus: box('menus'), image: box('image'), source: box('source'), consult: v('consult'), email: v('email') }));
+      menus: box('menus'), image: box('image'), source: box('source'), consult: v('consult'), email: v('email'), surprise: $('surprise').checked }));
   } catch (e) {}
 }
 function restoreDraft() {
@@ -546,6 +555,7 @@ function restoreDraft() {
   try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} return; }
   ['groom', 'bride', 'account', 'weddingDate', 'consult', 'email'].forEach(k => { if (d[k]) $(k).value = d[k]; });
+  $('surprise').checked = d.surprise === true;
   ['menus', 'image', 'source'].forEach(name => {
     const b = d[name] || {};
     document.querySelectorAll(`input[name="${name}"]`).forEach(x => { x.checked = (b.on || []).indexOf(x.value) >= 0; });

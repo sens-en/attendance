@@ -757,10 +757,10 @@ async function yuiApply(c, p) {
   if (!email) throw new AppError('メールアドレスを入れてください（予約の確認とZoomのご案内をお送りします）');
   if (!isEmail(email)) throw new AppError('メールアドレスの形が正しくありません');
   if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('打ち合わせの日時を選んでください');
-  const survey = { groom, bride, account: t(s.account, 100), weddingDate, menus, image: t(s.image, 60), source, consult: t(s.consult, 1000), agree: true };
+  const survey = { groom, bride, account: t(s.account, 100), weddingDate, menus, image: t(s.image, 60), source, consult: t(s.consult, 1000), agree: true, surprise: s.surprise === true };
   const purpose = t(c.getSetting('申し込みページの用件'), 40) || '結 無料相談';
   // 予定・LINE・カレンダーに出すメモ（お名前以外の要点）
-  const note = ('挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
+  const note = ((survey.surprise ? '【サプライズ・お相手に内緒】' : '') + '挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
   const r = await bookMake(c, p, { name: groom + '・' + bride, email, phone: '', note, purpose, meet: 'オンライン', place: '', zoomLater: true });
   c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, survey, mail: r.mail } });
   const { code, ...out } = r;

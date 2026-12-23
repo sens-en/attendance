@@ -61,6 +61,7 @@ check('確認メールは予約サーバーからは送らず、中身を管理�
   /^【結-yui-】ご予約確定 結 無料相談/.test(mail.subject) && /<a /.test(mail.html), JSON.stringify(mail).slice(0, 300));
 check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（初回お打合せお申込みフォーム）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
   mail.text.indexOf('yui.html?t=TOKEN123&c=' + b[0].code) !== -1 && /予約の変更・キャンセル/.test(mail.html) && /結-yui-/.test(mail.text), mail && mail.text);
+check('サプライズでなければ survey.surprise は false・メモに印なし', y[0].payload.data.survey.surprise === false && !/サプライズ/.test(b[0].note));
 check('公式LINEを受付番号つきで開くURL（完了画面・確認メール）', r1.lineUrl === 'https://line.me/R/oaMessage/%40123abcde/?' + encodeURIComponent('LINEでのご案内を希望します（受付番号 ' + b[0].code + '）') &&
   mail.text.indexOf(r1.lineUrl) !== -1 && /公式LINEのご登録のお願い/.test(mail.text) && mail.html.indexOf('oaMessage') !== -1, r1.lineUrl);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
@@ -214,4 +215,13 @@ check('予約ページ（初回お打合せお申込みフォーム以外）の�
   check('60日より前は消す', sqlite.prepare("SELECT COUNT(*) n FROM yui_steps WHERE day = '2000-01-01'").get().n === 0);
 }
 
+// サプライズ（お相手に内緒）
+{
+  const sv = (await callApi('yuiSlots', 'TOKEN123')).out, dd = sv.days[0];
+  const before = outbox('yui').length;
+  await callApi('yuiApply', { token: 'TOKEN123', date: dd.date, time: dd.slots[0], email: 'sp@example.com', survey: Object.assign({}, survey, { surprise: true }) });
+  const job = outbox('yui').slice(before).find(j => j.payload.op === 'apply');
+  const bk = sqlite.prepare("SELECT note FROM bookings WHERE email = 'sp@example.com'").get();
+  check('サプライズ：管理表へ surprise: true・予定のメモに【サプライズ・お相手に内緒】', job && job.payload.data.survey.surprise === true && /^【サプライズ・お相手に内緒】/.test(bk.note), JSON.stringify(bk));
+}
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');
