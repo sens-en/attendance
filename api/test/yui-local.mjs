@@ -127,7 +127,7 @@ const ci = (await callApi('yuiContractInfo', { id: cid, s: csig })).out;
 check('開いたとき：管理表から挙式予定日・メールアドレスを読んで返す（都道府県の一覧つき）', ci.weddingDate === '2027-10-10' && ci.email === 'g@example.com' && ci.prefectures.length === 47 &&
   asked.length === 1 && asked[0].op === 'contractInfo' && asked[0].key === env.YUI_KEY && asked[0].data.id === cid, JSON.stringify(ci).slice(0, 200));
 const cans = (x) => Object.assign({ groomKanji: '山田 太郎', groomKana: 'ヤマダ タロウ', brideKanji: '佐藤 花子', brideKana: 'サトウ ハナコ', weddingDate: '2027-10-10', venue: 'ホテル結',
-  contact: '新郎様', postal: '060-0001', prefecture: '北海道', address: '札幌市中央区1-1', phone: '090-1234-5678', email: 'g@example.com', agree: true, consent: '2026年12月版' }, x || {});
+  contact: '新郎様', postal: '060-0001', prefecture: '北海道', address: '札幌市中央区1-1', building: 'ゆい荘 101', phone: '090-1234-5678', email: 'g@example.com', agree: true, consent: '2026年12月版' }, x || {});
 check('足りない・形が違う回答は受け付けない（郵便番号・都道府県・電話・同意）', /郵便番号/.test(await cerr('yuiContract', { id: cid, s: csig, answers: cans({ postal: '12' }) })) &&
   /都道府県/.test(await cerr('yuiContract', { id: cid, s: csig, answers: cans({ prefecture: '東京' }) })) && /携帯電話番号/.test(await cerr('yuiContract', { id: cid, s: csig, answers: cans({ phone: '12' }) })) &&
   /プライバシー/.test(await cerr('yuiContract', { id: cid, s: csig, answers: cans({ agree: false }) })));
@@ -138,6 +138,7 @@ await callApi('yuiContract', { id: cid, s: csig, answers: cans() });
 const cj = outbox('yui').slice(yBefore);
 check('送信：管理表へ送る仕事（受付番号・管理ID・ハイフンを外した郵便番号と電話番号）', cj.length === 1 && cj[0].payload.op === 'contract' && /^[0-9a-f]{16}$/.test(cj[0].payload.data.code) &&
   cj[0].payload.data.id === cid && cj[0].payload.data.answers.postal === '0600001' && cj[0].payload.data.answers.phone === '09012345678' && cj[0].payload.data.answers.consent === '2026年12月版', JSON.stringify(cj[0] && cj[0].payload));
+check('建物名・部屋番号を別に送る（任意）', cj[0].payload.data.answers.building === 'ゆい荘 101' && cj[0].payload.data.answers.address === '札幌市中央区1-1');
 check('お名前のスペースは消す（漢字・フリガナ）', cj[0].payload.data.answers.groomKanji === '山田太郎' && cj[0].payload.data.answers.brideKana === 'サトウハナコ', JSON.stringify(cj[0].payload.data.answers));
 asked.length = 0;
 await jobs.drain(env, 30000);

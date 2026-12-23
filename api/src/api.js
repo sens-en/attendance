@@ -839,7 +839,7 @@ async function yuiContract(c, p) {
   const answers = {
     groomKanji: t(nsp(a.groomKanji), 40), groomKana: t(nsp(a.groomKana), 40), brideKanji: t(nsp(a.brideKanji), 40), brideKana: t(nsp(a.brideKana), 40),
     weddingDate: t(a.weddingDate, 10), venue: t(a.venue, 100), contact: t(a.contact, 10),
-    postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200),
+    postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200), building: t(a.building, 100),
     phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true, consent: t(a.consent, 20),
   };
   const need = [['groomKanji', '新郎様のお名前（漢字）'], ['groomKana', '新郎様のお名前（フリガナ）'], ['brideKanji', '新婦様のお名前（漢字）'], ['brideKana', '新婦様のお名前（フリガナ）']];
@@ -849,7 +849,7 @@ async function yuiContract(c, p) {
   if (['新郎様', '新婦様'].indexOf(answers.contact) < 0) throw new AppError('今後の主なご連絡窓口を選んでください');
   if (!/^\d{7}$/.test(answers.postal)) throw new AppError('郵便番号を7桁の数字で入れてください');
   if (YUI_PREFECTURES.indexOf(answers.prefecture) < 0) throw new AppError('都道府県を選んでください');
-  if (!answers.address) throw new AppError('市区町村・番地・建物名を入れてください');
+  if (!answers.address) throw new AppError('市区町村・番地を入れてください');
   if (!/^0\d{9,10}$/.test(answers.phone)) throw new AppError('携帯電話番号を数字で入れてください');
   if (!isEmail(answers.email)) throw new AppError('メールアドレスの形が正しくありません');
   if (!answers.consent) throw new AppError('撮影同意書・誓約書を最後までお読みのうえ、同意のチェックを入れてください');
