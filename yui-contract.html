@@ -96,6 +96,23 @@
   .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
   .review dt { color:var(--sub); font-size:12px; }
   .review dd { margin:0 0 6px; }
+  /* 撮影同意書・誓約書（枠の中をスクロールして最後まで読む） */
+  .consentWrap { position:relative; }
+  .consent { max-height:380px; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); background:var(--white); padding:16px 16px 10px; font-size:12.5px; line-height:1.9; letter-spacing:.04em; text-align:left; }
+  .consent:focus { outline:1px solid var(--sub); }
+  .consent p { margin:0 0 8px; }
+  .consent h3 { font-size:13.5px; font-weight:500; margin:18px 0 6px; padding-bottom:2px; border-bottom:1px solid var(--line); }
+  .consent h3.ct { text-align:center; font-size:15px; margin:4px 0 12px; letter-spacing:.15em; }
+  .consent ul { margin:0 0 8px; padding-left:1.2em; }
+  .consent li { margin-bottom:6px; }
+  .consent .who { margin:8px 0 4px; color:var(--sub); }
+  .consent table.fee { border-collapse:collapse; margin:4px 0 10px; width:100%; }
+  .consent table.fee th, .consent table.fee td { border:1px solid var(--line); padding:5px 8px; font-weight:400; text-align:left; }
+  .consent table.fee td { white-space:nowrap; }
+  .consent .sign { text-align:right; margin-top:16px; }
+  .consent .ver { text-align:right; color:var(--text-04); font-size:11px; }
+  .consentWrap:after { content:"▼ 続きがあります"; position:absolute; left:1px; right:1px; bottom:1px; padding:26px 0 6px; text-align:center; font-size:11px; color:var(--sub); background:linear-gradient(rgba(252,250,251,0),var(--white) 60%); pointer-events:none; transition:opacity .3s; }
+  .consentWrap.read:after { opacity:0; }
 </style>
 </head>
 <body>
@@ -103,13 +120,13 @@
 <main>
   <div class="hero" id="hero">
     <h1>正式契約アンケート</h1>
-    <p class="lead">このたびは結にお申し込みいただき、誠にありがとうございます。<br>ご契約の手続きと、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先を3つのステップでご入力ください。</p>
+    <p class="lead">このたびは結にお申し込みいただき、誠にありがとうございます。<br>ご契約の手続きと、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意を4つのステップでお願いいたします。</p>
   </div>
 
   <div class="msg" id="loadMsg"></div>
   <div id="formArea" class="hidden">
     <ol class="steps" id="steps">
-      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>挙式</li><li data-s="3"><i>3</i>ご連絡先</li>
+      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>挙式</li><li data-s="3"><i>3</i>ご連絡先</li><li data-s="4"><i>4</i>ご同意</li>
     </ol>
     <div class="msg" id="msg"></div>
     <div class="note hidden" id="already">すでにご回答いただいています。内容を変更する場合は、もう一度ご入力のうえ送信してください。</div>
@@ -160,6 +177,104 @@
       <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">受付のメールと、今後のご案内をお送りします。</p>
         <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
+    </section>
+
+    <section class="step hidden" data-step="4">
+      <div class="stepNo">Step 4</div>
+      <h2 class="sec">ご同意</h2>
+      <p class="stepLead">ご契約の前に、撮影同意書・誓約書を最後までお読みください。</p>
+      <div class="q"><span class="qt">撮影同意書・誓約書への同意<span class="req">必須</span></span>
+        <p class="help">枠の中を下までスクロールしてお読みください。ご同意いただいた時点で、結婚式ムービー制作委託契約が成立します。</p>
+        <div class="consentWrap" id="consentWrap">
+        <div class="consent" id="consentBox" tabindex="0" aria-label="撮影同意書・誓約書の全文">
+          <h3 class="ct">撮影同意書・誓約書</h3>
+          <p>撮影に関するご注意点と同意いただきたい内容、弊社とお客様の誓約を記しております。</p>
+          <p>本サービスの利用に際しては、本撮影同意書・誓約書の全文をお読みいただいたうえで、本撮影同意書・誓約書に同意いただく必要があります。長文で恐縮ですが、必ずご確認ください。</p>
+          <h3>1. 本サービスに関する契約について</h3>
+          <ul>
+            <li>本サービスの利用を希望するお客様は、本撮影同意書・誓約書を遵守することに同意するものとし、当該同意時に、結婚式ムービー制作委託契約がお客様と弊社の間に成立します。</li>
+            <li>お客様は、弊社に対し、反社会的勢力等（暴力団、暴力団員、暴力団準構成員、総会屋、右翼団体、反社会的勢力、その他これに準ずる者を意味します。以下同じです。）ではないこと、及び資金提供その他を通じて反社会的勢力等の維持、運営若しくは経営に協力若しくは関与する等反社会的勢力等との何らかの交流若しくは関与を行っていないことを表明し、保証します。弊社がお客様が反社会的勢力等に該当すると判断した場合、弊社は、何らの催告をすることなく、お客様に対する通知をもって、結婚式ムービー制作委託契約の全部又は一部を解除し、かつ、これにより弊社に生じた全ての損害の賠償を請求することができます。</li>
+          </ul>
+          <h3>2. 撮影に関して</h3>
+          <p class="who">＜弊社＞</p>
+          <ul>
+            <li>大規模の交通事故渋滞、公共交通機関の遅れ、大地震などの自然災害等の人為的ミスではなく、カメラマンが現場に到着できない、また遅れる場合には、時間の再調整や延長等をもって可能な限り善処させていただきます。しかし、それらをもってしても当日の撮影が不可能となった場合には、日程を変更しての再撮影をもって可能な限り対応させていただきます。</li>
+            <li>撮影にあたり機材・データの管理は徹底しておりますが、万が一のトラブルが発生し撮影困難、または、データの破損・損失となった場合は日程を改めて再撮影、または撮影プランの全額返金を最高保証金額として対応させていただきます。</li>
+          </ul>
+          <p class="who">＜お客様＞</p>
+          <ul>
+            <li>撮影中のお客様の事故・怪我につきましては、可能な限り善処する方向で対応いたしますが、フォトグラファーの人為的ミスでの事故・怪我でない限り責任は負いかねます。各ご家庭でのご配慮、ご注意をくださいますようお願いいたします。</li>
+            <li>交通遅延で渋滞によりお客様の到着が遅れてしまう場合には撮影時間が短くなる可能性がございます。また大幅に遅れてしまった場合には撮影を止むを得ず中止とさせていただく場合もございます。状況によりキャンセル扱いにさせていただく場合もございますので、お時間は厳守していただきますようお願いいたします。</li>
+            <li>撮影中のお時間におきましてお荷物の紛失、盗難は一切責任が持てません。お客様ご自身での管理をお願いいたします。</li>
+          </ul>
+          <h3>3. ご予約のキャンセル</h3>
+          <p>お客様都合により完全キャンセルになった場合は下記キャンセル料が発生いたします。</p>
+          <table class="fee">
+            <tr><th>撮影当日1ヶ月前〜20日前</th><td>プラン料金30%</td></tr>
+            <tr><th>撮影当日19日前〜10日前</th><td>プラン料金50%</td></tr>
+            <tr><th>撮影当日9日前〜前日</th><td>プラン料金80%</td></tr>
+            <tr><th>撮影当日</th><td>全額</td></tr>
+          </table>
+          <p>＊プラン料金はそれまで予定・検討していた料金合計金額となります。料金表の適用箇所は、PriceとOptionになります。<br>
+          ＊撮影日に関しましては最初に予定していた日となります。保険で撮影日を延期した場合でも、当初予定していた撮影日でカウントされますので注意ください。<br>
+          ＊契約金前払い金に関しては返金されません</p>
+          <h3>4. 商品の修正について</h3>
+          <ul>
+            <li>基本的に修正はいたしかねますが、当社からお送りする商品に万が一、不備・不具合、要望とは違う内容であった場合には大変申し訳ございませんがご連絡をお願いいたします。<br>納入後10日以内にお申し出があった場合には、1度の修正を無償で行います。<br>上記以外での編集などは有償とさせていただきます。<br>また、打ち合わせの内容に沿って作成した場合の再編集依頼も有償とさせていただきますのでご了承ください。大幅な編集依頼も上記同様となります。</li>
+          </ul>
+          <p>例）数箇所の映像を差し替える作業：無償<br>
+          構成や音はめなどを大幅に変更する場合：30,000円（税抜）〜<br>
+          曲自体の変更があった場合：50,000円（税抜）〜<br>
+          追加のCG編集が必要な場合：30,000円（税抜）〜</p>
+          <h3>5. 肖像権、著作権、プライバシーに関して</h3>
+          <ul>
+            <li>撮影致しました写真の肖像権はお客様個人に、著作権は撮影者に帰属します。また、当インスタグラムなどのSNSでの使用は「撮影後アンケート」にて承諾の有無を回答していただき使用いたします。さらに、掲載後よりお客様より掲載停止のご連絡をいただいた場合は、早急に掲載の削除手続きを行います。</li>
+            <li>弊社は使用利用・個人所蔵のためのお写真、動画の撮影をしております。商業目的にて撮影を希望される場合は、申し込みの前にその旨を必ずご連絡ください。別途お見積もりとさせていただきます。撮影後に商業目的にて使用されたい場合にも必ずご連絡をお願いいたします。</li>
+            <li>当社によるお客様の個人情報の取扱いについては、当社のプライバシーポリシー（<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" onclick="policyOpened()">https://yui.en-products.com/privacy-policy</a>）の定めによるものとし、お客様はこのプライバシーポリシーに従って当社がお客様の個人情報を取り扱うことについて同意するものとします。</li>
+          </ul>
+          <h3>6. データ管理に関して</h3>
+          <ul>
+            <li>納品したデータは１週間以内にご自身のパソコンや携帯へバックアップを行ってください。弊社はご納品後１ヶ月間データ保存をいたしております。納品前に当社のデータ管理に不備がありデータの破損や紛失が発生した場合はその撮影プランのお代金の全額返却が最高補償金額となります。ご容赦願います。</li>
+          </ul>
+          <h3>7. 料金・お支払いに関して</h3>
+          <ul>
+            <li>料金に関しては料金表（税抜）よりプランを選択し合計額が決まります。交通費等は別途いただきます。お支払いに関しては振り込みにてお願いいたします。（撮影日前のお振込となります。）</li>
+            <li>契約金前払い金に関しては33,000円（税込）を先にお支払いいただきます。<br>契約金前払い金は全体の最終金額が決まりましたら、差し引きしてご請求となります。<br>契約金前払いに関しては、打ち合わせ費用として扱いますので、返金はいたしません。</li>
+            <li>交通費は弊社の車での移動がある場合、最終で計算を行いご連絡させていただきます。<br>入金日は撮影１週間以内となっております。</li>
+            <li>撮影中、移動でフォトグラファーの交通費が必要になった場合や商業施設等入場料が必要な場合別途ご請求させていただきます。</li>
+          </ul>
+          <h3>8. ロケ地撮影・ドローン撮影に関して</h3>
+          <ul>
+            <li>ロケ地は自由です。ただし、撮影許可がおりない場合に関しては撮影ができない場合がございます。<br>撮影許可がおりない場合であっても、当社は責任を負いかねます。<br>ドローン撮影に関しては撮影許可地のみで行います。ドローンの破損に関しては当社の責任になるため、ご請求等は致しません。<br>しかし、お客様の悪意ある行動で破損・故障した場合はご請求する場合がございます。</li>
+            <li>ロケ地撮影の際、ロケ地側より追加費用がある場合は別途ご請求させていただきます。</li>
+            <li>ご自宅での撮影中の際、家具、室内調度品の破損、事故、紛失、盗難などに関しましては一切の責任を負いかねます。</li>
+          </ul>
+          <h3>9. 納品に関して</h3>
+          <ul>
+            <li>納品は２ヶ月を目処に作成致します。お日にちの確定はできませんが、なるべく早くお客様に納品できるよう努力いたします。</li>
+            <li>緊急を要する場合はご連絡いただければ対応致しますが、他のお客様の撮影・編集の都合もありお日にちの確約が出来かねます。</li>
+            <li>早急編集（20,000円）は式場が指定する納品日1ヶ月以内での撮影となります。</li>
+            <li>お客様が希望する映像を式場で上映できるかどうかについては、お客様の責任でご確認いただき、もし当社が制作した映像が上映できなかったとしても、当社は一切の責任を負いません。</li>
+          </ul>
+          <h3>10. 曲に関して</h3>
+          <ul>
+            <li>当社はISUM申請代行も可能です。ただし、別途代行料金が発生いたします。</li>
+            <li>式場がISUM提携していない場合、式場によって音源の取り扱い方法が異なるためご確認ください。<br>編曲も同様となりますので、事前にご確認ください。<br>当日、上映できない場合も、当社は一切の責任を負いません。</li>
+            <li>当社は動画提供のみになりますので、曲に関しての一切の責任を負いません。</li>
+          </ul>
+          <h3>11. 保険に関して</h3>
+          <ul>
+            <li>基本的には諸事情などがあった場合に適応となります</li>
+            <li>保険適応にて日程変更がある場合は、他のお客様の撮影がありますので第一候補日に撮影できない可能性があります。候補日を何日か挙げていただけると調整がスムーズです。</li>
+            <li>保険にて日程変更をし、土日での撮影になる際は、最終見積り後であっても土日料金をご請求させていただきます。</li>
+            <li>日程変更後でのプラン変更の返金はいたしません。</li>
+          </ul>
+          <p class="sign">株式会社Sens<br>ウェディング事業　結</p>
+          <p class="ver" id="consentVer"></p>
+        </div>
+        </div>
+        <label class="opt locked" id="consentOpt" onclick="consentLocked(event)" style="margin-top:10px"><input type="checkbox" id="consent" disabled><span>撮影同意書・誓約書の全文を読み、内容に同意します</span></label>
+        <p class="help" id="consentHint" style="margin-top:6px">※ 最後までお読みいただくと、チェックできるようになります。</p></div>
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
         <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
         <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
@@ -177,8 +292,10 @@ const q = new URLSearchParams(location.search);
 const auth = { id: q.get('id') || '', s: q.get('s') || '' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', 'この内容で送信する'];
-const LAST = 3;
+const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', '次へ（ご同意）', '同意して送信する'];
+const LAST = 4;
+// 撮影同意書・誓約書の版。文面を変えたら、予約サーバー（api/src/api.js の YUI_CONSENT_VERSION）と一緒に変える
+const CONSENT_VERSION = '2026年12月版';
 let step = 1;
 
 async function call(fn, ...args) {
@@ -194,6 +311,10 @@ const digits = v => v.normalize('NFKC').replace(/\D/g, '');
 
 // プライバシーポリシーを開くまではチェックできない
 function policyOpened() { $('agree').disabled = false; $('agreeBox').classList.remove('locked'); $('agreeHint').classList.add('hidden'); clearErr(); }
+// 撮影同意書・誓約書を最後までスクロールするまではチェックできない
+function consentRead() { if (!$('consent').disabled) return; $('consent').disabled = false; $('consentOpt').classList.remove('locked'); $('consentHint').classList.add('hidden'); $('consentWrap').classList.add('read'); clearErr(); }
+function checkConsentScroll() { const b = $('consentBox'); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 12) consentRead(); }
+function consentLocked(e) { if (!$('consent').disabled) return; e.preventDefault(); err('先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）'); }
 function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); err('先に「プライバシーポリシー」を開いて、内容をご確認ください'); }
 
 function go(n) {
@@ -205,13 +326,15 @@ function go(n) {
   $('send').textContent = NEXT_LABEL[step];
   $('hero').classList.toggle('hidden', step !== 1);
   $('steps').scrollIntoView({ block: 'start' });
+  if (step === 4) checkConsentScroll(); // 画面が大きく、枠に全部入るとき
 }
 function answers() {
   const v = id => $(id).value.trim();
   const c = document.querySelector('input[name="contact"]:checked');
   return { groomKanji: v('groomKanji'), groomKana: v('groomKana'), brideKanji: v('brideKanji'), brideKana: v('brideKana'),
     weddingDate: $('weddingDate').value, venue: v('venue'), contact: c ? c.value : '', postal: digits(v('postal')), prefecture: $('prefecture').value,
-    address: v('address'), phone: digits(v('phone')), email: v('email'), agree: $('agree').checked };
+    address: v('address'), phone: digits(v('phone')), email: v('email'), agree: $('agree').checked,
+    consent: $('consent').checked ? CONSENT_VERSION : '' };
 }
 function checkStep(n) {
   const a = answers();
@@ -232,6 +355,10 @@ function checkStep(n) {
     if (!a.address) return '市区町村・番地・建物名を入れてください';
     if (!/^0\d{9,10}$/.test(a.phone)) return '携帯電話番号を数字で入れてください';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) return 'メールアドレスの形が正しくありません';
+  }
+  if (n === 4) {
+    if ($('consent').disabled) return '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）';
+    if (!a.consent) return '撮影同意書・誓約書に同意いただける場合は、チェックを入れてください';
     if ($('agree').disabled) return '先に「プライバシーポリシー」を開いて、内容をご確認ください';
     if (!a.agree) return 'プライバシーポリシーをご確認のうえ、チェックを入れてください';
   }
@@ -268,6 +395,8 @@ function send() {
     })
     .catch(e => { $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step]; err(e.message); });
 }
+$('consentVer').textContent = CONSENT_VERSION;
+$('consentBox').addEventListener('scroll', checkConsentScroll, { passive: true });
 load();
 document.getElementById('formArea').addEventListener('input', clearErr);
 document.getElementById('formArea').addEventListener('change', clearErr);

@@ -751,6 +751,9 @@ export const YUI_PREFECTURES = ['北海道', '青森県', '岩手県', '宮城�
   '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
 
 /** 管理IDの署名を確かめる（違えば開けない） */
+/** 撮影同意書・誓約書の版（yui-contract.html の CONSENT_VERSION と同じ。文面を変えたら両方を変える） */
+export const YUI_CONSENT_VERSION = '2026年12月版';
+
 async function yuiContractCheck(c, p) {
   if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
   const id = String((p || {}).id || '').trim();
@@ -797,7 +800,7 @@ async function yuiContract(c, p) {
     groomKanji: t(a.groomKanji, 40), groomKana: t(a.groomKana, 40), brideKanji: t(a.brideKanji, 40), brideKana: t(a.brideKana, 40),
     weddingDate: t(a.weddingDate, 10), venue: t(a.venue, 100), contact: t(a.contact, 10),
     postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200),
-    phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true,
+    phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true, consent: t(a.consent, 20),
   };
   const need = [['groomKanji', '新郎様のお名前（漢字）'], ['groomKana', '新郎様のお名前（フリガナ）'], ['brideKanji', '新婦様のお名前（漢字）'], ['brideKana', '新婦様のお名前（フリガナ）']];
   for (const [k, label] of need) if (!answers[k]) throw new AppError(label + 'を入れてください');
@@ -809,6 +812,8 @@ async function yuiContract(c, p) {
   if (!answers.address) throw new AppError('市区町村・番地・建物名を入れてください');
   if (!/^0\d{9,10}$/.test(answers.phone)) throw new AppError('携帯電話番号を数字で入れてください');
   if (!isEmail(answers.email)) throw new AppError('メールアドレスの形が正しくありません');
+  if (!answers.consent) throw new AppError('撮影同意書・誓約書を最後までお読みのうえ、同意のチェックを入れてください');
+  if (answers.consent !== YUI_CONSENT_VERSION) throw new AppError('撮影同意書・誓約書が新しくなっています。ページを読み込み直してから、もう一度お送りください');
   if (!answers.agree) throw new AppError('プライバシーポリシーをご確認のうえ、チェックを入れてください');
   const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   c.job('yui', { op: 'contract', dry: c.isTest, data: { code, id, createdAt: c.now, answers } });
