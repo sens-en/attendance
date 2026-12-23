@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>アンケート｜結</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="結 -ゆい-">
+<meta property="og:title" content="アンケートのお願い｜結 -ゆい-">
+<meta property="og:description" content="ご感想をお聞かせください（3分ほどで終わります）。">
+<meta property="og:image" content="https://sens-en.github.io/attendance/yui-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
+<style>
+  /* 結の公式ホームページ（yui.en-products.com）の色・文字に合わせる */
+  :root { --bg:#f6f4f4; --text:#2e2427; --text-04:rgba(46,36,39,.4); --sub:#524146; --accent:#d00042; --white:#fcfafb; --deco-title:#d9ced2; --deco:#efebec; --line:#d9ced2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Serif JP",serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.8; letter-spacing:.1em; }
+  header { display:flex; align-items:center; justify-content:center; padding:18px 16px 6px; }
+  header img { height:38px; width:auto; display:block; }
+  main { max-width:600px; margin:0 auto; padding:0 20px 80px; }
+  .hero { position:relative; text-align:center; padding:64px 0 28px; }
+  .hero:before { content:"Thank you"; position:absolute; left:50%; top:22px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:54px; color:var(--deco-title); white-space:nowrap; z-index:0; letter-spacing:0; }
+  h1 { position:relative; z-index:1; font-size:20px; font-weight:500; letter-spacing:.15em; margin:0 0 22px; }
+  .lead { font-size:13px; line-height:2; margin:0; text-align:left; }
+  .sec { position:relative; text-align:center; font-size:17px; font-weight:500; letter-spacing:.15em; margin:56px 0 26px; }
+  .sec:before { content:attr(data-en); position:absolute; left:50%; top:-30px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:40px; font-weight:400; color:var(--deco-title); white-space:nowrap; z-index:-1; letter-spacing:0; }
+  .card { position:relative; z-index:0; }
+  .q { margin-bottom:28px; }
+  .qt { display:block; font-size:14px; font-weight:500; margin:0 0 6px; color:var(--text); }
+  .req { color:var(--accent); font-size:12px; font-weight:400; margin-left:8px; }
+  .req:before { content:"•"; margin-right:2px; }
+  .help { color:var(--sub); font-size:12px; margin:0 0 8px; line-height:1.8; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea { width:100%; font-family:inherit; font-size:16px; letter-spacing:.05em; color:var(--text); padding:11px 12px; border:1px solid var(--line); border-radius:0; background:var(--deco); -webkit-appearance:none; appearance:none; }
+  input::placeholder, textarea::placeholder { color:var(--text-04); }
+  input:focus, textarea:focus { outline:none; border-color:var(--sub); background:var(--white); }
+  .opts { display:grid; gap:8px; }
+  .opt { display:flex; align-items:center; gap:12px; margin:0; padding:12px 14px; border:1px solid var(--line); background:var(--white); font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .opt input { flex:none; width:17px; height:17px; margin:0; accent-color:var(--sub); }
+  .opt:has(input:checked) { border-color:var(--sub); background:var(--deco); }
+  .opt:focus-within { outline:1px solid var(--sub); outline-offset:1px; }
+  .other { margin-top:8px; }
+  .opt.locked { opacity:.55; cursor:not-allowed; }
+  .day { margin-bottom:18px; text-align:left; }
+  .day h3 { font-size:14px; font-weight:500; margin:0 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .slots { display:flex; flex-wrap:wrap; gap:8px; }
+  .slot { font-family:inherit; letter-spacing:.08em; border:1px solid var(--sub); color:var(--sub); background:var(--white); border-radius:0; padding:9px 14px; font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .slot:hover { background:var(--deco); }
+  .slot.on, .slot.on:hover { background:var(--sub); color:var(--bg); }
+  .picked { margin-top:14px; padding:12px; border:1px solid var(--sub); background:var(--white); font-size:14px; text-align:center; }
+  button.sub { display:block; width:100%; max-width:320px; margin:36px auto 0; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:16px; border:1px solid var(--sub); border-radius:0; color:var(--bg); background:var(--sub); cursor:pointer; transition:all .7s ease; }
+  button.sub:hover { background:var(--bg); color:var(--text); }
+  button.sub[disabled] { opacity:.6; }
+  .msg { padding:12px; margin:16px 0; display:none; font-size:13px; border:1px solid var(--accent); background:var(--white); color:var(--accent); }
+  .msg.err { display:block; }
+  /* 入力漏れの欄：赤い枠と、すぐ下のお知らせ */
+  .bad input:not([type=checkbox]):not([type=radio]), .bad select, .bad textarea, .bad .opt, #calBox.bad .cal button { border-color:var(--accent); }
+  .fieldErr { color:var(--accent); font-size:12px; line-height:1.7; margin:8px 0 0; }
+  .mailHint { font-size:13px; line-height:1.7; margin:10px 0 0; padding:10px 12px; border:1px solid var(--line); background:var(--white); color:var(--text); }
+  .mailHint b { font-weight:500; word-break:break-all; }
+  .mailHint button { font-family:inherit; font-size:13px; margin:6px 8px 0 0; padding:9px 14px; min-height:40px; border:1px solid var(--sub); cursor:pointer; }
+  .mailHint .fix { background:var(--sub); color:var(--bg); }
+  .mailHint .keep { background:transparent; color:var(--sub); }
+  .fieldErr:before { content:"！"; margin-right:2px; }
+  .done { text-align:center; padding:30px 4px; line-height:2; }
+  .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
+  .hidden { display:none !important; }
+  .muted { color:var(--sub); font-size:13px; }
+  .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
+  a { color:var(--sub); }
+  /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
+  .help a, li a { padding:13px 4px; margin:0 -4px; }
+  li a { word-break:break-all; }
+  footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
+  /* ステップ式（4画面を「次へ」で進む） */
+  .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
+  .steps:before { content:""; position:absolute; left:28px; right:28px; top:15px; height:1px; background:var(--line); }
+  .steps li { position:relative; width:64px; text-align:center; font-size:11px; color:var(--text-04); letter-spacing:.05em; }
+  .steps li i { display:block; width:30px; height:30px; line-height:28px; margin:0 auto 4px; border-radius:50%; background:var(--bg); border:1px solid var(--line); font-style:normal; font-size:12px; }
+  .steps li.is-done i { background:var(--deco-title); color:var(--white); border-color:var(--deco-title); }
+  .steps li.is-now { color:var(--text); }
+  .steps li.is-now i { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .stepNo { position:relative; text-align:center; margin:46px 0 0; font-family:"League Script",cursive; font-size:40px; color:var(--deco-title); letter-spacing:0; line-height:1; transform:skew(-12deg); }
+  .step .sec { margin-top:4px; }
+  .step .sec:before { display:none; }
+  .stepLead { text-align:center; font-size:12px; color:var(--sub); margin:-14px 0 24px; }
+  .nav { display:flex; gap:10px; margin-top:34px; }
+  .nav button { flex:1; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:15px 8px; border:1px solid var(--sub); border-radius:0; cursor:pointer; transition:all .7s ease; }
+  .nav .back { flex:.6; color:var(--sub); background:transparent; }
+  .nav .back:hover { background:var(--sub); color:var(--bg); }
+  .nav .next { color:var(--bg); background:var(--sub); }
+  .nav .next:hover { background:var(--bg); color:var(--text); }
+  .nav button[disabled] { opacity:.6; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row2 input, .row2 select { height:50px; }
+  .note { padding:12px; margin:0 0 20px; font-size:13px; border:1px solid var(--line); background:var(--white); color:var(--sub); }
+  .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
+  .review dt { color:var(--sub); font-size:12px; }
+  .review dd { margin:0 0 6px; }
+  .review .grp { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:500; color:var(--text); border-bottom:1px solid var(--line); padding-bottom:4px; margin:18px 0 8px; }
+  .review .grp:first-child { margin-top:0; }
+  .review .grp button { font-family:inherit; font-size:12px; font-weight:400; color:var(--sub); background:var(--white); border:1px solid var(--line); padding:3px 12px; cursor:pointer; letter-spacing:.08em; }
+  .zipHint { font-size:12px; color:var(--sub); margin:6px 0 0; }
+  .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
+  /* 5段階の評価（数字を押す） */
+  .scale { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .scale label { position:relative; margin:0; cursor:pointer; }
+  .scale input { position:absolute; opacity:0; width:1px; height:1px; }
+  .scale span { display:block; text-align:center; padding:12px 0; font-size:16px; letter-spacing:0; border:1px solid var(--line); background:var(--white); color:var(--sub); transition:all .3s ease; }
+  .scale label:hover span { background:var(--deco); }
+  .scale input:checked + span { background:var(--sub); border-color:var(--sub); color:var(--bg); }
+  .scale input:focus-visible + span { outline:1px solid var(--sub); outline-offset:2px; }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--sub); margin-top:6px; letter-spacing:.05em; }
+  .bad .scale span { border-color:var(--accent); }
+  textarea { min-height:120px; resize:vertical; line-height:1.8; }
+  .hello { text-align:center; font-size:14px; margin:0 0 14px; }
+</style>
+</head>
+<body>
+<header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
+<main>
+  <div class="hero" id="hero">
+    <h1 id="title">アンケート</h1>
+    <p class="hello hidden" id="hello"></p>
+    <p class="lead" id="lead"></p>
+  </div>
+
+  <div class="msg" id="loadMsg"></div>
+  <div id="formArea" class="hidden">
+    <ol class="steps" id="steps"></ol>
+    <div class="msg" id="msg"></div>
+    <div class="note hidden" id="already">すでにご回答いただいています。もう一度お送りいただくと、新しいご回答としてお受けします。</div>
+    <div id="sections"></div>
+    <section class="step hidden" data-step="check">
+      <div class="stepNo">Check</div>
+      <h2 class="sec">ご回答の確認</h2>
+      <p class="stepLead">この内容でよろしければ「この内容で送信する」を押してください。</p>
+      <dl class="review" id="review"></dl>
+    </section>
+    <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
+  </div>
+  <div class="card done hidden" id="done"></div>
+</main>
+<footer>© 結 -ゆい-（株式会社Sens）</footer>
+<script>
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
+const q = new URLSearchParams(location.search);
+const auth = { k: q.get('k') || '', id: q.get('id') || '', s: q.get('s') || '' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// 質問（予約サーバー api/src/api.js の YUI_SURVEYS・管理表の SURVEY_QUESTIONS と項目をそろえる）
+const SAT = ['不満', 'とても満足'];
+const SURVEYS = {
+  shoot: {
+    title: '撮影後アンケート',
+    lead: '先日は撮影にご協力いただき、ありがとうございました。<br>今後のより良い撮影のために、ご感想をお聞かせください。2つのステップで、3分ほどで終わります。',
+    steps: [
+      { name: 'ご評価', head: '撮影のご評価', lead: '1〜5の数字でお選びください（5がいちばん良い）。', items: [
+        { key: 's1', type: 'scale', title: '撮影全体の満足度を教えてください', ends: SAT },
+        { key: 's2', type: 'scale', title: 'スタッフの対応はいかがでしたか', ends: SAT },
+        { key: 's3', type: 'scale', title: '撮影までのご案内・打合せは分かりやすかったですか', ends: ['分かりにくい', 'とても分かりやすい'] }] },
+      { name: 'ご感想', head: 'ご感想', lead: 'どれも任意です。思いついたことを、ひとことでもお聞かせください。', items: [
+        { key: 'good', type: 'text', title: '撮影で良かったこと・楽しかったことを教えてください', ph: '例：緊張していましたが、声をかけていただいて自然に笑えました' },
+        { key: 'improve', type: 'text', title: '気になったこと・改善してほしいことがあれば教えてください' },
+        { key: 'extra', type: 'text', title: '映像の仕上がりについて、追加でお伝えしたいことがあれば教えてください', ph: '例：海辺のシーンを多めに使ってほしいです' }] },
+    ],
+    done: 'いただいたお声は、今後の撮影・映像づくりに大切に生かしてまいります。<br>映像の仕上がりまで、もうしばらくお待ちください。',
+  },
+  delivery: {
+    title: '納品後アンケート',
+    lead: 'このたびは結にご依頼いただき、誠にありがとうございました。<br>今後の励みと改善のために、ご感想をお聞かせください。3つのステップで、3分ほどで終わります。',
+    steps: [
+      { name: 'ご評価', head: '映像と結のご評価', lead: '1〜5の数字でお選びください（5がいちばん良い）。', items: [
+        { key: 's1', type: 'scale', title: '映像の仕上がりの満足度を教えてください', ends: SAT },
+        { key: 's2', type: 'scale', title: '結 全体（打合せ〜納品）の満足度を教えてください', ends: SAT },
+        { key: 's3', type: 'scale', title: 'ご友人やご家族に、結をおすすめしたいと思いますか', ends: ['思わない', 'ぜひすすめたい'] }] },
+      { name: 'ご感想', head: 'ご感想', lead: 'どちらも任意です。ひとことでもうれしいです。', items: [
+        { key: 'good', type: 'text', title: '結を選んで良かったこと・映像の感想を教えてください', ph: '例：会場で流したとき、ゲストのみんなが笑顔になってくれました' },
+        { key: 'improve', type: 'text', title: '改善してほしいことがあれば教えてください' }] },
+      { name: 'ご紹介', head: 'ご紹介について', lead: 'これからご結婚されるお二人の参考にさせていただきたく、ご協力をお願いいたします。', items: [
+        { key: 'snsComment', type: 'choice', title: 'いただいたご感想を、お名前を伏せて結のSNS・ホームページでご紹介してもよろしいですか', opts: ['はい', 'いいえ'] },
+        { key: 'snsVideo', type: 'choice', title: '映像の一部を、結のSNS・ホームページでご紹介してもよろしいですか', help: '「相談したい」の場合は、使う場面をご相談のうえで決めます。', opts: ['はい', '相談したい', 'いいえ'] },
+        { key: 'message', type: 'text', title: '結へのメッセージがあれば、ぜひお聞かせください', req: false }] },
+    ],
+    done: 'いただいたお声は、今後の撮影・映像づくりに大切に生かしてまいります。<br>お二人のこれからが、幸せに満ちたものでありますように。',
+  },
+};
+const S = SURVEYS[auth.k] || SURVEYS.shoot;
+const LAST = S.steps.length + 1; // 最後 = 送信前の確認
+const SAVE_KEY = 'yui-survey-draft:' + auth.k + ':' + auth.id, SAVE_DAYS = 30;
+let step = 1, started = false, fromReview = false;
+
+async function call(fn, ...args) {
+  let r, j;
+  try { r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit' }); j = await r.json(); }
+  catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが起きました');
+  return j.data;
+}
+function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; $('steps').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function clearErr() { $('msg').className = 'msg'; }
+let errAt = null;
+function fieldErr(key, t) {
+  clearErr();
+  const box = $('q-' + key);
+  box.classList.add('bad');
+  const p = document.createElement('p'); p.className = 'fieldErr'; p.id = 'fieldErr'; p.setAttribute('role', 'alert'); p.textContent = t;
+  box.appendChild(p); errAt = box;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function clearFieldErr() { if (errAt) errAt.classList.remove('bad'); const p = $('fieldErr'); if (p) p.remove(); errAt = null; }
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
+
+// 画面を組み立てる
+function itemHtml(it) {
+  const req = it.type !== 'text' ? '<span class="req">必須</span>' : '';
+  const help = it.help ? `<p class="help">${esc(it.help)}</p>` : '';
+  if (it.type === 'scale') return `<div class="q" id="q-${it.key}"><span class="qt" id="l-${it.key}">${esc(it.title)}${req}</span>${help}
+    <div class="scale" role="radiogroup" aria-labelledby="l-${it.key}">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="${it.key}" value="${n}" aria-label="${n}"><span>${n}</span></label>`).join('')}</div>
+    <div class="ends"><span>1：${esc(it.ends[0])}</span><span>5：${esc(it.ends[1])}</span></div></div>`;
+  if (it.type === 'choice') return `<div class="q" id="q-${it.key}"><span class="qt" id="l-${it.key}">${esc(it.title)}${req}</span>${help}
+    <div class="opts" role="radiogroup" aria-labelledby="l-${it.key}">${it.opts.map(o => `<label class="opt"><input type="radio" name="${it.key}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('')}</div></div>`;
+  return `<div class="q" id="q-${it.key}"><label class="qt" for="${it.key}">${esc(it.title)}</label>${help}
+    <textarea id="${it.key}" maxlength="2000" placeholder="${esc(it.ph || '')}"></textarea></div>`;
+}
+function build() {
+  document.title = S.title + '｜結';
+  $('title').textContent = S.title;
+  $('lead').innerHTML = S.lead;
+  $('steps').innerHTML = S.steps.map((x, i) => `<li data-s="${i + 1}"><i>${i + 1}</i>${esc(x.name)}</li>`).join('');
+  $('sections').innerHTML = S.steps.map((x, i) => `<section class="step hidden" data-step="${i + 1}"><div class="stepNo">Step ${i + 1}</div>
+    <h2 class="sec">${esc(x.head)}</h2><p class="stepLead">${esc(x.lead)}</p>${x.items.map(itemHtml).join('')}</section>`).join('');
+  document.querySelector('[data-step="check"]').dataset.step = LAST;
+}
+const items = () => S.steps.flatMap(x => x.items);
+function answers() {
+  const a = {};
+  items().forEach(it => {
+    if (it.type === 'text') a[it.key] = $(it.key).value.trim();
+    else { const c = document.querySelector(`input[name="${it.key}"]:checked`); a[it.key] = c ? (it.type === 'scale' ? Number(c.value) : c.value) : ''; }
+  });
+  return a;
+}
+function checkStep(n) {
+  if (n < 1 || n > S.steps.length) return null;
+  const a = answers();
+  for (const it of S.steps[n - 1].items) {
+    if (it.type === 'scale' && !a[it.key]) return [it.key, '1〜5の数字から選んでください'];
+    if (it.type === 'choice' && !a[it.key]) return [it.key, 'どれか1つを選んでください'];
+  }
+  return null;
+}
+function nextLabel(n) { return n === LAST ? 'この内容で送信する' : n === LAST - 1 ? '回答を確認する' : '次へ（' + S.steps[n].name + '）'; }
+function go(n) {
+  step = Math.max(1, Math.min(LAST, n));
+  clearErr(); clearFieldErr();
+  document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
+  document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
+  $('back').classList.toggle('hidden', step === 1);
+  $('send').textContent = fromReview && step < LAST ? '確認画面に戻る' : nextLabel(step);
+  $('hero').classList.toggle('hidden', step !== 1);
+  if (started) $('steps').scrollIntoView({ block: 'start' });
+  started = true;
+  if (step === LAST) drawReview();
+}
+function edit(n) { fromReview = true; go(n); }
+function next() {
+  const e = checkStep(step);
+  if (e) return fieldErr(e[0], e[1]);
+  if (fromReview && step < LAST) {
+    for (let n = 1; n < LAST; n++) { const x = checkStep(n); if (x) { go(n); return fieldErr(x[0], x[1]); } }
+    return go(LAST);
+  }
+  if (step < LAST) return go(step + 1);
+  send();
+}
+function drawReview() {
+  const a = answers();
+  $('review').innerHTML = S.steps.map((x, i) =>
+    `<div class="grp"><span>${esc(x.head)}</span><button type="button" onclick="edit(${i + 1})" aria-label="${esc(x.head)}を修正する">修正する</button></div>` +
+    x.items.map(it => `<dt>${esc(it.title)}</dt><dd>${it.type === 'scale' ? esc(a[it.key] + '（5段階）') : esc(a[it.key] || '（なし）').replace(/\n/g, '<br>')}</dd>`).join('')).join('');
+}
+
+// 途中まで入れた内容を、この端末の中だけに残す（送信したら消す）
+function saveDraft() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({ at: Date.now() }, answers()))); } catch (e) {} }
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { clearDraft(); return; }
+  items().forEach(it => {
+    if (it.type === 'text') { if (d[it.key]) $(it.key).value = d[it.key]; }
+    else document.querySelectorAll(`input[name="${it.key}"]`).forEach(x => { x.checked = String(d[it.key]) === x.value; });
+  });
+}
+function clearDraft() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+function load() {
+  build();
+  if (!SURVEYS[auth.k]) { $('loadMsg').textContent = 'このURLは使えません。届いたURLをもう一度開いてください'; $('loadMsg').className = 'msg err'; return; }
+  call('yuiSurveyInfo', auth).then(d => {
+    if (d.label) { $('hello').textContent = d.label; $('hello').classList.remove('hidden'); }
+    $('already').classList.toggle('hidden', !d.submitted);
+    restoreDraft();
+    $('formArea').classList.remove('hidden');
+    go(1);
+  }).catch(e => { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; });
+}
+function send() {
+  $('send').disabled = true; $('back').disabled = true; $('send').textContent = '送信しています…';
+  call('yuiSurvey', { k: auth.k, id: auth.id, s: auth.s, answers: answers() })
+    .then(() => {
+      $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
+      $('done').classList.remove('hidden');
+      $('done').innerHTML = `アンケートのご回答を<br>受け付けました<b>ありがとうございました</b>
+        <p class="muted" style="margin:14px 0 0">${S.done}</p>
+        <p class="muted closeOk">このページは閉じていただいて大丈夫です。</p>`;
+      window.scrollTo({ top: 0 });
+      clearDraft();
+    })
+    .catch(e => { $('send').disabled = false; $('back').disabled = false; $('send').textContent = nextLabel(step); err(e.message); });
+}
+load();
+$('formArea').addEventListener('input', () => { clearErr(); saveDraft(); });
+$('formArea').addEventListener('change', () => { clearErr(); saveDraft(); });
+</script>
+</body>
+</html>

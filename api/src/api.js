@@ -808,13 +808,18 @@ export async function yuiStepsSend(c) {
 export const YUI_CONSENT_VERSION = '2026年12月版';
 
 async function yuiContractCheck(c, p) {
-  if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
   const id = String((p || {}).id || '').trim();
+  return yuiSigCheck(c, p, id, id);
+}
+
+/** お客様ごとのURLの署名を確かめる。署名 = HMAC-SHA256(msg, YUI_KEY) の16進数の先頭32文字（管理表と同じ作り方） */
+async function yuiSigCheck(c, p, id, msg) {
+  if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
   const sig = String((p || {}).s || '').trim().toLowerCase();
   if (!/^[A-Z]-\d{6}-\d{3,}$/.test(id) || !/^[0-9a-f]{32}$/.test(sig)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(c.env.YUI_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(id)));
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(msg)));
   const want = [...mac].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
   let diff = 0;
   for (let i = 0; i < 32; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
@@ -871,6 +876,46 @@ async function yuiContract(c, p) {
   if (!answers.agree) throw new AppError('プライバシーポリシーをご確認のうえ、チェックを入れてください');
   const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   c.job('yui', { op: 'contract', dry: c.isTest, data: { code, id, createdAt: c.now, answers } });
+  return { ok: true };
+}
+
+/* ---------------- 撮影後アンケート・納品後アンケート（結。管理表_結が作ったお客様ごとのURLで開く） ---------------- */
+// URL: yui-survey.html?k=shoot|delivery&id=管理ID&s=署名。署名は「管理ID:k」から（ご契約のURLとは別）
+// 送信は後から行う仕事 'yui'（op: survey）で管理表の「撮影後アンケート回答」「納品後アンケート回答」へ
+export const YUI_SURVEYS = {
+  shoot: { scales: ['s1', 's2', 's3'], texts: ['good', 'improve', 'extra'], choices: {} },
+  delivery: { scales: ['s1', 's2', 's3'], texts: ['good', 'improve', 'message'], choices: { snsComment: ['はい', 'いいえ'], snsVideo: ['はい', '相談したい', 'いいえ'] } },
+};
+async function yuiSurveyCheck(c, p) {
+  const k = String((p || {}).k || '');
+  if (!YUI_SURVEYS[k]) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  const id = String((p || {}).id || '').trim();
+  return { k, id: await yuiSigCheck(c, p, id, id + ':' + k) };
+}
+/** ページを開いたとき：お名前（宛名）と、もう答えたかどうか */
+async function yuiSurveyInfo(c, p) {
+  const { k, id } = await yuiSurveyCheck(c, p);
+  const d = await yuiAsk(c, 'surveyInfo', { id, kind: k });
+  if (!d.found) throw new AppError('お客様の情報が見つかりません。お手数ですが、結までご連絡ください');
+  return { k, label: String(d.label || '').slice(0, 60), submitted: !!d.submitted };
+}
+/** 送信：中身を確かめて、管理表へ送る仕事を入れる */
+async function yuiSurvey(c, p) {
+  p = p || {};
+  const { k, id } = await yuiSurveyCheck(c, p);
+  const S = YUI_SURVEYS[k], a = p.answers || {}, answers = {};
+  for (const x of S.scales) {
+    const n = Number(a[x]);
+    if (!Number.isInteger(n) || n < 1 || n > 5) throw new AppError('5段階の評価をすべて選んでください');
+    answers[x] = n;
+  }
+  for (const x of S.texts) answers[x] = String(a[x] == null ? '' : a[x]).trim().slice(0, 2000);
+  for (const [x, list] of Object.entries(S.choices)) {
+    if (list.indexOf(a[x]) < 0) throw new AppError('SNS・ホームページでのご紹介について選んでください');
+    answers[x] = a[x];
+  }
+  const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  c.job('yui', { op: 'survey', dry: c.isTest, data: { code, id, kind: k, createdAt: c.now, answers } });
   return { ok: true };
 }
 
@@ -986,4 +1031,4 @@ export async function checkMissedClockOut(c) {
 }
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
-  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep };
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey };

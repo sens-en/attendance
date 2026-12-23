@@ -149,6 +149,27 @@ asked.length = 0;
 await jobs.drain(env, 30000);
 check('管理表へ届ける（合言葉つき）', asked.some(b => b.op === 'contract' && b.key === env.YUI_KEY && b.data.answers.venue === 'ホテル結'));
 
+// ───── 撮影後アンケート・納品後アンケート（yui-survey.html） ─────
+const ssig = k => nodeCrypto.createHmac('sha256', env.YUI_KEY).update(cid + ':' + k).digest('hex').slice(0, 32);
+asked.length = 0;
+globalThis.fetch = async (url, o) => { const b = JSON.parse(o.body); asked.push(b);
+  const res = b.op === 'surveyInfo' ? { ok: true, data: b.data.id === cid ? { found: true, label: '山田太郎様・佐藤花子様', submitted: false } : { found: false } } : { ok: true, data: {} };
+  return { status: 200, text: async () => JSON.stringify(res) }; };
+check('アンケート：ご契約のURLの署名や、別のアンケートの署名では開けない', /使えません/.test(await cerr('yuiSurveyInfo', { k: 'shoot', id: cid, s: csig })) &&
+  /使えません/.test(await cerr('yuiSurveyInfo', { k: 'shoot', id: cid, s: ssig('delivery') })) && /使えません/.test(await cerr('yuiSurveyInfo', { k: 'other', id: cid, s: ssig('shoot') })) && asked.length === 0);
+const si = (await callApi('yuiSurveyInfo', { k: 'delivery', id: cid, s: ssig('delivery') })).out;
+check('アンケート：開いたときにお名前（宛名）を管理表から読む', si.k === 'delivery' && si.label === '山田太郎様・佐藤花子様' && si.submitted === false && asked[0].op === 'surveyInfo' && asked[0].data.kind === 'delivery', JSON.stringify(si));
+const sans = x => Object.assign({ s1: 5, s2: 4, s3: 5, good: ' 楽しかった ', improve: '', message: 'ありがとう', snsComment: 'はい', snsVideo: '相談したい' }, x || {});
+check('アンケート：評価が足りない・ご紹介の選択がないと受け付けない', /5段階/.test(await cerr('yuiSurvey', { k: 'delivery', id: cid, s: ssig('delivery'), answers: sans({ s2: 0 }) })) &&
+  /ご紹介/.test(await cerr('yuiSurvey', { k: 'delivery', id: cid, s: ssig('delivery'), answers: sans({ snsVideo: '' }) })) &&
+  /5段階/.test(await cerr('yuiSurvey', { k: 'shoot', id: cid, s: ssig('shoot'), answers: { s1: 6, s2: 1, s3: 1 } })));
+const sBefore = outbox('yui').length;
+await callApi('yuiSurvey', { k: 'delivery', id: cid, s: ssig('delivery'), answers: sans() });
+await callApi('yuiSurvey', { k: 'shoot', id: cid, s: ssig('shoot'), answers: { s1: '3', s2: 4, s3: 5, good: 'x', snsComment: 'はい' } });
+const sj = outbox('yui').slice(sBefore).map(j => j.payload);
+check('アンケート：管理表へ送る仕事（種類・評価は数字・前後の空白は消す・撮影後にはご紹介の項目を入れない）', sj.length === 2 && sj[0].op === 'survey' && sj[0].data.kind === 'delivery' &&
+  sj[0].data.answers.good === '楽しかった' && sj[0].data.answers.snsVideo === '相談したい' && sj[1].data.kind === 'shoot' && sj[1].data.answers.s1 === 3 && !('snsComment' in sj[1].data.answers), JSON.stringify(sj));
+
 // ───── 初回お打合せお申込みフォームの予約の日時を変える（yuiReschedule） ─────
 env.TEST = '0'; env.YUI_URL = 'https://script.google.com/macros/s/X/exec';
 const sr = (await callApi('yuiSlots', 'TOKEN123')).out;
