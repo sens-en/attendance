@@ -26,7 +26,7 @@ const check = (l, ok, d) => { console.log((ok ? '✅ ' : '❌ ') + l + (ok || !d
 sqlite.prepare("INSERT INTO staff (pos, name, pin, admin, active) VALUES (1, '片山', '1234', 'はい', 'はい')").run();
 const set = (k, v, i) => sqlite.prepare('INSERT INTO settings (pos, key, value) VALUES (?, ?, ?)').run(i, k, v);
 set('予約ページの合言葉', 'TOKEN123', 1); set('予約の曜日', '月火水木金土日', 2); set('予約の受付時間', '10:00-12:00', 3);
-set('予約の枠(分)', '60', 4); set('予約できる日数', '7', 5); set('予約のZoom URL', 'https://zoom.us/j/fixed', 6);
+set('予約の枠(分)', '60', 4); set('予約できる日数', '7', 5); set('予約のZoom URL', 'https://zoom.us/j/fixed', 6); set('結のLINE ID', '@123abcde', 7);
 const env = { DB, APP_URL: 'https://sens-en.github.io/attendance/', TEST: '0', YUI_URL: 'https://script.google.com/macros/s/X/exec', YUI_KEY: 'k'.repeat(40) };
 const ectx = { waitUntil() {} };
 const ctx = async () => { const c = new Ctx(env, ectx, null); await c.load(); return c; };
@@ -61,6 +61,8 @@ check('確認メールは予約サーバーからは送らず、中身を管理�
   /^【結-yui-】ご予約確定 結 無料相談/.test(mail.subject) && /<a /.test(mail.html), JSON.stringify(mail).slice(0, 300));
 check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（初回お打合せお申込みフォーム）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
   mail.text.indexOf('yui.html?t=TOKEN123&c=' + b[0].code) !== -1 && /予約の変更・キャンセル/.test(mail.html) && /結-yui-/.test(mail.text), mail && mail.text);
+check('公式LINEを受付番号つきで開くURL（完了画面・確認メール）', r1.lineUrl === 'https://line.me/R/oaMessage/%40123abcde/?' + encodeURIComponent('LINEでのご案内を希望します（受付番号 ' + b[0].code + '）') &&
+  mail.text.indexOf(r1.lineUrl) !== -1 && /LINEでもご案内をお受け取りいただけます/.test(mail.text) && mail.html.indexOf('oaMessage') !== -1, r1.lineUrl);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
 const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;
@@ -73,6 +75,7 @@ const mail2 = outbox('mail').pop();
 check('予約ページ（今まで）：確認メールは予約サーバーから（株式会社Sens）・固定のZoomのURLを書く・予約番号は返さない・管理表へは送らない', mail2 && mail2.payload.name === '株式会社Sens' &&
   mail2.payload.body.indexOf('zoom.us/j/fixed') !== -1 && !('code' in r2) && outbox('yui').length === 1 && sqlite.prepare('SELECT via FROM bookings ORDER BY id DESC').get().via === '' &&
   sqlite.prepare('SELECT link FROM plans ORDER BY id DESC').get().link === 'https://zoom.us/j/fixed');
+check('予約ページ（今まで）：公式LINEのURLは出さない', !r2.lineUrl && mail2.payload.body.indexOf('oaMessage') === -1);
 
 // キャンセル → 管理表へも
 const cx = (await callApi('bookCancel', { token: 'TOKEN123', code: b[0].code })).out;
@@ -159,6 +162,7 @@ const yBeforeR = outbox('yui').length;
 const rr = (await callApi('yuiReschedule', { token: 'TOKEN123', code: ob.code, date: B.date, time: B.time })).out;
 const all = sqlite.prepare("SELECT * FROM bookings WHERE email = 'r@example.com' ORDER BY id").all();
 const nb = all[1];
+check('変更：公式LINEのURLは新しい受付番号', rr.lineUrl && rr.lineUrl.indexOf(encodeURIComponent('受付番号 ' + nb.code)) !== -1, rr.lineUrl);
 check('変更：新しい予約が入り、前の予約は「変更」（新しい予約番号をたどれる）・前の予定は消える', all.length === 2 && all[0].status === '変更' && all[0].moved_to === nb.code &&
   nb.status === '予約' && nb.via === 'yui' && nb.date === B.date && nb.guest === ob.guest && nb.note === ob.note && rr.start === B.time &&
   sqlite.prepare('SELECT status FROM plans WHERE id = ?').get(ob.plan_id).status === '削除', JSON.stringify(all));

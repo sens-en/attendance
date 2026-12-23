@@ -687,9 +687,11 @@ async function bookMake(c, p, o) {
     : zoom || zoomId ? '\n\n当日は、下記のZoomからご参加ください。' + (zoom ? '\n' + zoom : '') + (zoomId ? '\n' + zoomId : '') : '';
   const lead = o.changed ? (o.changed.from ? 'ご予約の日時を変更しました。新しい日時は以下のとおりです。\n（変更前：' + o.changed.from + '）'
     : 'あらためてご予約いただき、ありがとうございます。以下の内容で確定しました。') : 'ご予約ありがとうございます。以下の内容で確定しました。';
+  const lineUrl = yui ? yuiLineUrl(c, code) : '';
+  const lineFoot = lineUrl ? 'LINEでもご案内をお受け取りいただけます（任意）。下のURLから結-yui-の公式LINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。\n' + lineUrl + '\n\n' : '';
   const m = bookMail(name + ' 様\n\n' + lead + '\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
     (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
-    yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
+    yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? lineFoot + YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
   const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
   // 件名：初回お打合せお申込みフォーム（結）は【結-yui-】で始める
   const subject = yui ? '【' + YUI_BRAND + '】' + (o.changed && o.changed.from ? 'ご予約の日時変更' : 'ご予約確定') + ' ' + what + ' ' + when
@@ -698,7 +700,17 @@ async function bookMake(c, p, o) {
   if (!mail) c.mail(email, subject, m.text, yui ? YUI_BRAND : '株式会社Sens', m.html);
   c.line((o.changed ? (o.changed.from ? '【予約変更】' : '【予約（キャンセル後の取り直し）】') : '【予約】') + what + '\n' + when +
     (o.changed && o.changed.from ? '（変更前: ' + o.changed.from + '）' : '') + '\n' + name + '様（' + contact + '）' + (place ? '\n希望の場所: ' + place : '') + (note ? '\n' + note : ''));
-  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail, extra: out.slice(2) };
+  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail, lineUrl, extra: out.slice(2) };
+}
+
+/**
+ * 公式LINEのトークを「LINEでのご案内を希望します（受付番号 xxxx）」が入った状態で開くURL（設定「結のLINE ID」＝@から始まるベーシックID）。
+ * お客様が送ると、LINEボットが管理表_結に受付番号を送り、そのLINEとお客様（管理ID）をつなぐ。設定がなければ空
+ */
+function yuiLineUrl(c, code) {
+  const id = String(c.getSetting('結のLINE ID') || '').trim();
+  if (!/^@[0-9a-z._-]{3,30}$/i.test(id)) return '';
+  return 'https://line.me/R/oaMessage/' + encodeURIComponent(id) + '/?' + encodeURIComponent('LINEでのご案内を希望します（受付番号 ' + code + '）');
 }
 
 /** 初回お打合せお申込みフォーム（結）のお客様へのメールに書く名前 */
@@ -936,7 +948,7 @@ async function yuiReschedule(c, p) {
   if (planId && !x.cancelled) c.job('plan', { id: planId, recreate: false });
   c.job('row', { tab: 'bookings', id: old.id });
   c.job('yui', { op: 'reschedule', dry: c.isTest, data: { oldCode: String(old.code), code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, mail: r.mail } });
-  return { date: r.date, wd: r.wd, start: r.start, end: r.end, code: r.code };
+  return { date: r.date, wd: r.wd, start: r.start, end: r.end, code: r.code, lineUrl: r.lineUrl };
 }
 
 /* ---------------- 毎日・毎時の処理 ---------------- */

@@ -77,6 +77,9 @@
   .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
   .hidden { display:none !important; }
   .muted { color:var(--sub); font-size:13px; }
+  .lineBox { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
+  .lineBox .lt { margin:0 0 6px; font-weight:500; letter-spacing:.1em; }
+  .lineBox a { display:inline-block; margin-top:12px; padding:12px 28px; background:#06c755; color:#fff; text-decoration:none; font-size:15px; letter-spacing:.1em; }
   .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   a { color:var(--sub); }
   /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
@@ -323,6 +326,11 @@ function track(n) {
   try { fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'yuiStep', args: [{ page: PAGE, step: n, sid: SID }] }), credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) {}
 }
 // ── 完了画面の「カレンダーに追加」（Googleカレンダー・iPhoneなどのカレンダー）。ZoomのURLはまだ決まっていないので、メールを見てもらう ──
+// 完了画面：公式LINEでもご案内を受け取る（受付番号つきのメッセージが入った状態でLINEが開く。予約サーバーの設定「結のLINE ID」がなければ出さない）
+function lineBox(url) {
+  if (!/^https:\/\/line\.me\/R\/oaMessage\//.test(url || '')) return '';
+  return `<div class="lineBox"><p class="lt">LINEでもご案内を受け取る</p><p class="muted" style="margin:0">前日のご案内などを、結-yui-の公式LINEにもお送りします（任意）。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">LINEで受け取る</a></div>`;
+}
 // 完了画面のいちばん下：送れたか不安で何度も送り直さないように
 const CLOSE_OK = '<p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>';
 function calLinks(r, moved) {
@@ -502,7 +510,7 @@ function apply() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r) + CLOSE_OK;
+        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r) + lineBox(r.lineUrl) + CLOSE_OK;
       window.scrollTo({ top: 0 });
       clearDraft();
       track(LAST + 1);
@@ -585,7 +593,7 @@ function doChange() {
   call('yuiReschedule', { token, code: booking.code, date: pick.date, time: pick.time }).then(r => {
     $('manage').classList.add('hidden'); $('done').classList.remove('hidden');
     $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r, !booking.cancelled) + CLOSE_OK;
+      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r, !booking.cancelled) + lineBox(r.lineUrl) + CLOSE_OK;
     window.scrollTo({ top: 0 });
   }).catch(e => { b.disabled = false; b.textContent = label; mErr(e.message); if (/埋まって/.test(e.message)) { pick = null; $('picked').classList.add('hidden'); load(); } });
 }
