@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>ご契約お申込みフォーム｜結</title>
+<meta name="description" content="結 -ゆい- のご契約お申込みフォームです。お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意をお願いいたします。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="結 -ゆい-">
+<meta property="og:title" content="ご契約お申込みフォーム｜結 -ゆい-">
+<meta property="og:description" content="お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意をお願いいたします。">
+<meta property="og:image" content="https://sens-en.github.io/attendance/yui-contract-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
@@ -96,6 +105,10 @@
   .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
   .review dt { color:var(--sub); font-size:12px; }
   .review dd { margin:0 0 6px; }
+  .review dd.edit { margin:-2px 0 12px; }
+  .review .edit button { font-family:inherit; font-size:12px; color:var(--sub); background:none; border:none; padding:0; text-decoration:underline; cursor:pointer; letter-spacing:.08em; }
+  .zipHint { font-size:12px; color:var(--sub); margin:6px 0 0; }
+  .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
   /* 撮影同意書・誓約書（枠の中をスクロールして最後まで読む） */
   .consentWrap { position:relative; }
   .consent { max-height:380px; overflow-y:auto; -webkit-overflow-scrolling:touch; border:1px solid var(--line); background:var(--white); padding:16px 16px 10px; font-size:12.5px; line-height:1.9; letter-spacing:.04em; text-align:left; }
@@ -170,7 +183,9 @@
           <select id="prefecture" autocomplete="address-level1"><option value="">選んでください</option></select></div>
       </div>
       <div class="q"><label class="qt" for="address">市区町村・番地・建物名<span class="req">必須</span></label>
-        <input type="text" id="address" maxlength="200" autocomplete="off" placeholder="例：岡山市北区○○町1-2-3 ○○マンション101"></div>
+        <p class="help">郵便番号を入れると、市区町村まで自動で入ります。続けて番地・建物名をご入力ください。</p>
+        <input type="text" id="address" maxlength="200" autocomplete="off" placeholder="例：岡山市北区○○町1-2-3 ○○マンション101">
+        <p class="zipHint hidden" id="zipHint"></p></div>
       <div class="q"><label class="qt" for="phone">携帯電話番号<span class="req">必須</span></label>
         <p class="help">ご連絡窓口の方の番号をご入力ください（ハイフンなしでも可）。</p>
         <input type="tel" id="phone" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></div>
@@ -281,6 +296,13 @@
         <p class="help" id="agreeHint" style="margin-top:6px">※ 上の「プライバシーポリシー」を開くと、チェックできるようになります。</p></div>
     </section>
 
+    <section class="step hidden" data-step="5">
+      <div class="stepNo">Check</div>
+      <h2 class="sec">ご入力内容の確認</h2>
+      <p class="stepLead">この内容でよろしければ「この内容で送信する」を押してください。</p>
+      <dl class="review" id="review"></dl>
+    </section>
+
     <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
   </div>
   <div class="card done hidden" id="done"></div>
@@ -292,11 +314,12 @@ const q = new URLSearchParams(location.search);
 const auth = { id: q.get('id') || '', s: q.get('s') || '' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', '次へ（ご同意）', '同意して送信する'];
-const LAST = 4;
+const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', '次へ（ご同意）', '入力内容を確認する', 'この内容で送信する'];
+const LAST = 5; // 5 = 送信前の確認（ステップの丸は4つ）
 // 撮影同意書・誓約書の版。文面を変えたら、予約サーバー（api/src/api.js の YUI_CONSENT_VERSION）と一緒に変える
 const CONSENT_VERSION = '2026年12月版';
-let step = 1;
+let step = 1, started = false;
+const SAVE_KEY = 'yui-contract-draft:' + auth.id, SAVE_DAYS = 30;
 
 async function call(fn, ...args) {
   let r, j;
@@ -325,8 +348,10 @@ function go(n) {
   $('back').classList.toggle('hidden', step === 1);
   $('send').textContent = NEXT_LABEL[step];
   $('hero').classList.toggle('hidden', step !== 1);
-  $('steps').scrollIntoView({ block: 'start' });
+  if (started) $('steps').scrollIntoView({ block: 'start' }); // 開いたときはロゴから見せる
+  started = true;
   if (step === 4) checkConsentScroll(); // 画面が大きく、枠に全部入るとき
+  if (step === 5) drawReview();
 }
 function answers() {
   const v = id => $(id).value.trim();
@@ -371,12 +396,69 @@ function next() {
   send();
 }
 
+// 送信前の確認
+function drawReview() {
+  const a = answers();
+  const wd = a.weddingDate ? new Date(a.weddingDate + 'T00:00:00') : null;
+  const rows = [
+    [1, '新郎様のお名前', a.groomKanji + '（' + a.groomKana + '）'], [1, '新婦様のお名前', a.brideKanji + '（' + a.brideKana + '）'],
+    [2, '挙式日', wd ? wd.getFullYear() + '年' + (wd.getMonth() + 1) + '月' + wd.getDate() + '日（' + '日月火水木金土'[wd.getDay()] + '）' : ''], [2, '挙式・披露宴 会場名', a.venue],
+    [3, '今後の主なご連絡窓口', a.contact], [3, 'ご住所', '〒' + a.postal.replace(/^(\d{3})(\d{4})$/, '$1-$2') + ' ' + a.prefecture + a.address],
+    [3, '携帯電話番号', a.phone], [3, 'メールアドレス', a.email], [4, '撮影同意書・誓約書', '同意します（' + CONSENT_VERSION + '）'],
+  ];
+  $('review').innerHTML = rows.map(([s, k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') +
+    '<dd class="edit">' + [[1, 'お二人'], [2, '挙式'], [3, 'ご連絡先']].map(([n, l]) => `<button type="button" onclick="go(${n})">${l}を直す</button>`).join('　') + '</dd>';
+}
+
+// 郵便番号から住所（都道府県・市区町村）を入れる（zipcloud）。番地・建物名はお客様が続けて入れる
+let zipDone = '', zipAuto = '';
+function lookupZip() {
+  const z = digits($('postal').value);
+  if (z.length !== 7 || z === zipDone) return;
+  zipDone = z;
+  fetch('https://zipcloud.ibsnet.co.jp/api/search?zipcode=' + z, { credentials: 'omit' }).then(r => r.json()).then(j => {
+    const x = j && j.results && j.results[0];
+    if (!x) { $('zipHint').textContent = 'この郵便番号の住所が見つかりませんでした。都道府県とご住所を手でご入力ください。'; $('zipHint').classList.remove('hidden'); return; }
+    if ([...$('prefecture').options].some(o => o.value === x.address1)) $('prefecture').value = x.address1;
+    const town = x.address2 + x.address3;
+    const cur = $('address').value.trim();
+    if (!cur || cur === zipAuto) { $('address').value = town; zipAuto = town; $('address').focus(); }
+    $('zipHint').textContent = '住所を入れました。続けて番地・建物名をご入力ください。';
+    $('zipHint').classList.remove('hidden');
+    saveDraft();
+  }).catch(() => {});
+}
+
+// 途中まで入れた内容を、この端末の中だけに残す（送信したら消す。30日たったら使わない）。同意のチェックは残さない
+const DRAFT = ['groomKanji', 'groomKana', 'brideKanji', 'brideKana', 'weddingDate', 'venue', 'postal', 'prefecture', 'address', 'phone', 'email'];
+function saveDraft() {
+  try {
+    const d = { at: Date.now() };
+    DRAFT.forEach(k => { d[k] = $(k).value; });
+    const c = document.querySelector('input[name="contact"]:checked'); d.contact = c ? c.value : '';
+    localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+  } catch (e) {}
+}
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { clearDraft(); return; }
+  DRAFT.forEach(k => { if (d[k]) $(k).value = d[k]; });
+  document.querySelectorAll('input[name="contact"]').forEach(x => { x.checked = x.value === d.contact; });
+  if (['groomKanji', 'brideKanji', 'venue', 'address', 'phone'].some(k => d[k])) {
+    const n = document.createElement('p'); n.className = 'restored'; n.textContent = '前回の入力の途中から再開しています';
+    $('steps').after(n);
+  }
+}
+function clearDraft() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
 function load() {
   call('yuiContractInfo', auth).then(d => {
     $('prefecture').innerHTML = '<option value="">選んでください</option>' + d.prefectures.map(p => `<option>${esc(p)}</option>`).join('');
     if (d.weddingDate) { $('weddingDate').value = d.weddingDate; $('wdHelp').textContent = 'お申し込みのときの挙式予定日を入れています。決まった日と違う場合は直してください。'; }
     if (d.email) $('email').value = d.email;
     $('already').classList.toggle('hidden', !d.submitted);
+    restoreDraft(); // 事前入力より、途中まで入れた内容を優先
     $('formArea').classList.remove('hidden');
     go(1);
   }).catch(e => { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; });
@@ -392,14 +474,16 @@ function send() {
       $('done').innerHTML = `ご契約のお申込みを<br>受け付けました<b>ありがとうございます</b>
         <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
       window.scrollTo({ top: 0 });
+      clearDraft();
     })
     .catch(e => { $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step]; err(e.message); });
 }
 $('consentVer').textContent = CONSENT_VERSION;
 $('consentBox').addEventListener('scroll', checkConsentScroll, { passive: true });
 load();
-document.getElementById('formArea').addEventListener('input', clearErr);
-document.getElementById('formArea').addEventListener('change', clearErr);
+document.getElementById('formArea').addEventListener('input', () => { clearErr(); saveDraft(); });
+document.getElementById('formArea').addEventListener('change', () => { clearErr(); saveDraft(); });
+$('postal').addEventListener('input', lookupZip);
 </script>
 </body>
 </html>
