@@ -37,6 +37,7 @@
   .opt:has(input:checked) { border-color:var(--sub); background:var(--deco); }
   .opt:focus-within { outline:1px solid var(--sub); outline-offset:1px; }
   .other { margin-top:8px; }
+  .opt.locked { opacity:.55; cursor:not-allowed; }
   .day { margin-bottom:18px; text-align:left; }
   .day h3 { font-size:14px; font-weight:500; margin:0 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
   .slots { display:flex; flex-wrap:wrap; gap:8px; }
@@ -147,8 +148,9 @@
         <p class="help">予約の確認メールと、ZoomのURLのご案内をお送りします。</p>
         <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
-        <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
-        <label class="opt"><input type="checkbox" id="agree"><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label></div>
+        <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
+        <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
+        <p class="help" id="agreeHint" style="margin-top:6px">※ 上の「プライバシーポリシー」を開くと、チェックできるようになります。</p></div>
     </section>
 
 
@@ -194,6 +196,19 @@ function picked(name) {
   return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value === '__other' ? $(name + 'Other').value.trim() : x.value).filter(Boolean);
 }
 
+// プライバシーポリシーを開くまではチェックできない
+function policyOpened() {
+  $('agree').disabled = false;
+  $('agreeBox').classList.remove('locked');
+  $('agreeHint').classList.add('hidden');
+  clearErr();
+}
+function agreeLocked(e) {
+  if (!$('agree').disabled) return;
+  e.preventDefault();
+  err('先に「プライバシーポリシー」を開いて、内容をご確認ください');
+}
+
 // ステップの切り替え
 function go(n) {
   step = Math.max(1, Math.min(LAST, n));
@@ -226,6 +241,7 @@ function checkStep(n) {
     const email = $('email').value.trim();
     if (!email) return 'メールアドレスを入れてください';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'メールアドレスの形が正しくありません';
+    if ($('agree').disabled) return '先に「プライバシーポリシー」を開いて、内容をご確認ください';
     if (!s.agree) return 'プライバシーポリシーをご確認のうえ、チェックを入れてください';
   }
   return '';
