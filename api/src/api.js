@@ -730,7 +730,8 @@ async function yuiApply(c, p) {
   bookCheck(c, p.token);
   const s = p.survey || {};
   const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
-  const groom = t(s.groom, 40), bride = t(s.bride, 40);
+  const nsp = v => String(v == null ? '' : v).replace(/[\s\u3000]+/g, ''); // お名前にスペースは入れない
+  const groom = t(nsp(s.groom), 40), bride = t(nsp(s.bride), 40);
   if (!groom) throw new AppError('新郎様のお名前を入れてください');
   if (!bride) throw new AppError('新婦様のお名前を入れてください');
   const weddingDate = t(s.weddingDate, 10);
@@ -834,8 +835,9 @@ async function yuiContract(c, p) {
   const a = p.answers || {};
   const t = (v, n) => String(v == null ? '' : v).normalize('NFKC').trim().slice(0, n);
   const digits = v => String(v == null ? '' : v).normalize('NFKC').replace(/\D/g, '');
+  const nsp = v => String(v == null ? '' : v).replace(/[\s\u3000]+/g, ''); // お名前にスペースは入れない
   const answers = {
-    groomKanji: t(a.groomKanji, 40), groomKana: t(a.groomKana, 40), brideKanji: t(a.brideKanji, 40), brideKana: t(a.brideKana, 40),
+    groomKanji: t(nsp(a.groomKanji), 40), groomKana: t(nsp(a.groomKana), 40), brideKanji: t(nsp(a.brideKanji), 40), brideKana: t(nsp(a.brideKana), 40),
     weddingDate: t(a.weddingDate, 10), venue: t(a.venue, 100), contact: t(a.contact, 10),
     postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200),
     phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true, consent: t(a.consent, 20),

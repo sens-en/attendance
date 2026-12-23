@@ -162,13 +162,13 @@
       <h2 class="sec">お二人のお名前</h2>
       <div class="q"><label class="qt" for="groomKanji">新郎様のお名前（漢字）<span class="req">必須</span></label>
         <p class="help">ご契約書類・請求書の宛名になります。</p>
-        <input type="text" id="groomKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：山田 太郎"></div>
+        <input type="text" id="groomKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：山田太郎"></div>
       <div class="q"><label class="qt" for="groomKana">新郎様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="groomKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：ヤマダ タロウ"></div>
+        <input type="text" id="groomKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：ヤマダタロウ"></div>
       <div class="q"><label class="qt" for="brideKanji">新婦様のお名前（漢字）<span class="req">必須</span></label>
-        <input type="text" id="brideKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：佐藤 花子"></div>
+        <input type="text" id="brideKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：佐藤花子"></div>
       <div class="q"><label class="qt" for="brideKana">新婦様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="brideKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：サトウ ハナコ"></div>
+        <input type="text" id="brideKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：サトウハナコ"></div>
     </section>
 
     <section class="step hidden" data-step="2">
@@ -432,6 +432,20 @@ function track(n) {
 }
 // フリガナはひらがな・半角カナで入れても全角カタカナに。郵便番号・電話番号は全角を半角に
 const kata = v => String(v).normalize('NFKC').replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+// お名前にはスペースを入れない（入れたらその場で消す。日本語の変換中は触らない）
+const noSpace = v => String(v).replace(/[\s\u3000]+/g, '');
+function nameNoSpace(id) {
+  const el = $(id);
+  el.addEventListener('input', e => {
+    if (e.isComposing || !/[\s\u3000]/.test(el.value)) return;
+    const pos = noSpace(el.value.slice(0, el.selectionStart || 0)).length;
+    el.value = noSpace(el.value);
+    try { el.setSelectionRange(pos, pos); } catch (x) {}
+  });
+  el.addEventListener('compositionend', () => { if (/[\s\u3000]/.test(el.value)) el.value = noSpace(el.value); });
+  el.addEventListener('change', () => { el.value = noSpace(el.value); });
+}
+['groomKanji', 'groomKana', 'brideKanji', 'brideKana'].forEach(nameNoSpace);
 normField('groomKana', kata); normField('brideKana', kata);
 normField('postal', half); normField('phone', half);
 $('email').addEventListener('change', showMailHint);
@@ -464,7 +478,7 @@ function go(n) {
 function answers() {
   const v = id => $(id).value.trim();
   const c = document.querySelector('input[name="contact"]:checked');
-  return { groomKanji: v('groomKanji'), groomKana: kata(v('groomKana')), brideKanji: v('brideKanji'), brideKana: kata(v('brideKana')),
+  return { groomKanji: noSpace(v('groomKanji')), groomKana: noSpace(kata(v('groomKana'))), brideKanji: noSpace(v('brideKanji')), brideKana: noSpace(kata(v('brideKana'))),
     weddingDate: $('weddingDate').value, venue: v('venue'), contact: c ? c.value : '', postal: digits(v('postal')), prefecture: $('prefecture').value,
     address: v('address'), phone: digits(v('phone')), email: half(v('email')).replace(/\s/g, ''), agree: $('agree').checked,
     consent: $('consent').checked ? CONSENT_VERSION : '' };

@@ -48,7 +48,7 @@ check('メールアドレスの形が違えば受け付けない', /形/.test(aw
 check('日時を選ばなければ受け付けない', /日時/.test(await err(req({ time: '' }))));
 check('ここまで予約は1件も入っていない', sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 0);
 
-const r1 = (await callApi('yuiApply', req())).out;
+const r1 = (await callApi('yuiApply', req({ survey: Object.assign({}, survey, { groom: 'た ろう', bride: 'はな　こ' }) }))).out;
 const b = sqlite.prepare('SELECT * FROM bookings').all();
 const pl = sqlite.prepare('SELECT * FROM plans').all();
 check('予約が入る（用件「結 無料相談」・オンライン・お名前は「たろう・はなこ」）', b.length === 1 && b[0].purpose === '結 無料相談' && b[0].meet === 'オンライン' && b[0].guest === 'たろう・はなこ' && r1.start === slot && !('code' in r1), JSON.stringify(b[0]));
@@ -138,6 +138,7 @@ await callApi('yuiContract', { id: cid, s: csig, answers: cans() });
 const cj = outbox('yui').slice(yBefore);
 check('送信：管理表へ送る仕事（受付番号・管理ID・ハイフンを外した郵便番号と電話番号）', cj.length === 1 && cj[0].payload.op === 'contract' && /^[0-9a-f]{16}$/.test(cj[0].payload.data.code) &&
   cj[0].payload.data.id === cid && cj[0].payload.data.answers.postal === '0600001' && cj[0].payload.data.answers.phone === '09012345678' && cj[0].payload.data.answers.consent === '2026年12月版', JSON.stringify(cj[0] && cj[0].payload));
+check('お名前のスペースは消す（漢字・フリガナ）', cj[0].payload.data.answers.groomKanji === '山田太郎' && cj[0].payload.data.answers.brideKana === 'サトウハナコ', JSON.stringify(cj[0].payload.data.answers));
 asked.length = 0;
 await jobs.drain(env, 30000);
 check('管理表へ届ける（合言葉つき）', asked.some(b => b.op === 'contract' && b.key === env.YUI_KEY && b.data.answers.venue === 'ホテル結'));

@@ -336,6 +336,20 @@ function calLinks(r, moved) {
   const i = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
   return `<div class="addCal"><p>${moved ? '新しい日時をカレンダーに入れておけます（前の日時を入れていた場合は、そちらは消してください）' : '忘れないように、カレンダーに入れておけます'}</p><a href="${g}" target="_blank" rel="noopener">Googleカレンダーに追加</a><a href="${i}" download="yui-uchiawase.ics">iPhone・その他のカレンダーに追加</a></div>`;
 }
+// お名前にはスペースを入れない（入れたらその場で消す。日本語の変換中は触らない）
+const noSpace = v => String(v).replace(/[\s\u3000]+/g, '');
+function nameNoSpace(id) {
+  const el = $(id);
+  el.addEventListener('input', e => {
+    if (e.isComposing || !/[\s\u3000]/.test(el.value)) return;
+    const pos = noSpace(el.value.slice(0, el.selectionStart || 0)).length;
+    el.value = noSpace(el.value);
+    try { el.setSelectionRange(pos, pos); } catch (x) {}
+  });
+  el.addEventListener('compositionend', () => { if (/[\s\u3000]/.test(el.value)) el.value = noSpace(el.value); });
+  el.addEventListener('change', () => { el.value = noSpace(el.value); });
+}
+['groom', 'bride'].forEach(nameNoSpace);
 $('email').addEventListener('change', showMailHint);
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
 
@@ -386,7 +400,7 @@ function go(n) {
 }
 function survey() {
   const v = id => $(id).value.trim();
-  return { groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: $('weddingDate').value,
+  return { groom: noSpace(v('groom')), bride: noSpace(v('bride')), account: v('account'), weddingDate: $('weddingDate').value,
     menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked };
 }
 function checkStep(n) {
