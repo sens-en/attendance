@@ -59,6 +59,10 @@
   button.sub[disabled] { opacity:.6; }
   .msg { padding:12px; margin:16px 0; display:none; font-size:13px; border:1px solid var(--accent); background:var(--white); color:var(--accent); }
   .msg.err { display:block; }
+  /* 入力漏れの欄：赤い枠と、すぐ下のお知らせ */
+  .bad input:not([type=checkbox]):not([type=radio]), .bad select, .bad textarea, .bad .opt, #calBox.bad .cal button { border-color:var(--accent); }
+  .fieldErr { color:var(--accent); font-size:12px; line-height:1.7; margin:8px 0 0; }
+  .fieldErr:before { content:"！"; margin-right:2px; }
   .done { text-align:center; padding:30px 4px; line-height:2; }
   .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
   .hidden { display:none !important; }
@@ -153,13 +157,13 @@
       <h2 class="sec">お二人のお名前</h2>
       <div class="q"><label class="qt" for="groomKanji">新郎様のお名前（漢字）<span class="req">必須</span></label>
         <p class="help">ご契約書類・請求書の宛名になります。</p>
-        <input type="text" id="groomKanji" maxlength="40" autocomplete="off" placeholder="例：山田 太郎"></div>
+        <input type="text" id="groomKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：山田 太郎"></div>
       <div class="q"><label class="qt" for="groomKana">新郎様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="groomKana" maxlength="40" autocomplete="off" placeholder="例：ヤマダ タロウ"></div>
+        <input type="text" id="groomKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：ヤマダ タロウ"></div>
       <div class="q"><label class="qt" for="brideKanji">新婦様のお名前（漢字）<span class="req">必須</span></label>
-        <input type="text" id="brideKanji" maxlength="40" autocomplete="off" placeholder="例：佐藤 花子"></div>
+        <input type="text" id="brideKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：佐藤 花子"></div>
       <div class="q"><label class="qt" for="brideKana">新婦様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="brideKana" maxlength="40" autocomplete="off" placeholder="例：サトウ ハナコ"></div>
+        <input type="text" id="brideKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：サトウ ハナコ"></div>
     </section>
 
     <section class="step hidden" data-step="2">
@@ -170,7 +174,7 @@
         <input type="date" id="weddingDate"></div>
       <div class="q"><label class="qt" for="venue">挙式・披露宴 会場名<span class="req">必須</span></label>
         <p class="help">未定の場合は「未定」とご入力ください。</p>
-        <input type="text" id="venue" maxlength="100" autocomplete="off" placeholder="例：ホテル結 岡山"></div>
+        <input type="text" id="venue" enterkeyhint="next" maxlength="100" autocomplete="off" placeholder="例：ホテル結 岡山"></div>
     </section>
 
     <section class="step hidden" data-step="3">
@@ -182,20 +186,20 @@
           <label class="opt"><input type="radio" name="contact" value="新婦様"><span>新婦様</span></label></div></div>
       <div class="row2">
         <div class="q"><label class="qt" for="postal">郵便番号<span class="req">必須</span></label>
-          <input type="tel" id="postal" inputmode="numeric" maxlength="8" autocomplete="postal-code" placeholder="例：7008000"></div>
+          <input type="tel" id="postal" enterkeyhint="next" inputmode="numeric" maxlength="8" autocomplete="postal-code" placeholder="例：7008000"></div>
         <div class="q"><label class="qt" for="prefecture">都道府県<span class="req">必須</span></label>
           <select id="prefecture" autocomplete="address-level1"><option value="">選んでください</option></select></div>
       </div>
       <div class="q"><label class="qt" for="address">市区町村・番地・建物名<span class="req">必須</span></label>
         <p class="help">郵便番号を入れると、市区町村まで自動で入ります。続けて番地・建物名をご入力ください。</p>
-        <input type="text" id="address" maxlength="200" autocomplete="off" placeholder="例：岡山市北区○○町1-2-3 ○○マンション101">
+        <input type="text" id="address" enterkeyhint="next" maxlength="200" autocomplete="street-address" placeholder="例：岡山市北区○○町1-2-3 ○○マンション101">
         <p class="zipHint hidden" id="zipHint"></p></div>
       <div class="q"><label class="qt" for="phone">携帯電話番号<span class="req">必須</span></label>
         <p class="help">ご連絡窓口の方の番号をご入力ください（ハイフンなしでも可）。</p>
-        <input type="tel" id="phone" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></div>
+        <input type="tel" id="phone" enterkeyhint="next" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></div>
       <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">受付のメールと、今後のご案内をお送りします。</p>
-        <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
+        <input type="email" id="email" enterkeyhint="next" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
     </section>
 
     <section class="step hidden" data-step="4">
@@ -334,6 +338,37 @@ async function call(fn, ...args) {
 }
 function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; $('steps').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 function clearErr() { $('msg').className = 'msg'; }
+// 入力漏れの欄まで画面を移し、赤い枠とお知らせを出す（入力を始めたら消す）
+let errId = '', errAt = null;
+const bad = (id, t) => { errId = id; return t; };
+function fieldErr(id, t) {
+  clearErr();
+  const el = $(id), box = el.closest('.q') || el;
+  box.classList.add('bad');
+  const p = document.createElement('p'); p.className = 'fieldErr'; p.id = 'fieldErr'; p.setAttribute('role', 'alert'); p.textContent = t;
+  if (box === el) el.after(p); else box.appendChild(p);
+  errAt = box;
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const f = box.querySelector('input[type=text]:not(.hidden), input[type=email], input[type=tel], textarea');
+  if (f && !f.value.trim()) setTimeout(() => f.focus({ preventScroll: true }), 350);
+}
+function clearFieldErr() {
+  if (errAt) errAt.classList.remove('bad');
+  const p = $('fieldErr'); if (p) p.remove();
+  errAt = null;
+}
+// スマホのキーボードの「次へ」（Enter）で、次の入力欄へ移る。最後の欄ではキーボードを閉じる（日本語の変換中は何もしない）
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !t.matches || !t.matches('input[type=text], input[type=email], input[type=tel]')) return;
+  e.preventDefault();
+  const sec = t.closest('section') || document;
+  const list = [...sec.querySelectorAll('input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea')].filter(x => !x.disabled && x.offsetParent);
+  const n = list[list.indexOf(t) + 1];
+  if (n) n.focus(); else t.blur();
+});
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
+
 const digits = v => v.normalize('NFKC').replace(/\D/g, '');
 
 // プライバシーポリシーを開くまではチェックできない
@@ -341,12 +376,12 @@ function policyOpened() { $('agree').disabled = false; $('agreeBox').classList.r
 // 撮影同意書・誓約書を最後までスクロールするまではチェックできない
 function consentRead() { if (!$('consent').disabled) return; $('consent').disabled = false; $('consentOpt').classList.remove('locked'); $('consentHint').classList.add('hidden'); $('consentWrap').classList.add('read'); clearErr(); }
 function checkConsentScroll() { const b = $('consentBox'); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 12) consentRead(); }
-function consentLocked(e) { if (!$('consent').disabled) return; e.preventDefault(); err('先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）'); }
-function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); err('先に「プライバシーポリシー」を開いて、内容をご確認ください'); }
+function consentLocked(e) { if (!$('consent').disabled) return; e.preventDefault(); fieldErr('consentOpt', '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）'); }
+function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); fieldErr('agreeBox', '先に「プライバシーポリシー」を開いて、内容をご確認ください'); }
 
 function go(n) {
   step = Math.max(1, Math.min(LAST, n));
-  clearErr();
+  clearErr(); clearFieldErr();
   document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
   document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
   $('back').classList.toggle('hidden', step === 1);
@@ -366,39 +401,40 @@ function answers() {
     consent: $('consent').checked ? CONSENT_VERSION : '' };
 }
 function checkStep(n) {
+  errId = '';
   const a = answers();
   if (n === 1) {
-    if (!a.groomKanji) return '新郎様のお名前（漢字）を入れてください';
-    if (!a.groomKana) return '新郎様のお名前（フリガナ）を入れてください';
-    if (!a.brideKanji) return '新婦様のお名前（漢字）を入れてください';
-    if (!a.brideKana) return '新婦様のお名前（フリガナ）を入れてください';
+    if (!a.groomKanji) return bad('groomKanji', '新郎様のお名前（漢字）を入れてください');
+    if (!a.groomKana) return bad('groomKana', '新郎様のお名前（フリガナ）を入れてください');
+    if (!a.brideKanji) return bad('brideKanji', '新婦様のお名前（漢字）を入れてください');
+    if (!a.brideKana) return bad('brideKana', '新婦様のお名前（フリガナ）を入れてください');
   }
   if (n === 2) {
-    if (!a.weddingDate) return '挙式日を入れてください';
-    if (!a.venue) return '挙式・披露宴の会場名を入れてください（未定の場合は「未定」）';
+    if (!a.weddingDate) return bad('weddingDate', '挙式日を入れてください');
+    if (!a.venue) return bad('venue', '挙式・披露宴の会場名を入れてください（未定の場合は「未定」）');
   }
   if (n === 3) {
-    if (!a.contact) return '今後の主なご連絡窓口を選んでください';
-    if (!/^\d{7}$/.test(a.postal)) return '郵便番号を7桁の数字で入れてください';
-    if (!a.prefecture) return '都道府県を選んでください';
-    if (!a.address) return '市区町村・番地・建物名を入れてください';
-    if (!/^0\d{9,10}$/.test(a.phone)) return '携帯電話番号を数字で入れてください';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) return 'メールアドレスの形が正しくありません';
+    if (!a.contact) return bad('contactLabel', '今後の主なご連絡窓口を選んでください');
+    if (!/^\d{7}$/.test(a.postal)) return bad('postal', '郵便番号を7桁の数字で入れてください');
+    if (!a.prefecture) return bad('prefecture', '都道府県を選んでください');
+    if (!a.address) return bad('address', '市区町村・番地・建物名を入れてください');
+    if (!/^0\d{9,10}$/.test(a.phone)) return bad('phone', '携帯電話番号を数字で入れてください');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) return bad('email', 'メールアドレスの形が正しくありません');
   }
   if (n === 4) {
-    if ($('consent').disabled) return '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）';
-    if (!a.consent) return '撮影同意書・誓約書に同意いただける場合は、チェックを入れてください';
-    if ($('agree').disabled) return '先に「プライバシーポリシー」を開いて、内容をご確認ください';
-    if (!a.agree) return 'プライバシーポリシーをご確認のうえ、チェックを入れてください';
+    if ($('consent').disabled) return bad('consentOpt', '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）');
+    if (!a.consent) return bad('consentOpt', '撮影同意書・誓約書に同意いただける場合は、チェックを入れてください');
+    if ($('agree').disabled) return bad('agreeBox', '先に「プライバシーポリシー」を開いて、内容をご確認ください');
+    if (!a.agree) return bad('agreeBox', 'プライバシーポリシーをご確認のうえ、チェックを入れてください');
   }
   return '';
 }
 function edit(n) { fromReview = true; go(n); }
 function next() {
   const e = checkStep(step);
-  if (e) return err(e);
+  if (e) return errId ? fieldErr(errId, e) : err(e);
   if (fromReview && step < LAST) { // 直したら、ほかの画面も確かめてから確認画面へ
-    for (let n = 1; n < LAST; n++) { const x = checkStep(n); if (x) { go(n); return err(x); } }
+    for (let n = 1; n < LAST; n++) { const x = checkStep(n); if (x) { go(n); return errId ? fieldErr(errId, x) : err(x); } }
     return go(LAST);
   }
   if (step < LAST) return go(step + 1);
@@ -423,7 +459,14 @@ function drawReview() {
 }
 
 // 郵便番号から住所（都道府県・市区町村）を入れる（zipcloud）。番地・建物名はお客様が続けて入れる
-let zipDone = '', zipAuto = '';
+let zipDone = '', zipAuto = '', zipParts = null;
+// スマホ・ブラウザの自動入力で番地だけが入ったときは、前に市区町村を足す
+function autoFilled(el) { for (const q of [':autofill', ':-webkit-autofill']) { try { if (el.matches(q)) return true; } catch (e) {} } return false; }
+function fixAddress() {
+  const cur = $('address').value.trim();
+  if (!zipParts || !cur || cur.indexOf(zipParts[0]) >= 0 || !autoFilled($('address'))) return;
+  $('address').value = (cur.indexOf(zipParts[1]) === 0 ? zipParts[0] : zipParts[0] + zipParts[1]) + cur;
+}
 function lookupZip() {
   const z = digits($('postal').value);
   if (z.length !== 7 || z === zipDone) return;
@@ -434,7 +477,9 @@ function lookupZip() {
     if ([...$('prefecture').options].some(o => o.value === x.address1)) $('prefecture').value = x.address1;
     const town = x.address2 + x.address3;
     const cur = $('address').value.trim();
+    zipParts = [x.address2, x.address3];
     if (!cur || cur === zipAuto) { $('address').value = town; zipAuto = town; $('address').focus(); }
+    else fixAddress();
     $('zipHint').textContent = '住所を入れました。続けて番地・建物名をご入力ください。';
     $('zipHint').classList.remove('hidden');
     saveDraft();
@@ -496,6 +541,7 @@ load();
 document.getElementById('formArea').addEventListener('input', () => { clearErr(); saveDraft(); });
 document.getElementById('formArea').addEventListener('change', () => { clearErr(); saveDraft(); });
 $('postal').addEventListener('input', lookupZip);
+$('address').addEventListener('change', fixAddress);
 </script>
 </body>
 </html>
