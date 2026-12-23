@@ -13,9 +13,11 @@
   :root { --bg:#f6f4f4; --text:#2e2427; --text-04:rgba(46,36,39,.4); --sub:#524146; --accent:#d00042; --white:#fcfafb; --deco-title:#d9ced2; --deco:#efebec; --line:#d9ced2; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:"Noto Serif JP",serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.8; letter-spacing:.1em; }
-  header { display:flex; align-items:center; justify-content:center; padding:18px 16px 26px; }
+  header { display:flex; align-items:center; justify-content:center; padding:18px 16px 6px; }
   header img { height:38px; width:auto; display:block; }
   main { max-width:600px; margin:0 auto; padding:0 20px 80px; }
+  .hero { position:relative; text-align:center; padding:64px 0 28px; }
+  .hero:before { content:"Reservation"; position:absolute; left:50%; top:22px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:54px; color:var(--deco-title); white-space:nowrap; z-index:0; letter-spacing:0; }
   h1 { position:relative; z-index:1; font-size:20px; font-weight:500; letter-spacing:.15em; margin:0 0 22px; }
   .lead { font-size:13px; line-height:2; margin:0; text-align:left; }
   .sec { position:relative; text-align:center; font-size:17px; font-weight:500; letter-spacing:.15em; margin:56px 0 26px; }
@@ -92,6 +94,10 @@
 <body>
 <header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
 <main>
+  <div class="hero" id="hero">
+    <h1>初回お打合せのお申し込み</h1>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+  </div>
 
   <div id="formArea">
     <ol class="steps" id="steps">
@@ -211,7 +217,8 @@ function go(n) {
   document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
   $('back').classList.toggle('hidden', step === 1);
   $('send').textContent = NEXT_LABEL[step];
-  if ($('steps').getBoundingClientRect().top < 0) window.scrollTo({ top: 0 }); // 開いたときはロゴから見せる。下へ進んでいたら上へ戻す
+  $('hero').classList.toggle('hidden', step !== 1);
+  $('steps').scrollIntoView({ block: 'start' });
 }
 function survey() {
   const v = id => $(id).value.trim();
@@ -303,7 +310,7 @@ function apply() {
   $('send').disabled = true; $('back').disabled = true; $('send').textContent = '申し込んでいます…';
   call('yuiApply', { token, date: pick.date, time: pick.time, email, survey: s })
     .then(r => {
-      $('formArea').classList.add('hidden');
+      $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申し込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
         <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
