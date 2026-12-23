@@ -77,6 +77,7 @@
   .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
   .hidden { display:none !important; }
   .muted { color:var(--sub); font-size:13px; }
+  .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   a { color:var(--sub); }
   /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
   .help a, li a { padding:13px 4px; margin:0 -4px; }
@@ -322,6 +323,8 @@ function track(n) {
   try { fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'yuiStep', args: [{ page: PAGE, step: n, sid: SID }] }), credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) {}
 }
 // ── 完了画面の「カレンダーに追加」（Googleカレンダー・iPhoneなどのカレンダー）。ZoomのURLはまだ決まっていないので、メールを見てもらう ──
+// 完了画面のいちばん下：送れたか不安で何度も送り直さないように
+const CLOSE_OK = '<p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>';
 function calLinks(r, moved) {
   const p = s => String(s).padStart(2, '0');
   const utc = (d, t) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +t.slice(0, 2) - 9, +t.slice(3, 5)));
@@ -499,7 +502,7 @@ function apply() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r);
+        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r) + CLOSE_OK;
       window.scrollTo({ top: 0 });
       clearDraft();
       track(LAST + 1);
@@ -582,7 +585,7 @@ function doChange() {
   call('yuiReschedule', { token, code: booking.code, date: pick.date, time: pick.time }).then(r => {
     $('manage').classList.add('hidden'); $('done').classList.remove('hidden');
     $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r, !booking.cancelled);
+      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r, !booking.cancelled) + CLOSE_OK;
     window.scrollTo({ top: 0 });
   }).catch(e => { b.disabled = false; b.textContent = label; mErr(e.message); if (/埋まって/.test(e.message)) { pick = null; $('picked').classList.add('hidden'); load(); } });
 }

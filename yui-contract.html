@@ -72,6 +72,7 @@
   .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
   .hidden { display:none !important; }
   .muted { color:var(--sub); font-size:13px; }
+  .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   a { color:var(--sub); }
   /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
   .help a, li a { padding:13px 4px; margin:0 -4px; }
@@ -617,7 +618,8 @@ function send() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `ご契約のお申込みを<br>受け付けました<b>ありがとうございます</b>
-        <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
+        <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>
+        <p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>`;
       window.scrollTo({ top: 0 });
       clearDraft();
       track(LAST + 1);
