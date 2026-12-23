@@ -64,6 +64,7 @@ check('確認メール：Zoomは「このあと別のメールで」（固定の
 check('サプライズでなければ survey.surprise は false・メモに印なし', y[0].payload.data.survey.surprise === false && !/サプライズ/.test(b[0].note));
 check('公式LINEを受付番号つきで開くURL（完了画面・確認メール）', r1.lineUrl === 'https://line.me/R/oaMessage/%40123abcde/?' + encodeURIComponent('LINEでのご案内を希望します（受付番号 ' + b[0].code + '）') &&
   mail.text.indexOf(r1.lineUrl) !== -1 && /公式LINEのご登録のお願い/.test(mail.text) && mail.html.indexOf('oaMessage') !== -1, r1.lineUrl);
+check('確認メール：うまく開かないとき用に「@123abcde」と受付番号そのもの', mail.text.indexOf('LINEで「@123abcde」を友だち追加し、「受付番号 ' + b[0].code + '」と送ってください') !== -1, mail.text.slice(-400));
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
 const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;

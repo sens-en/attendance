@@ -688,7 +688,9 @@ async function bookMake(c, p, o) {
   const lead = o.changed ? (o.changed.from ? 'ご予約の日時を変更しました。新しい日時は以下のとおりです。\n（変更前：' + o.changed.from + '）'
     : 'あらためてご予約いただき、ありがとうございます。以下の内容で確定しました。') : 'ご予約ありがとうございます。以下の内容で確定しました。';
   const lineUrl = yui ? yuiLineUrl(c, code) : '';
-  const lineFoot = lineUrl ? '【公式LINEのご登録のお願い】\n今後のご案内は、主に結-yui-の公式LINEでお送りします。下のURLからLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。\n' + lineUrl + '\n\n' : '';
+  const lineId = String(c.getSetting('結のLINE ID') || '').trim();
+  const lineFoot = lineUrl ? '【公式LINEのご登録のお願い】\n今後のご案内は、主に結-yui-の公式LINEでお送りします。下のURLからLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。\n' + lineUrl + '\n' +
+    '※うまく開かないときや、メッセージが消えてしまったときは、LINEで「' + lineId + '」を友だち追加し、「受付番号 ' + code + '」と送ってください。\n\n' : '';
   const m = bookMail(name + ' 様\n\n' + lead + '\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
     (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
     yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? lineFoot + YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
