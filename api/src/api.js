@@ -691,9 +691,11 @@ async function bookMake(c, p, o) {
     (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
     yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
   const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
-  const subject = (o.changed && o.changed.from ? '【予約変更】' : '【予約確定】') + what + ' ' + when;
+  // 件名：申し込みページ（結）は【結-yui-】で始める
+  const subject = yui ? '【' + YUI_BRAND + '】' + (o.changed && o.changed.from ? 'ご予約の日時変更' : 'ご予約確定') + ' ' + what + ' ' + when
+    : '【予約確定】' + what + ' ' + when;
   const mail = o.zoomLater && yuiMailOn(c) ? { to: email, subject, text: m.text, html: m.html } : null;
-  if (!mail) c.mail(email, subject, m.text, '株式会社Sens', m.html);
+  if (!mail) c.mail(email, subject, m.text, yui ? YUI_BRAND : '株式会社Sens', m.html);
   c.line((o.changed ? (o.changed.from ? '【予約変更】' : '【予約（キャンセル後の取り直し）】') : '【予約】') + what + '\n' + when +
     (o.changed && o.changed.from ? '（変更前: ' + o.changed.from + '）' : '') + '\n' + name + '様（' + contact + '）' + (place ? '\n希望の場所: ' + place : '') + (note ? '\n' + note : ''));
   return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail, extra: out.slice(2) };
@@ -874,9 +876,9 @@ async function bookCancel(c, p) {
       '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する',
       yuiPage ? c.env.APP_URL + 'yui.html?t=' + encodeURIComponent(p.token) + '&c=' + String(f.r.code) : c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
       yuiPage ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yuiPage ? '#524146' : '#1a73e8');
-    const subject = '【予約キャンセル】' + (what ? what + ' ' : '') + when;
+    const subject = yuiPage ? '【' + YUI_BRAND + '】ご予約のキャンセル ' + (what ? what + ' ' : '') + when : '【予約キャンセル】' + (what ? what + ' ' : '') + when;
     if (viaYui) yuiData.mail = { to: email, subject, text: m.text, html: m.html };
-    else c.mail(email, subject, m.text, '株式会社Sens', m.html);
+    else c.mail(email, subject, m.text, yuiPage ? YUI_BRAND : '株式会社Sens', m.html);
   }
   c.job('yui', { op: 'cancel', dry: c.isTest, data: yuiData });
   return x;
