@@ -642,6 +642,8 @@ async function bookCreate(c, p) {
 /**
  * 予約を入れる（予約ページ・申し込みページで共通）。o: {name, email, phone, note, purpose, meet, place, zoomLater}
  * zoomLater = 確認メールに Zoom のURLを書かず「このあと別のメールで」と書く（申し込みページ：管理表がお客様ごとのZoomを送る）
+ *   申し込みページの予約は via = 'yui'。管理表の送り先があれば、確認メールはここから送らずに中身（mail）を返し、
+ *   管理表が送り主「結 <wedding@yui.en-products.com>」で送る（yuiMailOn）
  */
 async function bookMake(c, p, o) {
   const { name, email, phone, note, purpose, meet, place } = o;
@@ -663,8 +665,8 @@ async function bookMake(c, p, o) {
     out = await db.batch([
       db.prepare(`INSERT INTO plans (id, created_at, name, kind, date, start_t, end_t, memo, status, link) VALUES (${nextId('plans')}, ?, ?, '打ち合わせ', ?, ?, ?, ?, '承認', ?)`)
         .bind(c.now, owner, p.date, p.time, end, '【' + meet + '】' + purpose + '：' + name + '様', !offline && !o.zoomLater && /^https?:\/\//.test(zoom) ? zoom : ''),
-      db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone, purpose, meet, place) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?, ?, ?, ?)`)
-        .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone, purpose, meet, place),
+      db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone, purpose, meet, place, via) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?, ?, ?, ?, ?)`)
+        .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone, purpose, meet, place, o.zoomLater ? 'yui' : ''),
     ]);
   } catch (e) {
     if (/UNIQUE|constraint/i.test(e.message || '')) throw new AppError(full);
@@ -683,10 +685,15 @@ async function bookMake(c, p, o) {
   const m = bookMail(name + ' 様\n\nご予約ありがとうございます。以下の内容で確定しました。\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
     '\n\nキャンセルする場合は、こちらから手続きできます。', '予約をキャンセルする', cancelUrl, String(c.getSetting('予約ページの見出し') || ''), '#d93025');
   const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
-  c.mail(email, '【予約確定】' + what + ' ' + when, m.text, '株式会社Sens', m.html);
+  const subject = '【予約確定】' + what + ' ' + when;
+  const mail = o.zoomLater && yuiMailOn(c) ? { to: email, subject, text: m.text, html: m.html } : null;
+  if (!mail) c.mail(email, subject, m.text, '株式会社Sens', m.html);
   c.line('【予約】' + what + '\n' + when + '\n' + name + '様（' + contact + '）' + (place ? '\n希望の場所: ' + place : '') + (note ? '\n' + note : ''));
-  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code };
+  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail };
 }
+
+/** お客様へのメールを管理表_結に送ってもらえるか（送り先と合言葉がある） */
+function yuiMailOn(c) { return !!(c.env.YUI_URL && c.env.YUI_KEY); }
 
 /* ---------------- 申し込みページ（結の初回アンケート＋初回打合せの予約を1ページで） ---------------- */
 // 予約が入ったら、アンケートの回答を管理表_結（Apps Script のウェブアプリ）へ送る（後から行う仕事 'yui'。届くまでやり直す）
@@ -730,7 +737,7 @@ async function yuiApply(c, p) {
   // 予定・LINE・カレンダーに出すメモ（お名前以外の要点）
   const note = ('挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
   const r = await bookMake(c, p, { name: groom + '・' + bride, email, phone: '', note, purpose, meet: 'オンライン', place: '', zoomLater: true });
-  c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, survey } });
+  c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, survey, mail: r.mail } });
   const { code, ...out } = r;
   return out;
 }
@@ -762,7 +769,9 @@ async function bookCancel(c, p) {
   if (!out[0].meta.changes) return x; // 同時に2回押されたとき、知らせは1回だけ
   if (planId) c.job('plan', { id: planId, recreate: false });
   c.job('row', { tab: 'bookings', id: f.r.id });
-  c.job('yui', { op: 'cancel', dry: c.isTest, data: { code: String(f.r.code) } }); // 申し込みページからの予約なら、管理表の確定日時を消す
+  // 申し込みページからの予約なら、管理表の確定日時を消す（キャンセルのメールも管理表が wedding@ から送る）
+  const viaYui = String(f.r.via || '') === 'yui' && yuiMailOn(c);
+  const yuiData = { code: String(f.r.code) };
   // 用件を選ぶ前に入った予約には用件がない（そのときは日時だけ）。オンライン／オフラインを選ぶ前の予約は用件だけ
   const when = md(x.date) + '(' + x.wd + ') ' + x.start + '〜' + x.end, what = bookWhat(x.purpose, x.meet);
   c.line('【予約キャンセル】' + (what ? what + '\n' : '') + when + '\n' + x.guest + '様がキャンセルしました');
@@ -771,8 +780,11 @@ async function bookCancel(c, p) {
     const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (what ? what + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end) +
       '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する', c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
       String(c.getSetting('予約ページの見出し') || ''), '#1a73e8');
-    c.mail(email, '【予約キャンセル】' + (what ? what + ' ' : '') + when, m.text, '株式会社Sens', m.html);
+    const subject = '【予約キャンセル】' + (what ? what + ' ' : '') + when;
+    if (viaYui) yuiData.mail = { to: email, subject, text: m.text, html: m.html };
+    else c.mail(email, subject, m.text, '株式会社Sens', m.html);
   }
+  c.job('yui', { op: 'cancel', dry: c.isTest, data: yuiData });
   return x;
 }
 

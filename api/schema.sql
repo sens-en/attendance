@@ -48,12 +48,14 @@ CREATE TABLE IF NOT EXISTS bookings (
   email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '',
   purpose TEXT NOT NULL DEFAULT '',  -- 予約ページで選んだ用件（note は自由記入のメモ）
   meet TEXT NOT NULL DEFAULT '',     -- オンライン／オフライン
-  place TEXT NOT NULL DEFAULT ''     -- オフラインのときの「ご希望の場所」（任意）
+  place TEXT NOT NULL DEFAULT '',    -- オフラインのときの「ご希望の場所」（任意）
+  via TEXT NOT NULL DEFAULT ''       -- どこから入った予約か（'yui' = 申し込みページ。お客様へのメールは管理表_結が wedding@ から送る）
 );
--- purpose・meet・place は後から足した列。前からある D1 には1回だけ:
+-- purpose・meet・place・via は後から足した列。前からある D1 には1回だけ:
 --   wrangler d1 execute <名前> --remote --command "ALTER TABLE bookings ADD COLUMN purpose TEXT NOT NULL DEFAULT ''"
 --   wrangler d1 execute <名前> --remote --command "ALTER TABLE bookings ADD COLUMN meet TEXT NOT NULL DEFAULT ''"
 --   wrangler d1 execute <名前> --remote --command "ALTER TABLE bookings ADD COLUMN place TEXT NOT NULL DEFAULT ''"
+--   wrangler d1 execute <名前> --remote --command "ALTER TABLE bookings ADD COLUMN via TEXT NOT NULL DEFAULT ''"
 CREATE INDEX IF NOT EXISTS bookings_code ON bookings(code);
 -- 同じ枠に予約が2つ入らないようにする
 CREATE UNIQUE INDEX IF NOT EXISTS bookings_slot ON bookings(date, start_t) WHERE status = '予約';

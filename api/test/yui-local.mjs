@@ -56,8 +56,11 @@ check('片山さんの予定に入る（固定のZoomのURLは付けない）', 
 const y = outbox('yui');
 check('管理表へ送る仕事（回答・予約番号・日時）', y.length === 1 && y[0].payload.op === 'apply' && y[0].payload.data.code === b[0].code && y[0].payload.data.survey.groom === 'たろう' &&
   y[0].payload.data.date === day.date && y[0].payload.data.time === slot && y[0].payload.data.email === 'g@example.com' && !('phone' in y[0].payload.data) && b[0].phone === '' && b[0].contact === 'g@example.com', JSON.stringify(y[0] && y[0].payload));
-const mail = outbox('mail').pop();
-check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）', mail && /別のメールでお送りします/.test(mail.payload.body) && mail.payload.body.indexOf('zoom.us/j/fixed') === -1 && /キャンセル/.test(mail.payload.body), mail && mail.payload.body);
+const mail = y[0].payload.data.mail;
+check('確認メールは予約サーバーからは送らず、中身を管理表に渡す（管理表が wedding@ から送る）', outbox('mail').length === 0 && b[0].via === 'yui' && mail && mail.to === 'g@example.com' &&
+  /^【予約確定】結 無料相談/.test(mail.subject) && /<a /.test(mail.html), JSON.stringify(mail).slice(0, 300));
+check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・キャンセル用のURL', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
+  mail.text.indexOf('book.html?t=TOKEN123&c=' + b[0].code) !== -1, mail && mail.text);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
 const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;
@@ -67,13 +70,17 @@ check('予約した時間は空き時間から消える', !s2.days.some(d => d.d
 const day2 = s2.days[0], slot2 = day2.slots[0];
 const r2 = (await callApi('bookCreate', { token: 'TOKEN123', date: day2.date, time: slot2, purpose: '結 打ち合わせ', meet: 'オンライン', guest: '山田', email: 'y@example.com' })).out;
 const mail2 = outbox('mail').pop();
-check('予約ページ（今まで）：固定のZoomのURLを書く・予約番号は返さない・管理表へは送らない', mail2.payload.body.indexOf('zoom.us/j/fixed') !== -1 && !('code' in r2) && outbox('yui').length === 1 &&
+check('予約ページ（今まで）：確認メールは予約サーバーから（株式会社Sens）・固定のZoomのURLを書く・予約番号は返さない・管理表へは送らない', mail2 && mail2.payload.name === '株式会社Sens' &&
+  mail2.payload.body.indexOf('zoom.us/j/fixed') !== -1 && !('code' in r2) && outbox('yui').length === 1 && sqlite.prepare('SELECT via FROM bookings ORDER BY id DESC').get().via === '' &&
   sqlite.prepare('SELECT link FROM plans ORDER BY id DESC').get().link === 'https://zoom.us/j/fixed');
 
 // キャンセル → 管理表へも
 const cx = (await callApi('bookCancel', { token: 'TOKEN123', code: b[0].code })).out;
 const y2 = outbox('yui');
-check('キャンセル：管理表へ送る仕事（予約番号）', cx.cancelled && y2.length === 2 && y2[1].payload.op === 'cancel' && y2[1].payload.data.code === b[0].code);
+const cm = y2[1] && y2[1].payload.data.mail;
+check('キャンセル：管理表へ送る仕事（予約番号・キャンセルのメールの中身）', cx.cancelled && y2.length === 2 && y2[1].payload.op === 'cancel' && y2[1].payload.data.code === b[0].code &&
+  cm && cm.to === 'g@example.com' && /^【予約キャンセル】/.test(cm.subject) && /キャンセルしました/.test(cm.text), JSON.stringify(y2[1] && y2[1].payload).slice(0, 300));
+check('キャンセルのメールも予約サーバーからは送らない', !outbox('mail').some(j => /予約キャンセル/.test(j.payload.subject || '')));
 await callApi('bookCancel', { token: 'TOKEN123', code: b[0].code });
 check('同じキャンセルを2回押しても、管理表へは1回だけ', outbox('yui').length === 2);
 
@@ -99,7 +106,9 @@ check('テスト用の環境からは test: true（管理表は書かない）',
 env.TEST = '0'; delete env.YUI_URL; sent.length = 0;
 const s4 = (await callApi('yuiSlots', 'TOKEN123')).out;
 await callApi('yuiApply', req({ date: s4.days[0].date, time: s4.days[0].slots[0] }));
+const lastMail = outbox('mail').pop();
 const sum4 = await jobs.drain(env, 30000);
 check('管理表の送り先が未設定なら送らない（たまらない）', sent.length === 0 && outbox('yui').every(j => j.status === 'done'), JSON.stringify(sum4));
+check('管理表の送り先が未設定なら、確認メールは今までどおり予約サーバーから送る（止めない）', lastMail && /^【予約確定】/.test(lastMail.payload.subject) && lastMail.payload.name === '株式会社Sens', JSON.stringify(lastMail));
 
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');
