@@ -80,6 +80,8 @@
   .lineBox { margin:22px 0 0; padding:18px 16px 20px; border:1px solid var(--line); background:var(--white); }
   .lineBox .lt { margin:0 0 6px; font-weight:500; letter-spacing:.1em; }
   .lineBox a { display:inline-block; margin-top:12px; padding:12px 28px; background:#06c755; color:#fff; text-decoration:none; font-size:15px; letter-spacing:.1em; }
+  .lineBox .qrBox { margin:16px auto 0; }
+  .lineBox svg.qr { display:block; width:200px; height:200px; margin:0 auto; }
   .lineBox a.share { display:inline-flex; align-items:center; min-height:44px; margin-top:8px; padding:0 18px; background:none; border:1px solid #06c755; color:#06a14a; font-size:14px; }
   .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   a { color:var(--sub); }
@@ -330,14 +332,86 @@ function track(n) {
   try { fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'yuiStep', args: [{ page: PAGE, step: n, sid: SID }] }), credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) {}
 }
 // ── 完了画面の「カレンダーに追加」（Googleカレンダー・iPhoneなどのカレンダー）。ZoomのURLはまだ決まっていないので、メールを見てもらう ──
+// ── QRコード（パソコンでご覧の方がスマホで読み取る用）。受付番号入りのURLなので、外のサービスには送らずページの中で作る。誤り訂正M・バイト・型番1〜25 ──
+const QR = (() => {
+  const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28];
+  const BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z; };
+  const raw = v => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataLen = v => Math.floor(raw(v) / 8) - ECC[v] * BLK[v];
+  function rsDiv(d) { const r = Array(d - 1).fill(0).concat([1]); let root = 1;
+    for (let i = 0; i < d; i++) { for (let j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; }
+  function rsRem(data, div) { const r = div.map(() => 0);
+    for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => { r[i] ^= mul(c, f); }); } return r; }
+  function make(text) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let v = 1; while (v < 26 && 4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataLen(v) * 8) v++;
+    if (v > 25) return null;
+    const bits = []; const put = (x, n) => { for (let i = n - 1; i >= 0; i--) bits.push((x >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataLen(v) * 8; put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xec; bits.length < cap; p ^= 0xec ^ 0x11) put(p, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) data.push(bits.slice(i, i + 8).reduce((a, b) => a * 2 + b, 0));
+    // 誤り訂正のブロックに分けて、交互に並べる
+    const nb = BLK[v], el = ECC[v], rc = Math.floor(raw(v) / 8), ns = nb - rc % nb, sl = Math.floor(rc / nb), div = rsDiv(el), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) { const d = data.slice(k, k + sl - el + (i < ns ? 0 : 1)); k += d.length; const e = rsRem(d, div); if (i < ns) d.push(0); blocks.push(d.concat(e)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sl - el || j >= ns) cw.push(b[i]); });
+    // 図形（位置合わせの印など）
+    const size = v * 4 + 17, m = [], fn = [];
+    for (let y = 0; y < size; y++) { m.push(Array(size).fill(false)); fn.push(Array(size).fill(false)); }
+    const set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) set(x, y, d !== 2 && d !== 4); } };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (v > 1) { const n = Math.floor(v / 7) + 2, step = Math.floor((v * 8 + n * 3 + 5) / (n * 4 - 4)) * 2, pos = [6];
+      for (let p = size - 7; pos.length < n; p -= step) pos.splice(1, 0, p);
+      pos.forEach((a, i) => pos.forEach((b, j) => { if ((i === 0 && j === 0) || (i === 0 && j === n - 1) || (i === n - 1 && j === 0)) return;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(a + dx, b + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); })); }
+    const format = mask => { const d = mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); // 誤り訂正M = 00
+      const b = ((d << 10) | r) ^ 0x5412, bit = i => ((b >>> i) & 1) === 1;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i)); set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i)); for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i)); set(8, size - 8, true); };
+    format(0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25); const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const d = ((b >>> i) & 1) === 1, a = size - 11 + i % 3, c = Math.floor(i / 3); set(a, c, d); set(c, a, d); } }
+    // データを右下からジグザグに置く
+    let k = 0;
+    for (let right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) { const x = right - j, y = ((right + 1) & 2) === 0 ? size - 1 - vert : vert;
+        if (!fn[y][x] && k < cw.length * 8) { m[y][x] = ((cw[k >>> 3] >>> (7 - (k & 7))) & 1) === 1; k++; } } }
+    // 8種類の模様から、読み取りやすいもの（点数の低いもの）を選ぶ
+    const masks = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, x => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0];
+    const apply = f => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && f(x, y)) m[y][x] = !m[y][x]; };
+    const score = () => { let s = 0, dark = 0;
+      for (let a = 0; a < 2; a++) for (let i = 0; i < size; i++) { let run = 0, prev = null, line = [];
+        for (let j = 0; j < size; j++) { const c = a ? m[j][i] : m[i][j]; line.push(c ? 1 : 0); if (c === prev) { run++; if (run === 5) s += 3; else if (run > 5) s++; } else { run = 1; prev = c; } }
+        const t = line.join(''); for (const p of ['10111010000', '00001011101']) { let q = t.indexOf(p); while (q >= 0) { s += 40; q = t.indexOf(p, q + 1); } } }
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { if (m[y][x]) dark++;
+        if (x < size - 1 && y < size - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) s += 3; }
+      return s + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10; };
+    let best = 0, low = Infinity;
+    for (let i = 0; i < 8; i++) { apply(masks[i]); format(i); const sc = score(); if (sc < low) { low = sc; best = i; } apply(masks[i]); }
+    apply(masks[best]); format(best);
+    return m;
+  }
+  // 白い余白（4マス）つきのSVG
+  return text => { const m = make(text); if (!m) return ''; const n = m.length + 8; let d = '';
+    m.forEach((row, y) => row.forEach((c, x) => { if (c) d += `M${x + 4} ${y + 4}h1v1h-1z`; }));
+    return `<svg class="qr" viewBox="0 0 ${n} ${n}" role="img" aria-label="公式LINEのQRコード" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
+})();
 // 完了画面：公式LINEのご登録のお願い（受付番号つきのメッセージが入った状態でLINEが開く。予約サーバーの設定「結のLINE ID」がなければ出さない）
+// パソコン（マウスで操作する画面）のときだけQRコードを出す。スマホ・タブレットはボタンだけ
+const PC = (() => { try { return matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { return false; } })();
 function lineBox(url, share) {
   if (!/^https:\/\/line\.me\/R\/oaMessage\//.test(url || '')) return '';
   // お相手の方にも同じボタンを送る（サプライズのときは出さない）。同じ受付番号なので、お二人とも同じお客様としてつながる
   const forPartner = share ? '<p class="muted" style="margin:16px 0 0">お相手の方もご登録いただけます。</p><a class="share" href="https://line.me/R/share?text=' +
     encodeURIComponent('結-yui- の初回お打合せのご案内を、公式LINEでも受け取れます。下のURLを開いて、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。\n' + url) +
     '" target="_blank" rel="noopener">お相手の方にもLINEで送る</a>' : '';
-  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a>${forPartner}</div>`;
+  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a>${PC ? '<div class="qrBox">' + QR(url) + '<p class="muted" style="margin:8px 0 0">パソコンでご覧の方は、スマホのカメラで読み取ってください。</p></div>' : ''}${forPartner}</div>`;
 }
 // 完了画面のいちばん下：送れたか不安で何度も送り直さないように
 const CLOSE_OK = '<p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>';
