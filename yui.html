@@ -103,6 +103,14 @@
   .review b { display:block; font-size:17px; font-weight:500; letter-spacing:.08em; margin-top:4px; }
   .linkBtn { display:block; margin:26px auto 0; font-family:inherit; font-size:13px; letter-spacing:.1em; color:var(--sub); background:none; border:none; text-decoration:underline; cursor:pointer; padding:8px; }
   .linkBtn.armed { color:var(--accent); }
+  /* 申し込む前の確認の欄（日時とメールアドレスだけ大きく見せる） */
+  .confirm { border:1px solid var(--sub); background:var(--white); padding:16px; margin:30px 0 0; text-align:left; }
+  .confirm .ct { font-size:13px; font-weight:500; text-align:center; margin:0 0 10px; letter-spacing:.12em; }
+  .confirm dl { margin:0; }
+  .confirm dt { font-size:12px; color:var(--sub); }
+  .confirm dd { margin:0 0 8px; font-size:15px; font-weight:500; word-break:break-all; }
+  .confirm dd.none { font-size:13px; font-weight:400; color:var(--text-04); }
+  .confirm .note2 { font-size:11.5px; color:var(--sub); margin:2px 0 0; }
   .msg.ok { display:block; border-color:var(--sub); color:var(--sub); }
   .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
 </style>
@@ -167,6 +175,7 @@
         <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
         <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
         <p class="help" id="agreeHint" style="margin-top:6px">※ 上の「プライバシーポリシー」を開くと、チェックできるようになります。</p></div>
+      <div class="confirm" id="confirmBox" aria-live="polite"></div>
     </section>
 
 
@@ -300,6 +309,7 @@ function load() {
     if (!day || !d.days.some(x => x.date === day)) day = pick ? pick.date : (d.days[0] ? d.days[0].date : null);
     if (!month) month = day ? day.slice(0, 7) : null;
     drawCal();
+    drawConfirm();
   }).catch(e => { $('calBox').innerHTML = ''; err(e.message); });
 }
 function ym(s, add) { const d = new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1 + add, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
@@ -336,6 +346,7 @@ function choose(b) {
   $('picked').textContent = '選んだ日時：' + when;
   $('picked').classList.remove('hidden');
   clearErr(); $('mmsg').className = 'msg';
+  drawConfirm();
 }
 
 function apply() {
@@ -356,6 +367,16 @@ function apply() {
       else err(e.message);
     });
 }
+// 申し込む前の確認の欄：選んだ日時とメールアドレス（Zoomのご案内が届く先）
+function drawConfirm() {
+  const email = $('email').value.trim();
+  const when = pick ? $('picked').dataset.when + '（Zoom）' : '';
+  $('confirmBox').innerHTML = '<p class="ct">この内容で申し込みます</p><dl>' +
+    '<dt>初回お打合せの日時</dt>' + (when ? `<dd>${esc(when)}</dd>` : '<dd class="none">まだ選ばれていません</dd>') +
+    '<dt>メールアドレス</dt>' + (email ? `<dd>${esc(email)}</dd>` : '<dd class="none">まだ入力されていません</dd>') +
+    '</dl><p class="note2">※ このメールアドレスに、予約確定とZoomのご案内をお送りします。お間違いがないかご確認ください。</p>';
+}
+
 // 途中まで入れた内容を、この端末の中だけに残す（送信したら消す。30日たったら使わない）。同意のチェックと日時は残さない
 function saveDraft() {
   if (code) return;
@@ -435,9 +456,10 @@ function doCancel(b) {
 }
 
 if (code) loadManage();
-else { go(1); load(); }
+else { go(1); load(); drawConfirm(); }
 // 入力し直したら、エラーの表示を消す
 document.getElementById('formArea').addEventListener('input', () => { clearErr(); saveDraft(); });
+$('email').addEventListener('input', drawConfirm);
 document.getElementById('formArea').addEventListener('change', () => { clearErr(); saveDraft(); });
 </script>
 </body>
