@@ -40,7 +40,7 @@ check('合言葉が違えば開けない', /使えません/.test(bad || ''));
 
 const day = s.days[s.days.length - 1], slot = day.slots[0];
 const survey = { groom: 'たろう', bride: 'はなこ', account: '@yui', weddingDate: '2027-10-10', menus: ['オープニング', 'ドローン'], image: '感動的', source: 'Instagram', consult: 'よろしく', agree: true };
-const req = extra => Object.assign({ token: 'TOKEN123', date: day.date, time: slot, email: 'g@example.com', phone: '090', survey }, extra || {});
+const req = extra => Object.assign({ token: 'TOKEN123', date: day.date, time: slot, email: 'g@example.com', phone: '090', survey } /* 電話番号を送ってきても使わない */, extra || {});
 const err = async p => { try { await callApi('yuiApply', p); return ''; } catch (e) { return e.message; } };
 check('同意がなければ受け付けない', /プライバシー/.test(await err(req({ survey: Object.assign({}, survey, { agree: false }) }))));
 check('メニューを選ばなければ受け付けない', /メニュー/.test(await err(req({ survey: Object.assign({}, survey, { menus: [] }) }))));
@@ -55,7 +55,7 @@ check('予約が入る（用件「結 無料相談」・オンライン・お名
 check('片山さんの予定に入る（固定のZoomのURLは付けない）', pl.length === 1 && pl[0].name === '片山' && pl[0].link === '' && /結 無料相談：たろう・はなこ様/.test(pl[0].memo), JSON.stringify(pl[0]));
 const y = outbox('yui');
 check('管理表へ送る仕事（回答・予約番号・日時）', y.length === 1 && y[0].payload.op === 'apply' && y[0].payload.data.code === b[0].code && y[0].payload.data.survey.groom === 'たろう' &&
-  y[0].payload.data.date === day.date && y[0].payload.data.time === slot && y[0].payload.data.email === 'g@example.com', JSON.stringify(y[0] && y[0].payload));
+  y[0].payload.data.date === day.date && y[0].payload.data.time === slot && y[0].payload.data.email === 'g@example.com' && !('phone' in y[0].payload.data) && b[0].phone === '' && b[0].contact === 'g@example.com', JSON.stringify(y[0] && y[0].payload));
 const mail = outbox('mail').pop();
 check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）', mail && /別のメールでお送りします/.test(mail.payload.body) && mail.payload.body.indexOf('zoom.us/j/fixed') === -1 && /キャンセル/.test(mail.payload.body), mail && mail.payload.body);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));

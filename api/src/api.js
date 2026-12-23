@@ -721,7 +721,7 @@ async function yuiApply(c, p) {
   const source = t(s.source, 60);
   if (!source) throw new AppError('結を知ったきっかけを選んでください');
   if (s.agree !== true) throw new AppError('プライバシーポリシーをご確認のうえ、チェックを入れてください');
-  const email = t(p.email, 100), phone = t(p.phone, 40);
+  const email = t(p.email, 100); // 電話番号は聞かない（今の初回アンケートと同じく、連絡先はメールアドレスだけ）
   if (!email) throw new AppError('メールアドレスを入れてください（予約の確認とZoomのご案内をお送りします）');
   if (!isEmail(email)) throw new AppError('メールアドレスの形が正しくありません');
   if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('打ち合わせの日時を選んでください');
@@ -729,8 +729,8 @@ async function yuiApply(c, p) {
   const purpose = t(c.getSetting('申し込みページの用件'), 40) || '結 無料相談';
   // 予定・LINE・カレンダーに出すメモ（お名前以外の要点）
   const note = ('挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
-  const r = await bookMake(c, p, { name: groom + '・' + bride, email, phone, note, purpose, meet: 'オンライン', place: '', zoomLater: true });
-  c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, phone, survey } });
+  const r = await bookMake(c, p, { name: groom + '・' + bride, email, phone: '', note, purpose, meet: 'オンライン', place: '', zoomLater: true });
+  c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, survey } });
   const { code, ...out } = r;
   return out;
 }

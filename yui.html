@@ -95,12 +95,12 @@
 <main>
   <div class="hero" id="hero">
     <h1>初回お打合せのお申し込み</h1>
-    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。4つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
   </div>
 
   <div id="formArea">
     <ol class="steps" id="steps">
-      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>ムービー</li><li data-s="3"><i>3</i>日時</li><li data-s="4"><i>4</i>ご連絡先</li>
+      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>ムービー</li><li data-s="3"><i>3</i>日時</li>
     </ol>
     <div class="msg" id="msg"></div>
 
@@ -138,26 +138,19 @@
 
     <section class="step hidden" data-step="3">
       <div class="stepNo">Step 3</div>
-      <h2 class="sec">初回お打合せの日時</h2>
+      <h2 class="sec">お打合せの日時とご連絡先</h2>
       <p class="stepLead" id="slotLead">Zoomでのお打合せです。点のついた日が予約できます。</p>
       <div id="calBox"><div class="muted">空いている日を読み込んでいます…</div></div>
       <div id="list"></div>
       <div class="picked hidden" id="picked"></div>
-    </section>
-
-    <section class="step hidden" data-step="4">
-      <div class="stepNo">Step 4</div>
-      <h2 class="sec">ご連絡先</h2>
-      <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
+      <div class="q" style="margin-top:34px"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">予約の確認メールと、ZoomのURLのご案内をお送りします。</p>
         <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
-      <div class="q"><label class="qt" for="phone">電話番号</label>
-        <input type="tel" id="phone" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="例：090-1234-5678"></div>
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
         <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
         <label class="opt"><input type="checkbox" id="agree"><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label></div>
-      <div class="picked" id="pickedAgain"></div>
     </section>
+
 
     <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
   </div>
@@ -169,7 +162,8 @@ const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const token = new URLSearchParams(location.search).get('t') || '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NEXT_LABEL = ['', '次へ（ムービー）', '次へ（日時）', '次へ（ご連絡先）', 'この内容で申し込む'];
+const NEXT_LABEL = ['', '次へ（ムービー）', '次へ（日時）', 'この内容で申し込む'];
+const LAST = 3;
 let data = null, pick = null, step = 1, day = null, month = null;
 
 async function call(fn, ...args) {
@@ -202,14 +196,13 @@ function picked(name) {
 
 // ステップの切り替え
 function go(n) {
-  step = Math.max(1, Math.min(4, n));
+  step = Math.max(1, Math.min(LAST, n));
   clearErr();
   document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
   document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
   $('back').classList.toggle('hidden', step === 1);
   $('send').textContent = NEXT_LABEL[step];
   $('hero').classList.toggle('hidden', step !== 1);
-  if (step === 4) $('pickedAgain').textContent = pick ? 'お打合せの日時：' + $('picked').dataset.when : '';
   $('steps').scrollIntoView({ block: 'start' });
 }
 function survey() {
@@ -228,8 +221,8 @@ function checkStep(n) {
     if (!s.menus.length) return 'ご検討中のメニューを選んでください';
     if (!s.source) return '結を知ったきっかけを選んでください';
   }
-  if (n === 3 && !pick) return '初回お打合せの日時を選んでください';
-  if (n === 4) {
+  if (n === 3) {
+    if (!pick) return '初回お打合せの日時を選んでください';
     const email = $('email').value.trim();
     if (!email) return 'メールアドレスを入れてください';
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'メールアドレスの形が正しくありません';
@@ -240,7 +233,7 @@ function checkStep(n) {
 function next() {
   const e = checkStep(step);
   if (e) return err(e);
-  if (step < 4) return go(step + 1);
+  if (step < LAST) return go(step + 1);
   apply();
 }
 
@@ -297,9 +290,9 @@ function choose(b) {
 }
 
 function apply() {
-  const s = survey(), email = $('email').value.trim(), phone = $('phone').value.trim();
+  const s = survey(), email = $('email').value.trim();
   $('send').disabled = true; $('back').disabled = true; $('send').textContent = '申し込んでいます…';
-  call('yuiApply', { token, date: pick.date, time: pick.time, email, phone, survey: s })
+  call('yuiApply', { token, date: pick.date, time: pick.time, email, survey: s })
     .then(r => {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
@@ -309,7 +302,7 @@ function apply() {
     })
     .catch(e => {
       $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step];
-      if (/埋まって/.test(e.message)) { go(3); err(e.message); load(); } // 入力はそのまま。日時だけ選び直す
+      if (/埋まって/.test(e.message)) { err(e.message); load(); } // 入力はそのまま。日時だけ選び直す
       else err(e.message);
     });
 }
