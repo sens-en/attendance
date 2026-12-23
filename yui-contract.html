@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>正式契約アンケート｜結</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
+<style>
+  /* 結の公式ホームページ（yui.en-products.com）の色・文字に合わせる */
+  :root { --bg:#f6f4f4; --text:#2e2427; --text-04:rgba(46,36,39,.4); --sub:#524146; --accent:#d00042; --white:#fcfafb; --deco-title:#d9ced2; --deco:#efebec; --line:#d9ced2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Serif JP",serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.8; letter-spacing:.1em; }
+  header { display:flex; align-items:center; justify-content:center; padding:18px 16px 6px; }
+  header img { height:38px; width:auto; display:block; }
+  main { max-width:600px; margin:0 auto; padding:0 20px 80px; }
+  .hero { position:relative; text-align:center; padding:64px 0 28px; }
+  .hero:before { content:"Contract"; position:absolute; left:50%; top:22px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:54px; color:var(--deco-title); white-space:nowrap; z-index:0; letter-spacing:0; }
+  h1 { position:relative; z-index:1; font-size:20px; font-weight:500; letter-spacing:.15em; margin:0 0 22px; }
+  .lead { font-size:13px; line-height:2; margin:0; text-align:left; }
+  .sec { position:relative; text-align:center; font-size:17px; font-weight:500; letter-spacing:.15em; margin:56px 0 26px; }
+  .sec:before { content:attr(data-en); position:absolute; left:50%; top:-30px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:40px; font-weight:400; color:var(--deco-title); white-space:nowrap; z-index:-1; letter-spacing:0; }
+  .card { position:relative; z-index:0; }
+  .q { margin-bottom:28px; }
+  .qt { display:block; font-size:14px; font-weight:500; margin:0 0 6px; color:var(--text); }
+  .req { color:var(--accent); font-size:12px; font-weight:400; margin-left:8px; }
+  .req:before { content:"•"; margin-right:2px; }
+  .help { color:var(--sub); font-size:12px; margin:0 0 8px; line-height:1.8; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea { width:100%; font-family:inherit; font-size:16px; letter-spacing:.05em; color:var(--text); padding:11px 12px; border:1px solid var(--line); border-radius:0; background:var(--deco); -webkit-appearance:none; appearance:none; }
+  input::placeholder, textarea::placeholder { color:var(--text-04); }
+  input:focus, textarea:focus { outline:none; border-color:var(--sub); background:var(--white); }
+  .opts { display:grid; gap:8px; }
+  .opt { display:flex; align-items:center; gap:12px; margin:0; padding:12px 14px; border:1px solid var(--line); background:var(--white); font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .opt input { flex:none; width:17px; height:17px; margin:0; accent-color:var(--sub); }
+  .opt:has(input:checked) { border-color:var(--sub); background:var(--deco); }
+  .opt:focus-within { outline:1px solid var(--sub); outline-offset:1px; }
+  .other { margin-top:8px; }
+  .opt.locked { opacity:.55; cursor:not-allowed; }
+  .day { margin-bottom:18px; text-align:left; }
+  .day h3 { font-size:14px; font-weight:500; margin:0 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .slots { display:flex; flex-wrap:wrap; gap:8px; }
+  .slot { font-family:inherit; letter-spacing:.08em; border:1px solid var(--sub); color:var(--sub); background:var(--white); border-radius:0; padding:9px 14px; font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .slot:hover { background:var(--deco); }
+  .slot.on, .slot.on:hover { background:var(--sub); color:var(--bg); }
+  .picked { margin-top:14px; padding:12px; border:1px solid var(--sub); background:var(--white); font-size:14px; text-align:center; }
+  button.sub { display:block; width:100%; max-width:320px; margin:36px auto 0; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:16px; border:1px solid var(--sub); border-radius:0; color:var(--bg); background:var(--sub); cursor:pointer; transition:all .7s ease; }
+  button.sub:hover { background:var(--bg); color:var(--text); }
+  button.sub[disabled] { opacity:.6; }
+  .msg { padding:12px; margin:16px 0; display:none; font-size:13px; border:1px solid var(--accent); background:var(--white); color:var(--accent); }
+  .msg.err { display:block; }
+  .done { text-align:center; padding:30px 4px; line-height:2; }
+  .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
+  .hidden { display:none !important; }
+  .muted { color:var(--sub); font-size:13px; }
+  a { color:var(--sub); }
+  footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
+  /* ステップ式（4画面を「次へ」で進む） */
+  .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
+  .steps:before { content:""; position:absolute; left:28px; right:28px; top:15px; height:1px; background:var(--line); }
+  .steps li { position:relative; width:64px; text-align:center; font-size:11px; color:var(--text-04); letter-spacing:.05em; }
+  .steps li i { display:block; width:30px; height:30px; line-height:28px; margin:0 auto 4px; border-radius:50%; background:var(--bg); border:1px solid var(--line); font-style:normal; font-size:12px; }
+  .steps li.is-done i { background:var(--deco-title); color:var(--white); border-color:var(--deco-title); }
+  .steps li.is-now { color:var(--text); }
+  .steps li.is-now i { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .stepNo { position:relative; text-align:center; margin:46px 0 0; font-family:"League Script",cursive; font-size:40px; color:var(--deco-title); letter-spacing:0; line-height:1; transform:skew(-12deg); }
+  .step .sec { margin-top:4px; }
+  .step .sec:before { display:none; }
+  .stepLead { text-align:center; font-size:12px; color:var(--sub); margin:-14px 0 24px; }
+  .nav { display:flex; gap:10px; margin-top:34px; }
+  .nav button { flex:1; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:15px 8px; border:1px solid var(--sub); border-radius:0; cursor:pointer; transition:all .7s ease; }
+  .nav .back { flex:.6; color:var(--sub); background:transparent; }
+  .nav .back:hover { background:var(--sub); color:var(--bg); }
+  .nav .next { color:var(--bg); background:var(--sub); }
+  .nav .next:hover { background:var(--bg); color:var(--text); }
+  .nav button[disabled] { opacity:.6; }
+  /* カレンダー */
+  .calHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .calHead b { font-weight:500; font-size:15px; }
+  .calHead button { font-family:inherit; border:1px solid var(--line); background:var(--white); color:var(--sub); width:36px; height:32px; cursor:pointer; }
+  .calHead button[disabled] { opacity:.3; cursor:default; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:13px; }
+  .cal .wd { font-size:11px; color:var(--text-04); padding:2px 0; }
+  .cal .wd.sun { color:#b5486a; } .cal .wd.sat { color:#5b6e94; }
+  .cal button, .cal span.d { font-family:inherit; font-size:13px; padding:9px 0; border:1px solid transparent; background:transparent; color:#cdc3c6; letter-spacing:0; }
+  .cal button { border-color:var(--line); background:var(--white); color:var(--text); cursor:pointer; position:relative; }
+  .cal button:after { content:""; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--sub); }
+  .cal button.on { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .cal button.on:after { background:var(--bg); }
+  .dayTitle { font-size:14px; font-weight:500; margin:22px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  select { background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%); background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%; background-size:5px 5px; background-repeat:no-repeat; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row2 input, .row2 select { height:50px; }
+  .note { padding:12px; margin:0 0 20px; font-size:13px; border:1px solid var(--line); background:var(--white); color:var(--sub); }
+  .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
+  .review dt { color:var(--sub); font-size:12px; }
+  .review dd { margin:0 0 6px; }
+</style>
+</head>
+<body>
+<header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
+<main>
+  <div class="hero" id="hero">
+    <h1>正式契約アンケート</h1>
+    <p class="lead">このたびは結にお申し込みいただき、誠にありがとうございます。<br>ご契約の手続きと、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先を3つのステップでご入力ください。</p>
+  </div>
+
+  <div class="msg" id="loadMsg"></div>
+  <div id="formArea" class="hidden">
+    <ol class="steps" id="steps">
+      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>挙式</li><li data-s="3"><i>3</i>ご連絡先</li>
+    </ol>
+    <div class="msg" id="msg"></div>
+    <div class="note hidden" id="already">すでにご回答いただいています。内容を変更する場合は、もう一度ご入力のうえ送信してください。</div>
+
+    <section class="step" data-step="1">
+      <div class="stepNo">Step 1</div>
+      <h2 class="sec">お二人のお名前</h2>
+      <div class="q"><label class="qt" for="groomKanji">新郎様のお名前（漢字）<span class="req">必須</span></label>
+        <p class="help">ご契約書類・請求書の宛名になります。</p>
+        <input type="text" id="groomKanji" maxlength="40" autocomplete="off" placeholder="例：山田 太郎"></div>
+      <div class="q"><label class="qt" for="groomKana">新郎様のお名前（フリガナ）<span class="req">必須</span></label>
+        <input type="text" id="groomKana" maxlength="40" autocomplete="off" placeholder="例：ヤマダ タロウ"></div>
+      <div class="q"><label class="qt" for="brideKanji">新婦様のお名前（漢字）<span class="req">必須</span></label>
+        <input type="text" id="brideKanji" maxlength="40" autocomplete="off" placeholder="例：佐藤 花子"></div>
+      <div class="q"><label class="qt" for="brideKana">新婦様のお名前（フリガナ）<span class="req">必須</span></label>
+        <input type="text" id="brideKana" maxlength="40" autocomplete="off" placeholder="例：サトウ ハナコ"></div>
+    </section>
+
+    <section class="step hidden" data-step="2">
+      <div class="stepNo">Step 2</div>
+      <h2 class="sec">挙式について</h2>
+      <div class="q"><label class="qt" for="weddingDate">挙式日<span class="req">必須</span></label>
+        <p class="help" id="wdHelp">挙式・披露宴の日をお選びください。</p>
+        <input type="date" id="weddingDate"></div>
+      <div class="q"><label class="qt" for="venue">挙式・披露宴 会場名<span class="req">必須</span></label>
+        <p class="help">未定の場合は「未定」とご入力ください。</p>
+        <input type="text" id="venue" maxlength="100" autocomplete="off" placeholder="例：ホテル結 岡山"></div>
+    </section>
+
+    <section class="step hidden" data-step="3">
+      <div class="stepNo">Step 3</div>
+      <h2 class="sec">ご連絡先</h2>
+      <div class="q"><span class="qt" id="contactLabel">今後の主なご連絡窓口（代表者）<span class="req">必須</span></span>
+        <div class="opts" role="radiogroup" aria-labelledby="contactLabel">
+          <label class="opt"><input type="radio" name="contact" value="新郎様"><span>新郎様</span></label>
+          <label class="opt"><input type="radio" name="contact" value="新婦様"><span>新婦様</span></label></div></div>
+      <div class="row2">
+        <div class="q"><label class="qt" for="postal">郵便番号<span class="req">必須</span></label>
+          <input type="tel" id="postal" inputmode="numeric" maxlength="8" autocomplete="postal-code" placeholder="例：7008000"></div>
+        <div class="q"><label class="qt" for="prefecture">都道府県<span class="req">必須</span></label>
+          <select id="prefecture" autocomplete="address-level1"><option value="">選んでください</option></select></div>
+      </div>
+      <div class="q"><label class="qt" for="address">市区町村・番地・建物名<span class="req">必須</span></label>
+        <input type="text" id="address" maxlength="200" autocomplete="off" placeholder="例：岡山市北区○○町1-2-3 ○○マンション101"></div>
+      <div class="q"><label class="qt" for="phone">携帯電話番号<span class="req">必須</span></label>
+        <p class="help">ご連絡窓口の方の番号をご入力ください（ハイフンなしでも可）。</p>
+        <input type="tel" id="phone" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></div>
+      <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
+        <p class="help">受付のメールと、今後のご案内をお送りします。</p>
+        <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
+      <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
+        <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
+        <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
+        <p class="help" id="agreeHint" style="margin-top:6px">※ 上の「プライバシーポリシー」を開くと、チェックできるようになります。</p></div>
+    </section>
+
+    <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
+  </div>
+  <div class="card done hidden" id="done"></div>
+</main>
+<footer>© 結 -ゆい-（株式会社Sens）</footer>
+<script>
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
+const q = new URLSearchParams(location.search);
+const auth = { id: q.get('id') || '', s: q.get('s') || '' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', 'この内容で送信する'];
+const LAST = 3;
+let step = 1;
+
+async function call(fn, ...args) {
+  let r, j;
+  try { r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), credentials: 'omit' }); j = await r.json(); }
+  catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが起きました');
+  return j.data;
+}
+function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; $('steps').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function clearErr() { $('msg').className = 'msg'; }
+const digits = v => v.normalize('NFKC').replace(/\D/g, '');
+
+// プライバシーポリシーを開くまではチェックできない
+function policyOpened() { $('agree').disabled = false; $('agreeBox').classList.remove('locked'); $('agreeHint').classList.add('hidden'); clearErr(); }
+function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); err('先に「プライバシーポリシー」を開いて、内容をご確認ください'); }
+
+function go(n) {
+  step = Math.max(1, Math.min(LAST, n));
+  clearErr();
+  document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
+  document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
+  $('back').classList.toggle('hidden', step === 1);
+  $('send').textContent = NEXT_LABEL[step];
+  $('hero').classList.toggle('hidden', step !== 1);
+  $('steps').scrollIntoView({ block: 'start' });
+}
+function answers() {
+  const v = id => $(id).value.trim();
+  const c = document.querySelector('input[name="contact"]:checked');
+  return { groomKanji: v('groomKanji'), groomKana: v('groomKana'), brideKanji: v('brideKanji'), brideKana: v('brideKana'),
+    weddingDate: $('weddingDate').value, venue: v('venue'), contact: c ? c.value : '', postal: digits(v('postal')), prefecture: $('prefecture').value,
+    address: v('address'), phone: digits(v('phone')), email: v('email'), agree: $('agree').checked };
+}
+function checkStep(n) {
+  const a = answers();
+  if (n === 1) {
+    if (!a.groomKanji) return '新郎様のお名前（漢字）を入れてください';
+    if (!a.groomKana) return '新郎様のお名前（フリガナ）を入れてください';
+    if (!a.brideKanji) return '新婦様のお名前（漢字）を入れてください';
+    if (!a.brideKana) return '新婦様のお名前（フリガナ）を入れてください';
+  }
+  if (n === 2) {
+    if (!a.weddingDate) return '挙式日を入れてください';
+    if (!a.venue) return '挙式・披露宴の会場名を入れてください（未定の場合は「未定」）';
+  }
+  if (n === 3) {
+    if (!a.contact) return '今後の主なご連絡窓口を選んでください';
+    if (!/^\d{7}$/.test(a.postal)) return '郵便番号を7桁の数字で入れてください';
+    if (!a.prefecture) return '都道府県を選んでください';
+    if (!a.address) return '市区町村・番地・建物名を入れてください';
+    if (!/^0\d{9,10}$/.test(a.phone)) return '携帯電話番号を数字で入れてください';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) return 'メールアドレスの形が正しくありません';
+    if ($('agree').disabled) return '先に「プライバシーポリシー」を開いて、内容をご確認ください';
+    if (!a.agree) return 'プライバシーポリシーをご確認のうえ、チェックを入れてください';
+  }
+  return '';
+}
+function next() {
+  const e = checkStep(step);
+  if (e) return err(e);
+  if (step < LAST) return go(step + 1);
+  send();
+}
+
+function load() {
+  call('yuiContractInfo', auth).then(d => {
+    $('prefecture').innerHTML = '<option value="">選んでください</option>' + d.prefectures.map(p => `<option>${esc(p)}</option>`).join('');
+    if (d.weddingDate) { $('weddingDate').value = d.weddingDate; $('wdHelp').textContent = 'お申し込みのときの挙式予定日を入れています。決まった日と違う場合は直してください。'; }
+    if (d.email) $('email').value = d.email;
+    $('already').classList.toggle('hidden', !d.submitted);
+    $('formArea').classList.remove('hidden');
+    go(1);
+  }).catch(e => { $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; });
+}
+
+function send() {
+  const a = answers();
+  $('send').disabled = true; $('back').disabled = true; $('send').textContent = '送信しています…';
+  call('yuiContract', { id: auth.id, s: auth.s, answers: a })
+    .then(() => {
+      $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
+      $('done').classList.remove('hidden');
+      $('done').innerHTML = `正式契約アンケートを<br>受け付けました<b>ありがとうございます</b>
+        <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
+      window.scrollTo({ top: 0 });
+    })
+    .catch(e => { $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step]; err(e.message); });
+}
+load();
+document.getElementById('formArea').addEventListener('input', clearErr);
+document.getElementById('formArea').addEventListener('change', clearErr);
+</script>
+</body>
+</html>

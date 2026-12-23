@@ -742,6 +742,79 @@ async function yuiApply(c, p) {
   return out;
 }
 
+/* ---------------- 正式契約アンケート（結。管理表_結が作ったお客様ごとのURLで開く） ---------------- */
+// URL: yui-contract.html?id=管理ID&s=署名。署名 = HMAC-SHA256(管理ID, YUI_KEY) の16進数の先頭32文字（管理表と同じ作り方）
+// 送信は後から行う仕事 'yui'（op: contract）で管理表へ。届くまでやり直す
+
+export const YUI_PREFECTURES = ['北海道', '青森県', '岩手県', '宮城県', '秋田県', '山形県', '福島県', '茨城県', '栃木県', '群馬県', '埼玉県', '千葉県', '東京都', '神奈川県',
+  '新潟県', '富山県', '石川県', '福井県', '山梨県', '長野県', '岐阜県', '静岡県', '愛知県', '三重県', '滋賀県', '京都府', '大阪府', '兵庫県', '奈良県', '和歌山県',
+  '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
+
+/** 管理IDの署名を確かめる（違えば開けない） */
+async function yuiContractCheck(c, p) {
+  if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
+  const id = String((p || {}).id || '').trim();
+  const sig = String((p || {}).s || '').trim().toLowerCase();
+  if (!/^[A-Z]-\d{6}-\d{3,}$/.test(id) || !/^[0-9a-f]{32}$/.test(sig)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(c.env.YUI_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(id)));
+  const want = [...mac].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  let diff = 0;
+  for (let i = 0; i < 32; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  return id;
+}
+
+/** 管理表_結に聞く（すぐ返事がほしいとき。読むだけの問い合わせに使う） */
+async function yuiAsk(c, op, data) {
+  let res, j;
+  try {
+    res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ key: c.env.YUI_KEY, op, data, test: c.isTest }) });
+    j = JSON.parse(await res.text());
+  } catch (e) { throw new AppError('いま読み込めません。少し時間をおいて開き直してください'); }
+  if (!j.ok) throw new AppError('いま読み込めません。少し時間をおいて開き直してください');
+  return j.data || {};
+}
+
+/** ページを開いたとき：最初から入れておく値（挙式予定日・メールアドレス）と都道府県の一覧 */
+async function yuiContractInfo(c, p) {
+  const id = await yuiContractCheck(c, p);
+  const d = await yuiAsk(c, 'contractInfo', { id });
+  if (!d.found) throw new AppError('お申し込みの情報が見つかりません。お手数ですが、結までご連絡ください');
+  return { id, weddingDate: YMD.test(d.weddingDate || '') ? d.weddingDate : '', email: isEmail(d.email || '') ? d.email : '', submitted: !!d.submitted, prefectures: YUI_PREFECTURES };
+}
+
+/** 送信：中身を確かめて、管理表へ送る仕事を入れる */
+async function yuiContract(c, p) {
+  p = p || {};
+  const id = await yuiContractCheck(c, p);
+  const a = p.answers || {};
+  const t = (v, n) => String(v == null ? '' : v).normalize('NFKC').trim().slice(0, n);
+  const digits = v => String(v == null ? '' : v).normalize('NFKC').replace(/\D/g, '');
+  const answers = {
+    groomKanji: t(a.groomKanji, 40), groomKana: t(a.groomKana, 40), brideKanji: t(a.brideKanji, 40), brideKana: t(a.brideKana, 40),
+    weddingDate: t(a.weddingDate, 10), venue: t(a.venue, 100), contact: t(a.contact, 10),
+    postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200),
+    phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true,
+  };
+  const need = [['groomKanji', '新郎様のお名前（漢字）'], ['groomKana', '新郎様のお名前（フリガナ）'], ['brideKanji', '新婦様のお名前（漢字）'], ['brideKana', '新婦様のお名前（フリガナ）']];
+  for (const [k, label] of need) if (!answers[k]) throw new AppError(label + 'を入れてください');
+  if (!YMD.test(answers.weddingDate)) throw new AppError('挙式日を入れてください');
+  if (!answers.venue) throw new AppError('挙式・披露宴の会場名を入れてください');
+  if (['新郎様', '新婦様'].indexOf(answers.contact) < 0) throw new AppError('今後の主なご連絡窓口を選んでください');
+  if (!/^\d{7}$/.test(answers.postal)) throw new AppError('郵便番号を7桁の数字で入れてください');
+  if (YUI_PREFECTURES.indexOf(answers.prefecture) < 0) throw new AppError('都道府県を選んでください');
+  if (!answers.address) throw new AppError('市区町村・番地・建物名を入れてください');
+  if (!/^0\d{9,10}$/.test(answers.phone)) throw new AppError('携帯電話番号を数字で入れてください');
+  if (!isEmail(answers.email)) throw new AppError('メールアドレスの形が正しくありません');
+  if (!answers.agree) throw new AppError('プライバシーポリシーをご確認のうえ、チェックを入れてください');
+  const code = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  c.job('yui', { op: 'contract', dry: c.isTest, data: { code, id, createdAt: c.now, answers } });
+  return { ok: true };
+}
+
 async function bookFind(c, p) {
   p = p || {};
   bookCheck(c, p.token);
@@ -821,4 +894,4 @@ export async function checkMissedClockOut(c) {
 }
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
-  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply };
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiContractInfo, yuiContract };
