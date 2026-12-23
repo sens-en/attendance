@@ -62,6 +62,15 @@
   /* 入力漏れの欄：赤い枠と、すぐ下のお知らせ */
   .bad input:not([type=checkbox]):not([type=radio]), .bad select, .bad textarea, .bad .opt, #calBox.bad .cal button { border-color:var(--accent); }
   .fieldErr { color:var(--accent); font-size:12px; line-height:1.7; margin:8px 0 0; }
+  .addCal { margin:18px 0 0; }
+  .addCal p { font-size:12px; color:var(--sub); margin:0 0 8px; }
+  .addCal a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 16px; margin:0 6px 8px 0; border:1px solid var(--sub); color:var(--sub); text-decoration:none; font-size:14px; letter-spacing:.05em; }
+  .addCal a:hover { background:var(--sub); color:var(--bg); }
+  .mailHint { font-size:13px; line-height:1.7; margin:10px 0 0; padding:10px 12px; border:1px solid var(--line); background:var(--white); color:var(--text); }
+  .mailHint b { font-weight:500; word-break:break-all; }
+  .mailHint button { font-family:inherit; font-size:13px; margin:6px 8px 0 0; padding:9px 14px; min-height:40px; border:1px solid var(--sub); cursor:pointer; }
+  .mailHint .fix { background:var(--sub); color:var(--bg); }
+  .mailHint .keep { background:transparent; color:var(--sub); }
   .fieldErr:before { content:"！"; margin-right:2px; }
   #calBox + .fieldErr { margin:14px 0 22px; }
   .done { text-align:center; padding:30px 4px; line-height:2; }
@@ -179,7 +188,8 @@
       <div class="picked hidden" id="picked"></div>
       <div class="q" style="margin-top:34px"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">予約の確認メールと、ZoomのURLのご案内をお送りします。</p>
-        <input type="email" id="email" enterkeyhint="next" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
+        <input type="email" id="email" enterkeyhint="next" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com">
+        <div class="mailHint hidden" id="mailHint" aria-live="polite"></div></div>
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
         <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
         <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
@@ -254,6 +264,79 @@ document.addEventListener('keydown', e => {
   const n = list[list.indexOf(t) + 1];
   if (n) n.focus(); else t.blur();
 });
+const PAGE = 'apply', TRACK_ON = () => !code;
+// ── メールアドレスのよくある打ち間違い（gmial.com など）に気づいてもらう ──
+const MAIL_DOMAINS = ['gmail.com', 'icloud.com', 'yahoo.co.jp', 'docomo.ne.jp', 'ezweb.ne.jp', 'au.com', 'softbank.ne.jp', 'i.softbank.jp', 'ymobile.ne.jp',
+  'outlook.jp', 'outlook.com', 'hotmail.com', 'hotmail.co.jp', 'me.com', 'live.jp', 'nifty.com', 'ybb.ne.jp'];
+const MAIL_OK = ['yahoo.com', 'mac.com', 'live.com', 'msn.com', 'aol.com', 'yahoo.ne.jp', 'googlemail.com'];
+const MAIL_FIX = { 'gmail.co.jp': 'gmail.com', 'gmail.jp': 'gmail.com', 'gmail.ne.jp': 'gmail.com', 'gmail': 'gmail.com', 'icloud.co.jp': 'icloud.com', 'icloud.jp': 'icloud.com', 'icloud': 'icloud.com',
+  'yahoo.jp': 'yahoo.co.jp', 'yahoo': 'yahoo.co.jp', 'docomo.co.jp': 'docomo.ne.jp', 'docomo.jp': 'docomo.ne.jp', 'docomo': 'docomo.ne.jp', 'ezweb.co.jp': 'ezweb.ne.jp', 'ezweb': 'ezweb.ne.jp',
+  'softbank.co.jp': 'softbank.ne.jp', 'softbank.jp': 'i.softbank.jp' };
+function editDist(a, b) { // 1文字の入れ違い・抜け・余分・前後の入れ替わりを1と数える
+  const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; for (let j = 1; j <= b.length; j++) d[i][j] = i ? 0 : j; }
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function mailSuggest(email) {
+  const m = /^([^@\s]+)@([^@\s]+)$/.exec(email || ''); if (!m) return '';
+  const dom = m[2].toLowerCase().replace(/\.+$/, '');
+  if (MAIL_DOMAINS.indexOf(dom) >= 0 || MAIL_OK.indexOf(dom) >= 0) return '';
+  if (MAIL_FIX[dom]) return m[1] + '@' + MAIL_FIX[dom];
+  let best = '', bd = 9, tie = false;
+  MAIL_DOMAINS.forEach(x => { const n = editDist(dom, x); if (n < bd) { bd = n; best = x; tie = false; } else if (n === bd) tie = true; });
+  return best && !tie && bd <= (best.length >= 8 ? 2 : 1) ? m[1] + '@' + best : '';
+}
+let mailAsked = '';
+function showMailHint() {
+  const e = $('email').value.trim(), sug = mailSuggest(e), h = $('mailHint');
+  if (!sug) { h.classList.add('hidden'); return ''; }
+  h.innerHTML = `もしかして <b>${esc(sug)}</b> ではありませんか？<br><button type="button" class="fix" onclick="fixMail()">このアドレスに直す</button><button type="button" class="keep" onclick="keepMail()">このままでよい</button>`;
+  h.classList.remove('hidden');
+  return sug;
+}
+function fixMail() { const sug = mailSuggest($('email').value.trim()); if (sug) $('email').value = sug; $('mailHint').classList.add('hidden'); if (errAt && errAt.contains($('email'))) clearFieldErr(); $('email').dispatchEvent(new Event('change', { bubbles: true })); }
+function keepMail() { mailAsked = $('email').value.trim(); $('mailHint').classList.add('hidden'); if (errAt && errAt.contains($('email'))) clearFieldErr(); }
+// 確かめずに進もうとしたら、1回だけ止める（「このままでよい」を押したか、もう一度押せば進める）
+function mailCheck() {
+  const e = $('email').value.trim();
+  if (!showMailHint() || mailAsked === e) return '';
+  mailAsked = e;
+  return bad('email', 'メールアドレスをご確認ください。このままでよければ、もう一度押してください');
+}
+
+// ── 全角で入れた数字・記号を半角に（入力欄を離れたとき） ──
+const half = v => String(v).normalize('NFKC').replace(/[ー－―‐−–—]/g, '-');
+function normField(id, fn) { const el = $(id); if (el) el.addEventListener('change', () => { const v = fn(el.value); if (v !== el.value) el.value = v; }); }
+normField('email', v => half(v).replace(/\s/g, ''));
+
+// ── 何ステップ目まで進んだかだけを数える（お名前・メールなどは送らない。お客様を見分けることもできない） ──
+const SID = (() => { const mk = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  try { let s = sessionStorage.getItem('yui-sid-' + PAGE); if (!s) { s = mk(); sessionStorage.setItem('yui-sid-' + PAGE, s); } return s; } catch (e) { return mk(); } })();
+const tracked = new Set();
+function track(n) {
+  if (tracked.has(n) || !TRACK_ON()) return;
+  tracked.add(n);
+  try { fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'yuiStep', args: [{ page: PAGE, step: n, sid: SID }] }), credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) {}
+}
+// ── 完了画面の「カレンダーに追加」（Googleカレンダー・iPhoneなどのカレンダー）。ZoomのURLはまだ決まっていないので、メールを見てもらう ──
+function calLinks(r, moved) {
+  const p = s => String(s).padStart(2, '0');
+  const utc = (d, t) => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +t.slice(0, 2) - 9, +t.slice(3, 5)));
+    return x.getUTCFullYear() + p(x.getUTCMonth() + 1) + p(x.getUTCDate()) + 'T' + p(x.getUTCHours()) + p(x.getUTCMinutes()) + '00Z'; };
+  const a = utc(r.date, r.start), b = utc(r.date, r.end);
+  const title = '結-yui- 初回お打合せ（Zoom）';
+  const memo = 'ZoomのURLは、結-yui-（wedding@yui.en-products.com）からのメールでお送りします。\n日時の変更・キャンセルは、予約確定メールのボタンからできます。';
+  const g = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + a + '/' + b + '&details=' + encodeURIComponent(memo) + '&location=Zoom';
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//yui//apply//JA', 'BEGIN:VEVENT', 'UID:' + a + '-' + SID + '@yui.en-products.com', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART:' + a, 'DTEND:' + b,
+    'SUMMARY:' + title, 'LOCATION:Zoom', 'DESCRIPTION:' + memo.replace(/\n/g, '\\n'),
+    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + title, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const i = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+  return `<div class="addCal"><p>${moved ? '新しい日時をカレンダーに入れておけます（前の日時を入れていた場合は、そちらは消してください）' : '忘れないように、カレンダーに入れておけます'}</p><a href="${g}" target="_blank" rel="noopener">Googleカレンダーに追加</a><a href="${i}" download="yui-uchiawase.ics">iPhone・その他のカレンダーに追加</a></div>`;
+}
+$('email').addEventListener('change', showMailHint);
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
 
 function fmtDay(d, wd) { return Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '）'; }
@@ -299,6 +382,7 @@ function go(n) {
   $('hero').classList.toggle('hidden', step !== 1);
   if (started) $('steps').scrollIntoView({ block: 'start' }); // 開いたときはロゴから見せる
   started = true;
+  track(step);
 }
 function survey() {
   const v = id => $(id).value.trim();
@@ -319,9 +403,11 @@ function checkStep(n) {
   }
   if (n === 3) {
     if (!pick) return bad('calBox', '初回お打合せの日時を選んでください（点のついた日を押して、時間を選んでください）');
-    const email = $('email').value.trim();
+    $('email').value = half($('email').value).replace(/\s/g, '');
+    const email = $('email').value;
     if (!email) return bad('email', 'メールアドレスを入れてください');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad('email', 'メールアドレスの形が正しくありません');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showMailHint(); return bad('email', 'メールアドレスの形が正しくありません'); }
+    const mc = mailCheck(); if (mc) return mc;
     if ($('agree').disabled) return bad('agreeBox', '先に「プライバシーポリシー」を開いて、内容をご確認ください');
     if (!s.agree) return bad('agreeBox', 'プライバシーポリシーをご確認のうえ、チェックを入れてください');
   }
@@ -399,9 +485,10 @@ function apply() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申し込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
+        <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r);
       window.scrollTo({ top: 0 });
       clearDraft();
+      track(LAST + 1);
     })
     .catch(e => {
       $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step];
@@ -481,7 +568,7 @@ function doChange() {
   call('yuiReschedule', { token, code: booking.code, date: pick.date, time: pick.time }).then(r => {
     $('manage').classList.add('hidden'); $('done').classList.remove('hidden');
     $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
-      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
+      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r, !booking.cancelled);
     window.scrollTo({ top: 0 });
   }).catch(e => { b.disabled = false; b.textContent = label; mErr(e.message); if (/埋まって/.test(e.message)) { pick = null; $('picked').classList.add('hidden'); load(); } });
 }

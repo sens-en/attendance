@@ -62,6 +62,11 @@
   /* 入力漏れの欄：赤い枠と、すぐ下のお知らせ */
   .bad input:not([type=checkbox]):not([type=radio]), .bad select, .bad textarea, .bad .opt, #calBox.bad .cal button { border-color:var(--accent); }
   .fieldErr { color:var(--accent); font-size:12px; line-height:1.7; margin:8px 0 0; }
+  .mailHint { font-size:13px; line-height:1.7; margin:10px 0 0; padding:10px 12px; border:1px solid var(--line); background:var(--white); color:var(--text); }
+  .mailHint b { font-weight:500; word-break:break-all; }
+  .mailHint button { font-family:inherit; font-size:13px; margin:6px 8px 0 0; padding:9px 14px; min-height:40px; border:1px solid var(--sub); cursor:pointer; }
+  .mailHint .fix { background:var(--sub); color:var(--bg); }
+  .mailHint .keep { background:transparent; color:var(--sub); }
   .fieldErr:before { content:"！"; margin-right:2px; }
   .done { text-align:center; padding:30px 4px; line-height:2; }
   .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
@@ -199,7 +204,8 @@
         <input type="tel" id="phone" enterkeyhint="next" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="例：09012345678"></div>
       <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">受付のメールと、今後のご案内をお送りします。</p>
-        <input type="email" id="email" enterkeyhint="next" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
+        <input type="email" id="email" enterkeyhint="next" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com">
+        <div class="mailHint hidden" id="mailHint" aria-live="polite"></div></div>
     </section>
 
     <section class="step hidden" data-step="4">
@@ -367,6 +373,68 @@ document.addEventListener('keydown', e => {
   const n = list[list.indexOf(t) + 1];
   if (n) n.focus(); else t.blur();
 });
+const PAGE = 'contract', TRACK_ON = () => true;
+// ── メールアドレスのよくある打ち間違い（gmial.com など）に気づいてもらう ──
+const MAIL_DOMAINS = ['gmail.com', 'icloud.com', 'yahoo.co.jp', 'docomo.ne.jp', 'ezweb.ne.jp', 'au.com', 'softbank.ne.jp', 'i.softbank.jp', 'ymobile.ne.jp',
+  'outlook.jp', 'outlook.com', 'hotmail.com', 'hotmail.co.jp', 'me.com', 'live.jp', 'nifty.com', 'ybb.ne.jp'];
+const MAIL_OK = ['yahoo.com', 'mac.com', 'live.com', 'msn.com', 'aol.com', 'yahoo.ne.jp', 'googlemail.com'];
+const MAIL_FIX = { 'gmail.co.jp': 'gmail.com', 'gmail.jp': 'gmail.com', 'gmail.ne.jp': 'gmail.com', 'gmail': 'gmail.com', 'icloud.co.jp': 'icloud.com', 'icloud.jp': 'icloud.com', 'icloud': 'icloud.com',
+  'yahoo.jp': 'yahoo.co.jp', 'yahoo': 'yahoo.co.jp', 'docomo.co.jp': 'docomo.ne.jp', 'docomo.jp': 'docomo.ne.jp', 'docomo': 'docomo.ne.jp', 'ezweb.co.jp': 'ezweb.ne.jp', 'ezweb': 'ezweb.ne.jp',
+  'softbank.co.jp': 'softbank.ne.jp', 'softbank.jp': 'i.softbank.jp' };
+function editDist(a, b) { // 1文字の入れ違い・抜け・余分・前後の入れ替わりを1と数える
+  const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; for (let j = 1; j <= b.length; j++) d[i][j] = i ? 0 : j; }
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function mailSuggest(email) {
+  const m = /^([^@\s]+)@([^@\s]+)$/.exec(email || ''); if (!m) return '';
+  const dom = m[2].toLowerCase().replace(/\.+$/, '');
+  if (MAIL_DOMAINS.indexOf(dom) >= 0 || MAIL_OK.indexOf(dom) >= 0) return '';
+  if (MAIL_FIX[dom]) return m[1] + '@' + MAIL_FIX[dom];
+  let best = '', bd = 9, tie = false;
+  MAIL_DOMAINS.forEach(x => { const n = editDist(dom, x); if (n < bd) { bd = n; best = x; tie = false; } else if (n === bd) tie = true; });
+  return best && !tie && bd <= (best.length >= 8 ? 2 : 1) ? m[1] + '@' + best : '';
+}
+let mailAsked = '';
+function showMailHint() {
+  const e = $('email').value.trim(), sug = mailSuggest(e), h = $('mailHint');
+  if (!sug) { h.classList.add('hidden'); return ''; }
+  h.innerHTML = `もしかして <b>${esc(sug)}</b> ではありませんか？<br><button type="button" class="fix" onclick="fixMail()">このアドレスに直す</button><button type="button" class="keep" onclick="keepMail()">このままでよい</button>`;
+  h.classList.remove('hidden');
+  return sug;
+}
+function fixMail() { const sug = mailSuggest($('email').value.trim()); if (sug) $('email').value = sug; $('mailHint').classList.add('hidden'); if (errAt && errAt.contains($('email'))) clearFieldErr(); $('email').dispatchEvent(new Event('change', { bubbles: true })); }
+function keepMail() { mailAsked = $('email').value.trim(); $('mailHint').classList.add('hidden'); if (errAt && errAt.contains($('email'))) clearFieldErr(); }
+// 確かめずに進もうとしたら、1回だけ止める（「このままでよい」を押したか、もう一度押せば進める）
+function mailCheck() {
+  const e = $('email').value.trim();
+  if (!showMailHint() || mailAsked === e) return '';
+  mailAsked = e;
+  return bad('email', 'メールアドレスをご確認ください。このままでよければ、もう一度押してください');
+}
+
+// ── 全角で入れた数字・記号を半角に（入力欄を離れたとき） ──
+const half = v => String(v).normalize('NFKC').replace(/[ー－―‐−–—]/g, '-');
+function normField(id, fn) { const el = $(id); if (el) el.addEventListener('change', () => { const v = fn(el.value); if (v !== el.value) el.value = v; }); }
+normField('email', v => half(v).replace(/\s/g, ''));
+
+// ── 何ステップ目まで進んだかだけを数える（お名前・メールなどは送らない。お客様を見分けることもできない） ──
+const SID = (() => { const mk = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  try { let s = sessionStorage.getItem('yui-sid-' + PAGE); if (!s) { s = mk(); sessionStorage.setItem('yui-sid-' + PAGE, s); } return s; } catch (e) { return mk(); } })();
+const tracked = new Set();
+function track(n) {
+  if (tracked.has(n) || !TRACK_ON()) return;
+  tracked.add(n);
+  try { fetch(API, { method: 'POST', body: JSON.stringify({ fn: 'yuiStep', args: [{ page: PAGE, step: n, sid: SID }] }), credentials: 'omit', keepalive: true }).catch(() => {}); } catch (e) {}
+}
+// フリガナはひらがな・半角カナで入れても全角カタカナに。郵便番号・電話番号は全角を半角に
+const kata = v => String(v).normalize('NFKC').replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+normField('groomKana', kata); normField('brideKana', kata);
+normField('postal', half); normField('phone', half);
+$('email').addEventListener('change', showMailHint);
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
 
 const digits = v => v.normalize('NFKC').replace(/\D/g, '');
@@ -389,15 +457,16 @@ function go(n) {
   $('hero').classList.toggle('hidden', step !== 1);
   if (started) $('steps').scrollIntoView({ block: 'start' }); // 開いたときはロゴから見せる
   started = true;
+  track(step);
   if (step === 4) checkConsentScroll(); // 画面が大きく、枠に全部入るとき
   if (step === 5) drawReview();
 }
 function answers() {
   const v = id => $(id).value.trim();
   const c = document.querySelector('input[name="contact"]:checked');
-  return { groomKanji: v('groomKanji'), groomKana: v('groomKana'), brideKanji: v('brideKanji'), brideKana: v('brideKana'),
+  return { groomKanji: v('groomKanji'), groomKana: kata(v('groomKana')), brideKanji: v('brideKanji'), brideKana: kata(v('brideKana')),
     weddingDate: $('weddingDate').value, venue: v('venue'), contact: c ? c.value : '', postal: digits(v('postal')), prefecture: $('prefecture').value,
-    address: v('address'), phone: digits(v('phone')), email: v('email'), agree: $('agree').checked,
+    address: v('address'), phone: digits(v('phone')), email: half(v('email')).replace(/\s/g, ''), agree: $('agree').checked,
     consent: $('consent').checked ? CONSENT_VERSION : '' };
 }
 function checkStep(n) {
@@ -414,12 +483,14 @@ function checkStep(n) {
     if (!a.venue) return bad('venue', '挙式・披露宴の会場名を入れてください（未定の場合は「未定」）');
   }
   if (n === 3) {
+    $('email').value = a.email;
     if (!a.contact) return bad('contactLabel', '今後の主なご連絡窓口を選んでください');
     if (!/^\d{7}$/.test(a.postal)) return bad('postal', '郵便番号を7桁の数字で入れてください');
     if (!a.prefecture) return bad('prefecture', '都道府県を選んでください');
     if (!a.address) return bad('address', '市区町村・番地・建物名を入れてください');
     if (!/^0\d{9,10}$/.test(a.phone)) return bad('phone', '携帯電話番号を数字で入れてください');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) return bad('email', 'メールアドレスの形が正しくありません');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.email)) { showMailHint(); return bad('email', 'メールアドレスの形が正しくありません'); }
+    const mc = mailCheck(); if (mc) return mc;
   }
   if (n === 4) {
     if ($('consent').disabled) return bad('consentOpt', '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）');
@@ -532,6 +603,7 @@ function send() {
         <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
       window.scrollTo({ top: 0 });
       clearDraft();
+      track(LAST + 1);
     })
     .catch(e => { $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step]; err(e.message); });
 }

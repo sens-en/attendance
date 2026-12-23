@@ -81,3 +81,8 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAU
 
 -- PINの総当たりを防ぐ（同じ接続元からの失敗の回数）
 CREATE TABLE IF NOT EXISTS auth_fail (ip TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0, first_at INTEGER NOT NULL DEFAULT 0, blocked_until INTEGER NOT NULL DEFAULT 0);
+
+-- 申し込みページ・ご契約お申込みフォームで、何ステップ目まで進んだか（お名前・メールなどは持たない。sid はページを開くたびに作る乱数）
+-- 毎朝、日ごとの人数にまとめて管理表_結へ送る。60日で消す
+CREATE TABLE IF NOT EXISTS yui_steps (sid TEXT NOT NULL, page TEXT NOT NULL, step INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (sid, page, step));
+CREATE INDEX IF NOT EXISTS yui_steps_day ON yui_steps (day);

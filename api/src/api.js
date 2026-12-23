@@ -763,6 +763,32 @@ export const YUI_PREFECTURES = ['北海道', '青森県', '岩手県', '宮城�
   '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
 
 /** 管理IDの署名を確かめる（違えば開けない） */
+/* ---------------- 何ステップ目まで進んだか（申し込みページ・ご契約お申込みフォーム） ---------------- */
+// ページ: apply = 1 開いた, 2 Step 2, 3 Step 3, 4 申し込み完了 / contract = 1〜4 各Step, 5 確認画面, 6 送信完了
+export const YUI_STEPS = { apply: 4, contract: 6 };
+async function yuiStep(c, p) {
+  p = p || {};
+  const max = YUI_STEPS[p.page], step = Number(p.step), sid = String(p.sid || '');
+  if (!max || !Number.isInteger(step) || step < 1 || step > max || !/^[0-9a-f]{16,32}$/.test(sid)) throw new AppError('不明な操作です');
+  await c.db.prepare('INSERT OR IGNORE INTO yui_steps (sid, page, step, day) VALUES (?, ?, ?, ?)').bind(sid, p.page, step, fmt(c.now, 'yyyy-MM-dd')).run();
+  return true;
+}
+/** 毎朝：きのうまでの8日分を日ごとの人数にまとめて管理表_結へ（同じ日は上書きなので、何度送ってもよい）。60日より前は消す */
+export async function yuiStepsSend(c) {
+  if (!yuiMailOn(c)) return null;
+  const today = fmt(c.now, 'yyyy-MM-dd'), from = fmt(c.now - 8 * 864e5, 'yyyy-MM-dd');
+  await c.db.prepare('DELETE FROM yui_steps WHERE day < ?').bind(fmt(c.now - 60 * 864e5, 'yyyy-MM-dd')).run();
+  const list = (await c.db.prepare('SELECT day, page, step, COUNT(*) AS n FROM yui_steps WHERE day >= ? AND day < ? GROUP BY day, page, step').bind(from, today).all()).results;
+  const days = {};
+  for (let t = c.now - 8 * 864e5; fmt(t, 'yyyy-MM-dd') < today; t += 864e5) {
+    const d = fmt(t, 'yyyy-MM-dd'); days[d] = { day: d, apply: Array(YUI_STEPS.apply).fill(0), contract: Array(YUI_STEPS.contract).fill(0) };
+  }
+  list.forEach(r => { if (days[r.day] && days[r.day][r.page]) days[r.day][r.page][r.step - 1] = r.n; });
+  const rows = Object.values(days);
+  c.job('yui', { op: 'funnel', dry: c.isTest, data: { rows } });
+  return rows;
+}
+
 /** 撮影同意書・誓約書の版（yui-contract.html の CONSENT_VERSION と同じ。文面を変えたら両方を変える） */
 export const YUI_CONSENT_VERSION = '2026年12月版';
 
@@ -944,4 +970,4 @@ export async function checkMissedClockOut(c) {
 }
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
-  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract };
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep };

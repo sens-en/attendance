@@ -2,7 +2,7 @@
 // 画面（GitHub Pages）からは {fn, args} を text/plain で POST し、{ok, data|error} を受け取る（Apps Script のときと同じ形）。
 import { AppError, fmt } from './lib.js';
 import { Ctx } from './ctx.js';
-import { API, checkBirthdays, checkMissedClockOut } from './api.js';
+import { API, checkBirthdays, checkMissedClockOut, yuiStepsSend } from './api.js';
 import { drain, gas, getMeta, resyncOps, refreshHolidays } from './jobs.js';
 import { importAll, importConfig, verify, TAB_NAME } from './import.js';
 
@@ -56,6 +56,7 @@ export default {
     const live = c.meta.cron === 'on';
     if (event.cron === '0 23 * * *') {          // 毎朝8時（日本時間）
       if (live) await birthdays(c);
+      if (live) await yuiStepsSend(c).catch(e => console.error('yuiSteps', e.message)); // 申し込みページの「どこまで進んだか」を管理表_結へ
       await refreshHolidays(env.DB).catch(e => console.error('holidays', e.message));
       await cleanup(env.DB, c.now);
     } else if (event.cron === '0 * * * *') {    // 毎時
@@ -142,7 +143,7 @@ async function admin(c, [key, op, p]) {
     case 'cron': {                                                         // 時間で動く処理を手で動かす（テスト用）
       await c.load();
       if (p.now) c.now = Number(p.now);
-      const out = p.which === 'birthdays' ? await checkBirthdays(c) : p.which === 'missed' ? await checkMissedClockOut(c) : null;
+      const out = p.which === 'birthdays' ? await checkBirthdays(c) : p.which === 'missed' ? await checkMissedClockOut(c) : p.which === 'yuiSteps' ? await yuiStepsSend(c) : null;
       return { which: p.which, result: out };
     }
     default: throw new AppError('unknown admin op');

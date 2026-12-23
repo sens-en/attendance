@@ -186,4 +186,26 @@ check('開始時刻を過ぎた予約は変えられない', /過ぎた/.test(aw
 const bk = sqlite.prepare("SELECT code FROM bookings WHERE via = '' ORDER BY id LIMIT 1").get();
 check('予約ページ（申し込みページ以外）の予約はここから変えられない', /変更できません/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: bk.code, date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
 
+// ───── 何ステップ目まで進んだか（yuiStep → 毎朝まとめて管理表へ） ─────
+{
+  const { yuiStepsSend } = await import('../src/api.js');
+  const stepErr = async p => { try { await callApi('yuiStep', p); return ''; } catch (e) { return e.message; } };
+  const sidA = 'a'.repeat(24), sidB = 'b'.repeat(24);
+  await callApi('yuiStep', { page: 'apply', step: 1, sid: sidA }); await callApi('yuiStep', { page: 'apply', step: 1, sid: sidA }); // 同じ人の2回目は数えない
+  await callApi('yuiStep', { page: 'apply', step: 2, sid: sidA }); await callApi('yuiStep', { page: 'apply', step: 1, sid: sidB });
+  await callApi('yuiStep', { page: 'contract', step: 6, sid: sidB });
+  check('同じページ・同じ人・同じステップは1回だけ数える', sqlite.prepare("SELECT COUNT(*) n FROM yui_steps WHERE page = 'apply' AND step = 1").get().n === 2);
+  check('おかしな値は受け付けない（ページ名・ステップ・乱数）', /不明/.test(await stepErr({ page: 'x', step: 1, sid: sidA })) && /不明/.test(await stepErr({ page: 'apply', step: 5, sid: sidA })) &&
+    /不明/.test(await stepErr({ page: 'apply', step: 1, sid: 'たろう@example.com' })) && /不明/.test(await stepErr({ page: 'contract', step: 0, sid: sidA })));
+  check('お名前・メールなどは持たない（列は sid・page・step・day だけ）', sqlite.prepare('PRAGMA table_info(yui_steps)').all().map(x => x.name).join() === 'sid,page,step,day');
+  // きのうの分として数え、古い分は消える
+  sqlite.exec("UPDATE yui_steps SET day = date('now', '+9 hours', '-1 day')");
+  sqlite.prepare("INSERT INTO yui_steps VALUES ('c'||hex(randomblob(10)), 'apply', 1, '2000-01-01')").run();
+  const c0 = await ctx(); const rows = await yuiStepsSend(c0); await c0.flushJobs();
+  const yest = rows[rows.length - 1], job = outbox('yui').pop();
+  check('毎朝：きのうまでの8日分を日ごとにまとめる（申し込み 開いた2・Step2 1 / ご契約 送信完了1）', rows.length === 8 && yest.apply.join() === '2,1,0,0' && yest.contract.join() === '0,0,0,0,0,1', JSON.stringify(yest));
+  check('管理表へ送る仕事（op: funnel）', job.payload.op === 'funnel' && job.payload.data.rows.length === 8);
+  check('60日より前は消す', sqlite.prepare("SELECT COUNT(*) n FROM yui_steps WHERE day = '2000-01-01'").get().n === 0);
+}
+
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');
