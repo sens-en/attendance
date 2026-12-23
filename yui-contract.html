@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>ご契約手続き｜結</title>
+<title>ご契約お申込みフォーム｜結</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
@@ -119,7 +119,7 @@
 <header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
 <main>
   <div class="hero" id="hero">
-    <h1>ご契約手続き</h1>
+    <h1>ご契約お申込みフォーム</h1>
     <p class="lead">このたびは結にお申し込みいただき、誠にありがとうございます。<br>ご契約と、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意を4つのステップでお願いいたします。</p>
   </div>
 
@@ -389,7 +389,7 @@ function send() {
     .then(() => {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
-      $('done').innerHTML = `ご契約手続きを<br>受け付けました<b>ありがとうございます</b>
+      $('done').innerHTML = `ご契約のお申込みを<br>受け付けました<b>ありがとうございます</b>
         <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
       window.scrollTo({ top: 0 });
     })
