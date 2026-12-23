@@ -55,20 +55,58 @@
   .muted { color:var(--sub); font-size:13px; }
   a { color:var(--sub); }
   footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
+  /* ステップ式（4画面を「次へ」で進む） */
+  .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
+  .steps:before { content:""; position:absolute; left:28px; right:28px; top:15px; height:1px; background:var(--line); }
+  .steps li { position:relative; width:64px; text-align:center; font-size:11px; color:var(--text-04); letter-spacing:.05em; }
+  .steps li i { display:block; width:30px; height:30px; line-height:28px; margin:0 auto 4px; border-radius:50%; background:var(--bg); border:1px solid var(--line); font-style:normal; font-size:12px; }
+  .steps li.is-done i { background:var(--deco-title); color:var(--white); border-color:var(--deco-title); }
+  .steps li.is-now { color:var(--text); }
+  .steps li.is-now i { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .stepNo { position:relative; text-align:center; margin:46px 0 0; font-family:"League Script",cursive; font-size:40px; color:var(--deco-title); letter-spacing:0; line-height:1; transform:skew(-12deg); }
+  .step .sec { margin-top:4px; }
+  .step .sec:before { display:none; }
+  .stepLead { text-align:center; font-size:12px; color:var(--sub); margin:-14px 0 24px; }
+  .nav { display:flex; gap:10px; margin-top:34px; }
+  .nav button { flex:1; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:15px 8px; border:1px solid var(--sub); border-radius:0; cursor:pointer; transition:all .7s ease; }
+  .nav .back { flex:.6; color:var(--sub); background:transparent; }
+  .nav .back:hover { background:var(--sub); color:var(--bg); }
+  .nav .next { color:var(--bg); background:var(--sub); }
+  .nav .next:hover { background:var(--bg); color:var(--text); }
+  .nav button[disabled] { opacity:.6; }
+  /* カレンダー */
+  .calHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .calHead b { font-weight:500; font-size:15px; }
+  .calHead button { font-family:inherit; border:1px solid var(--line); background:var(--white); color:var(--sub); width:36px; height:32px; cursor:pointer; }
+  .calHead button[disabled] { opacity:.3; cursor:default; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:13px; }
+  .cal .wd { font-size:11px; color:var(--text-04); padding:2px 0; }
+  .cal .wd.sun { color:#b5486a; } .cal .wd.sat { color:#5b6e94; }
+  .cal button, .cal span.d { font-family:inherit; font-size:13px; padding:9px 0; border:1px solid transparent; background:transparent; color:#cdc3c6; letter-spacing:0; }
+  .cal button { border-color:var(--line); background:var(--white); color:var(--text); cursor:pointer; position:relative; }
+  .cal button:after { content:""; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--sub); }
+  .cal button.on { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .cal button.on:after { background:var(--bg); }
+  .dayTitle { font-size:14px; font-weight:500; margin:22px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
 </style>
 </head>
 <body>
 <header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
 <main>
-  <div class="hero">
+  <div class="hero" id="hero">
     <h1>初回お打合せのお申し込み</h1>
-    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。4つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
   </div>
-  <div class="msg" id="msg"></div>
 
   <div id="formArea">
-    <h2 class="sec" data-en="About you">お二人について</h2>
-    <div class="card">
+    <ol class="steps" id="steps">
+      <li data-s="1"><i>1</i>お二人</li><li data-s="2"><i>2</i>ムービー</li><li data-s="3"><i>3</i>日時</li><li data-s="4"><i>4</i>ご連絡先</li>
+    </ol>
+    <div class="msg" id="msg"></div>
+
+    <section class="step" data-step="1">
+      <div class="stepNo">Step 1</div>
+      <h2 class="sec">お二人について</h2>
       <div class="q"><label class="qt" for="groom">新郎様のお名前（ひらがな）<span class="req">必須</span></label>
         <p class="help">打合せでお呼びしていいお名前をひらがなで教えてください（ニックネーム可）。</p>
         <input type="text" id="groom" maxlength="40" autocomplete="off"></div>
@@ -81,10 +119,11 @@
       <div class="q"><label class="qt" for="weddingDate">挙式予定日<span class="req">必須</span></label>
         <p class="help">「未定」の場合は現時点での希望日でOKです。</p>
         <input type="date" id="weddingDate"></div>
-    </div>
+    </section>
 
-    <h2 class="sec" data-en="Your movie">ご希望のムービー</h2>
-    <div class="card">
+    <section class="step hidden" data-step="2">
+      <div class="stepNo">Step 2</div>
+      <h2 class="sec">ご希望のムービー</h2>
       <div class="q"><span class="qt" id="menusLabel">ご検討中のメニュー<span class="req">必須</span></span>
         <p class="help">（複数選択可）</p>
         <div class="opts" id="menus" role="group" aria-labelledby="menusLabel"></div></div>
@@ -95,17 +134,20 @@
       <div class="q"><label class="qt" for="consult">その他、ご相談やロケ地の希望等</label>
         <p class="help">任意回答です。気になることは何でもご記入ください。</p>
         <textarea id="consult" rows="4" maxlength="1000"></textarea></div>
-    </div>
+    </section>
 
-    <h2 class="sec" data-en="Schedule">初回お打合せの日時</h2>
-    <div class="card">
-      <p class="help" id="slotLead">Zoomでのお打合せです。ご都合のよい時間を選んでください。</p>
-      <div id="list"><div class="muted">空いている時間を読み込んでいます…</div></div>
+    <section class="step hidden" data-step="3">
+      <div class="stepNo">Step 3</div>
+      <h2 class="sec">初回お打合せの日時</h2>
+      <p class="stepLead" id="slotLead">Zoomでのお打合せです。点のついた日が予約できます。</p>
+      <div id="calBox"><div class="muted">空いている日を読み込んでいます…</div></div>
+      <div id="list"></div>
       <div class="picked hidden" id="picked"></div>
-    </div>
+    </section>
 
-    <h2 class="sec" data-en="Contact">ご連絡先</h2>
-    <div class="card">
+    <section class="step hidden" data-step="4">
+      <div class="stepNo">Step 4</div>
+      <h2 class="sec">ご連絡先</h2>
       <div class="q"><label class="qt" for="email">メールアドレス<span class="req">必須</span></label>
         <p class="help">予約の確認メールと、ZoomのURLのご案内をお送りします。</p>
         <input type="email" id="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="例：yamada@example.com"></div>
@@ -114,8 +156,10 @@
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
         <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
         <label class="opt"><input type="checkbox" id="agree"><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label></div>
-      <button class="sub" id="send" onclick="apply()">この内容で申し込む</button>
-    </div>
+      <div class="picked" id="pickedAgain"></div>
+    </section>
+
+    <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
   </div>
   <div class="card done hidden" id="done"></div>
 </main>
@@ -125,7 +169,8 @@ const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const token = new URLSearchParams(location.search).get('t') || '';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let data = null, pick = null;
+const NEXT_LABEL = ['', '次へ（ムービー）', '次へ（日時）', '次へ（ご連絡先）', 'この内容で申し込む'];
+let data = null, pick = null, step = 1, day = null, month = null;
 
 async function call(fn, ...args) {
   let r, j;
@@ -134,11 +179,12 @@ async function call(fn, ...args) {
   if (!j.ok) throw new Error(j.error || 'エラーが起きました');
   return j.data;
 }
-function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; $('steps').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function clearErr() { $('msg').className = 'msg'; }
 function fmtDay(d, wd) { return Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '）'; }
 function endOf(t) { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + data.len; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
-// 選択肢（「その他」は自由記入）。選び直しても入力は残す
+// 選択肢（「その他」は自由記入）
 function options(box, name, list, multi) {
   const type = multi ? 'checkbox' : 'radio';
   $(box).innerHTML = list.map(x => `<label class="opt"><input type="${type}" name="${name}" value="${esc(x)}"><span>${esc(x)}</span></label>`).join('') +
@@ -154,60 +200,124 @@ function picked(name) {
   return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value === '__other' ? $(name + 'Other').value.trim() : x.value).filter(Boolean);
 }
 
+// ステップの切り替え
+function go(n) {
+  step = Math.max(1, Math.min(4, n));
+  clearErr();
+  document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
+  document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
+  $('back').classList.toggle('hidden', step === 1);
+  $('send').textContent = NEXT_LABEL[step];
+  $('hero').classList.toggle('hidden', step !== 1);
+  if (step === 4) $('pickedAgain').textContent = pick ? 'お打合せの日時：' + $('picked').dataset.when : '';
+  $('steps').scrollIntoView({ block: 'start' });
+}
+function survey() {
+  const v = id => $(id).value.trim();
+  return { groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: $('weddingDate').value,
+    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked };
+}
+function checkStep(n) {
+  const s = survey();
+  if (n === 1) {
+    if (!s.groom) return '新郎様のお名前を入れてください';
+    if (!s.bride) return '新婦様のお名前を入れてください';
+    if (!s.weddingDate) return '挙式予定日を入れてください';
+  }
+  if (n === 2) {
+    if (!s.menus.length) return 'ご検討中のメニューを選んでください';
+    if (!s.source) return '結を知ったきっかけを選んでください';
+  }
+  if (n === 3 && !pick) return '初回お打合せの日時を選んでください';
+  if (n === 4) {
+    const email = $('email').value.trim();
+    if (!email) return 'メールアドレスを入れてください';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return 'メールアドレスの形が正しくありません';
+    if (!s.agree) return 'プライバシーポリシーをご確認のうえ、チェックを入れてください';
+  }
+  return '';
+}
+function next() {
+  const e = checkStep(step);
+  if (e) return err(e);
+  if (step < 4) return go(step + 1);
+  apply();
+}
+
+// 空き時間（カレンダーで日を選んでから時間を選ぶ）
 function load() {
-  call('yuiSlots', token).then(d => {
+  return call('yuiSlots', token).then(d => {
     data = d;
     if (!$('menus').children.length) {
       options('menus', 'menus', d.choices.menus, true);
       options('image', 'image', d.choices.images, false);
       options('source', 'source', d.choices.sources, false);
     }
-    $('slotLead').textContent = 'Zoomでのお打合せです（1回 ' + d.len + '分）。ご都合のよい時間を選んでください。';
-    $('list').innerHTML = d.days.length ? d.days.map(day => `<div class="day"><h3>${fmtDay(day.date, day.wd)}</h3><div class="slots">${
-      day.slots.map(t => `<button type="button" class="slot${pick && pick.date === day.date && pick.time === t ? ' on' : ''}" data-d="${day.date}" data-t="${t}" onclick="choose(this)">${t}〜</button>`).join('')}</div></div>`).join('')
-      : '<div class="muted">いま予約できる時間がありません。時間をおいて開き直してください。</div>';
-    // 選んでいた時間が埋まっていたら、選び直してもらう
+    $('slotLead').textContent = 'Zoomでのお打合せです（1回 ' + d.len + '分）。点のついた日が予約できます。';
     if (pick && !d.days.some(x => x.date === pick.date && x.slots.indexOf(pick.time) >= 0)) { pick = null; $('picked').classList.add('hidden'); }
-  }).catch(e => { $('list').innerHTML = ''; err(e.message); });
+    if (!day || !d.days.some(x => x.date === day)) day = pick ? pick.date : (d.days[0] ? d.days[0].date : null);
+    if (!month) month = day ? day.slice(0, 7) : null;
+    drawCal();
+  }).catch(e => { $('calBox').innerHTML = ''; err(e.message); });
+}
+function ym(s, add) { const d = new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1 + add, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function drawCal() {
+  if (!data.days.length) { $('calBox').innerHTML = '<div class="muted">いま予約できる時間がありません。時間をおいて開き直してください。</div>'; $('list').innerHTML = ''; return; }
+  const open = new Set(data.days.map(x => x.date));
+  const months = [...new Set(data.days.map(x => x.date.slice(0, 7)))];
+  if (months.indexOf(month) < 0) month = months[0];
+  const y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
+  const first = new Date(y, m - 1, 1).getDay(), last = new Date(y, m, 0).getDate();
+  let cells = ['日', '月', '火', '水', '木', '金', '土'].map((w, i) => `<span class="wd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('');
+  for (let i = 0; i < first; i++) cells += '<span></span>';
+  for (let d = 1; d <= last; d++) {
+    const key = month + '-' + String(d).padStart(2, '0');
+    cells += open.has(key) ? `<button type="button" class="${key === day ? 'on' : ''}" data-d="${key}" onclick="chooseDay('${key}')" aria-label="${m}月${d}日">${d}</button>` : `<span class="d">${d}</span>`;
+  }
+  const i = months.indexOf(month);
+  $('calBox').innerHTML = `<div class="calHead"><button type="button" onclick="month='${ym(month, -1)}';drawCal()" ${i <= 0 ? 'disabled' : ''} aria-label="前の月">‹</button><b>${y}年${m}月</b>` +
+    `<button type="button" onclick="month='${ym(month, 1)}';drawCal()" ${i >= months.length - 1 ? 'disabled' : ''} aria-label="次の月">›</button></div><div class="cal">${cells}</div>`;
+  drawSlots();
+}
+function chooseDay(d) { day = d; drawCal(); }
+function drawSlots() {
+  const x = data.days.find(v => v.date === day);
+  $('list').innerHTML = x ? `<div class="day"><h3 class="dayTitle">${fmtDay(x.date, x.wd)}の空き時間</h3><div class="slots">${
+    x.slots.map(t => `<button type="button" class="slot${pick && pick.date === x.date && pick.time === t ? ' on' : ''}" data-d="${x.date}" data-t="${t}" onclick="choose(this)">${t}〜</button>`).join('')}</div></div>` : '';
 }
 function choose(b) {
   document.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === b));
-  const day = data.days.find(x => x.date === b.dataset.d);
+  const x = data.days.find(v => v.date === b.dataset.d);
   pick = { date: b.dataset.d, time: b.dataset.t };
-  $('picked').textContent = '選んだ日時：' + fmtDay(day.date, day.wd) + ' ' + pick.time + '〜' + endOf(pick.time);
+  const when = fmtDay(x.date, x.wd) + ' ' + pick.time + '〜' + endOf(pick.time);
+  $('picked').dataset.when = when;
+  $('picked').textContent = '選んだ日時：' + when;
   $('picked').classList.remove('hidden');
+  clearErr();
 }
 
 function apply() {
-  $('msg').className = 'msg';
-  const v = id => $(id).value.trim();
-  const survey = { groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: $('weddingDate').value,
-    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked };
-  if (!survey.groom) return err('新郎様のお名前を入れてください');
-  if (!survey.bride) return err('新婦様のお名前を入れてください');
-  if (!survey.weddingDate) return err('挙式予定日を入れてください');
-  if (!survey.menus.length) return err('ご検討中のメニューを選んでください');
-  if (!survey.source) return err('結を知ったきっかけを選んでください');
-  if (!pick) return err('初回お打合せの日時を選んでください');
-  const email = v('email'), phone = v('phone');
-  if (!email) return err('メールアドレスを入れてください');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('メールアドレスの形が正しくありません');
-  if (!survey.agree) return err('プライバシーポリシーをご確認のうえ、チェックを入れてください');
-  $('send').disabled = true; $('send').textContent = '申し込んでいます…';
-  call('yuiApply', { token, date: pick.date, time: pick.time, email, phone, survey })
+  const s = survey(), email = $('email').value.trim(), phone = $('phone').value.trim();
+  $('send').disabled = true; $('back').disabled = true; $('send').textContent = '申し込んでいます…';
+  call('yuiApply', { token, date: pick.date, time: pick.time, email, phone, survey: s })
     .then(r => {
-      $('formArea').classList.add('hidden'); $('lead').classList.add('hidden');
+      $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `お申し込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
         <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
       window.scrollTo({ top: 0 });
     })
     .catch(e => {
-      err(e.message); $('send').disabled = false; $('send').textContent = 'この内容で申し込む';
-      if (/埋まって/.test(e.message)) load(); // 入力はそのまま。日時だけ選び直す
+      $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step];
+      if (/埋まって/.test(e.message)) { go(3); err(e.message); load(); } // 入力はそのまま。日時だけ選び直す
+      else err(e.message);
     });
 }
+go(1);
 load();
+// 入力し直したら、エラーの表示を消す
+document.getElementById('formArea').addEventListener('input', clearErr);
+document.getElementById('formArea').addEventListener('change', clearErr);
 </script>
 </body>
 </html>
