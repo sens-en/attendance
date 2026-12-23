@@ -59,8 +59,8 @@ check('管理表へ送る仕事（回答・予約番号・日時）', y.length =
 const mail = y[0].payload.data.mail;
 check('確認メールは予約サーバーからは送らず、中身を管理表に渡す（管理表が wedding@ から送る）', outbox('mail').length === 0 && b[0].via === 'yui' && mail && mail.to === 'g@example.com' &&
   /^【予約確定】結 無料相談/.test(mail.subject) && /<a /.test(mail.html), JSON.stringify(mail).slice(0, 300));
-check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・キャンセル用のURL', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
-  mail.text.indexOf('book.html?t=TOKEN123&c=' + b[0].code) !== -1, mail && mail.text);
+check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（申し込みページ）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
+  mail.text.indexOf('yui.html?t=TOKEN123&c=' + b[0].code) !== -1 && /予約の変更・キャンセル/.test(mail.html) && /結-yui-/.test(mail.text), mail && mail.text);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
 const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;
@@ -141,5 +141,49 @@ check('送信：管理表へ送る仕事（受付番号・管理ID・ハイフ�
 asked.length = 0;
 await jobs.drain(env, 30000);
 check('管理表へ届ける（合言葉つき）', asked.some(b => b.op === 'contract' && b.key === env.YUI_KEY && b.data.answers.venue === 'ホテル結'));
+
+// ───── 申し込みページの予約の日時を変える（yuiReschedule） ─────
+env.TEST = '0'; env.YUI_URL = 'https://script.google.com/macros/s/X/exec';
+const sr = (await callApi('yuiSlots', 'TOKEN123')).out;
+const open = []; sr.days.forEach(d => d.slots.forEach(t => open.push({ date: d.date, time: t })));
+const A = open[0], B = open[1], C = open[2];
+await callApi('yuiApply', req({ date: A.date, time: A.time, email: 'r@example.com' }));
+const ob = sqlite.prepare("SELECT * FROM bookings WHERE email = 'r@example.com'").get();
+const info0 = (await callApi('bookInfo', { token: 'TOKEN123', code: ob.code })).out;
+check('予約の内容に「申し込みページの予約」の印と予約番号', info0.yui === true && info0.code === ob.code && !info0.cancelled);
+const rerr = async q => { try { await callApi('yuiReschedule', Object.assign({ token: 'TOKEN123', code: ob.code }, q)); return ''; } catch (e) { return e.message; } };
+check('同じ日時には変えられない・合言葉が違えば使えない', /同じ日時/.test(await rerr({ date: A.date, time: A.time })) && /使えません/.test(await rerr({ token: 'X', date: B.date, time: B.time })));
+const yBeforeR = outbox('yui').length;
+const rr = (await callApi('yuiReschedule', { token: 'TOKEN123', code: ob.code, date: B.date, time: B.time })).out;
+const all = sqlite.prepare("SELECT * FROM bookings WHERE email = 'r@example.com' ORDER BY id").all();
+const nb = all[1];
+check('変更：新しい予約が入り、前の予約は「変更」（新しい予約番号をたどれる）・前の予定は消える', all.length === 2 && all[0].status === '変更' && all[0].moved_to === nb.code &&
+  nb.status === '予約' && nb.via === 'yui' && nb.date === B.date && nb.guest === ob.guest && nb.note === ob.note && rr.start === B.time &&
+  sqlite.prepare('SELECT status FROM plans WHERE id = ?').get(ob.plan_id).status === '削除', JSON.stringify(all));
+const yr = outbox('yui').slice(yBeforeR);
+const rm = yr[0] && yr[0].payload.data.mail;
+check('管理表へ op: reschedule（前と新しい予約番号・日時・変更のメール）', yr.length === 1 && yr[0].payload.op === 'reschedule' && yr[0].payload.data.oldCode === ob.code && yr[0].payload.data.code === nb.code &&
+  yr[0].payload.data.date === B.date && rm && rm.to === 'r@example.com' && /^【予約変更】/.test(rm.subject) && /変更前：/.test(rm.text) && rm.text.indexOf('yui.html?t=TOKEN123&c=' + nb.code) !== -1, JSON.stringify(yr[0] && yr[0].payload).slice(0, 400));
+check('LINE：予約変更（変更前の日時つき）', /【予約変更】/.test(outbox('line').pop().payload.text) && /変更前/.test(outbox('line').pop().payload.text));
+const fs2 = (await callApi('yuiSlots', 'TOKEN123')).out;
+check('前の時間は空き、新しい時間はふさがる', fs2.days.some(d => d.date === A.date && d.slots.indexOf(A.time) >= 0) && !fs2.days.some(d => d.date === B.date && d.slots.indexOf(B.time) >= 0));
+const infoOld = (await callApi('bookInfo', { token: 'TOKEN123', code: ob.code })).out;
+check('前のメールのURL（前の予約番号）を開いても、今の予約が出る', infoOld.code === nb.code && infoOld.start === B.time && !infoOld.cancelled);
+// 前の予約番号のままキャンセル → 今の予約がキャンセルされる
+await callApi('bookCancel', { token: 'TOKEN123', code: ob.code });
+const nbc = sqlite.prepare('SELECT status FROM bookings WHERE id = ?').get(nb.id).status;
+const ylast = outbox('yui').pop();
+check('前の予約番号のURLからのキャンセルも、今の予約をキャンセル（管理表へは今の予約番号）・別の日時はアンケートなしで選び直せるURL', nbc === 'キャンセル' && ylast.payload.op === 'cancel' && ylast.payload.data.code === nb.code &&
+  ylast.payload.data.mail.text.indexOf('yui.html?t=TOKEN123&c=' + nb.code) !== -1 && /結-yui-/.test(ylast.payload.data.mail.text), JSON.stringify(ylast.payload).slice(0, 300));
+// キャンセルしたあとの取り直し
+const rr2 = (await callApi('yuiReschedule', { token: 'TOKEN123', code: nb.code, date: C.date, time: C.time })).out;
+const all2 = sqlite.prepare("SELECT * FROM bookings WHERE email = 'r@example.com' ORDER BY id").all();
+const yl2 = outbox('yui').pop();
+check('キャンセル後の取り直し：新しい予約・キャンセルした予約は「変更」・メールは「あらためて」', all2.length === 3 && all2[1].status === '変更' && all2[2].status === '予約' && rr2.start === C.time &&
+  yl2.payload.op === 'reschedule' && yl2.payload.data.oldCode === nb.code && /^【予約確定】/.test(yl2.payload.data.mail.subject) && /あらためて/.test(yl2.payload.data.mail.text), JSON.stringify(all2.map(x => x.status)));
+const pastB = sqlite.prepare("INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, code, status, email, via) VALUES (9999, 0, '2020-01-01', '10:00', '11:00', 'む', 'pastpastpast0001', '予約', 'p@example.com', 'yui')").run();
+check('開始時刻を過ぎた予約は変えられない', /過ぎた/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: 'pastpastpast0001', date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
+const bk = sqlite.prepare("SELECT code FROM bookings WHERE via = '' ORDER BY id LIMIT 1").get();
+check('予約ページ（申し込みページ以外）の予約はここから変えられない', /変更できません/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: bk.code, date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
 
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');

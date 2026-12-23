@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>【初回お打合せ】お申し込み｜結</title>
+<meta name="description" content="結 -ゆい- の初回お打合せ（Zoom）のお申し込みページです。かんたんな質問にお答えいただき、ご都合のよい日時をお選びください。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="結 -ゆい-">
+<meta property="og:title" content="初回お打合せのお申し込み｜結 -ゆい-">
+<meta property="og:description" content="かんたんな質問にお答えいただき、初回お打合せ（Zoom）の日時をお選びください。その場で予約が確定します。">
+<meta property="og:image" content="https://sens-en.github.io/attendance/yui-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
@@ -89,6 +98,13 @@
   .cal button.on { background:var(--sub); color:var(--bg); border-color:var(--sub); }
   .cal button.on:after { background:var(--bg); }
   .dayTitle { font-size:14px; font-weight:500; margin:22px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  /* 予約の変更・キャンセル（確認メールのURLで開いたとき） */
+  .review { font-size:14px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:16px; margin:26px 0 10px; text-align:center; }
+  .review b { display:block; font-size:17px; font-weight:500; letter-spacing:.08em; margin-top:4px; }
+  .linkBtn { display:block; margin:26px auto 0; font-family:inherit; font-size:13px; letter-spacing:.1em; color:var(--sub); background:none; border:none; text-decoration:underline; cursor:pointer; padding:8px; }
+  .linkBtn.armed { color:var(--accent); }
+  .msg.ok { display:block; border-color:var(--sub); color:var(--sub); }
+  .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
 </style>
 </head>
 <body>
@@ -96,7 +112,7 @@
 <main>
   <div class="hero" id="hero">
     <h1>初回お打合せのお申し込み</h1>
-    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、かんたんなアンケートにご協力ください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、いくつかの質問にお答えのうえ、お申し込みください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
   </div>
 
   <div id="formArea">
@@ -156,6 +172,18 @@
 
     <div class="nav"><button type="button" class="back hidden" id="back" onclick="go(step - 1)">戻る</button><button type="button" class="next" id="send" onclick="next()">次へ</button></div>
   </div>
+  <div class="hidden" id="manage">
+    <h1 class="sec" data-en="Reservation" style="margin-top:60px">ご予約の変更・キャンセル</h1>
+    <div class="msg" id="mmsg"></div>
+    <div class="review" id="current"></div>
+    <div id="manageArea">
+      <h2 class="sec" id="mTitle">新しい日時を選ぶ</h2>
+      <p class="stepLead" id="mLead">Zoomでのお打合せです。点のついた日が予約できます。</p>
+      <div id="mCal"></div>
+      <div class="nav"><button type="button" class="next" id="change" onclick="doChange()">この日時に変更する</button></div>
+      <button type="button" class="linkBtn" id="cancelBtn" onclick="doCancel(this)">この予約をキャンセルする</button>
+    </div>
+  </div>
   <div class="card done hidden" id="done"></div>
 </main>
 <footer>© 結 -ゆい-（株式会社Sens）</footer>
@@ -166,7 +194,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NEXT_LABEL = ['', '次へ（ムービー）', '次へ（日時）', 'この内容で申し込む'];
 const LAST = 3;
-let data = null, pick = null, step = 1, day = null, month = null;
+let data = null, pick = null, step = 1, day = null, month = null, started = false;
+const code = new URLSearchParams(location.search).get('c') || ''; // 確認メールの「予約の変更・キャンセル」から開いたとき
+const SAVE_KEY = 'yui-apply-draft', SAVE_DAYS = 30;
 
 async function call(fn, ...args) {
   let r, j;
@@ -218,7 +248,8 @@ function go(n) {
   $('back').classList.toggle('hidden', step === 1);
   $('send').textContent = NEXT_LABEL[step];
   $('hero').classList.toggle('hidden', step !== 1);
-  $('steps').scrollIntoView({ block: 'start' });
+  if (started) $('steps').scrollIntoView({ block: 'start' }); // 開いたときはロゴから見せる
+  started = true;
 }
 function survey() {
   const v = id => $(id).value.trim();
@@ -261,8 +292,10 @@ function load() {
       options('menus', 'menus', d.choices.menus, true);
       options('image', 'image', d.choices.images, false);
       options('source', 'source', d.choices.sources, false);
+      if (!code) restoreDraft();
     }
     $('slotLead').textContent = 'Zoomでのお打合せです（1回 ' + d.len + '分）。点のついた日が予約できます。';
+    $('mLead').textContent = $('slotLead').textContent;
     if (pick && !d.days.some(x => x.date === pick.date && x.slots.indexOf(pick.time) >= 0)) { pick = null; $('picked').classList.add('hidden'); }
     if (!day || !d.days.some(x => x.date === day)) day = pick ? pick.date : (d.days[0] ? d.days[0].date : null);
     if (!month) month = day ? day.slice(0, 7) : null;
@@ -302,7 +335,7 @@ function choose(b) {
   $('picked').dataset.when = when;
   $('picked').textContent = '選んだ日時：' + when;
   $('picked').classList.remove('hidden');
-  clearErr();
+  clearErr(); $('mmsg').className = 'msg';
 }
 
 function apply() {
@@ -315,6 +348,7 @@ function apply() {
       $('done').innerHTML = `お申し込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
         <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
       window.scrollTo({ top: 0 });
+      clearDraft();
     })
     .catch(e => {
       $('send').disabled = false; $('back').disabled = false; $('send').textContent = NEXT_LABEL[step];
@@ -322,11 +356,89 @@ function apply() {
       else err(e.message);
     });
 }
-go(1);
-load();
+// 途中まで入れた内容を、この端末の中だけに残す（送信したら消す。30日たったら使わない）。同意のチェックと日時は残さない
+function saveDraft() {
+  if (code) return;
+  try {
+    const v = id => $(id).value;
+    const box = name => ({ on: [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value), other: $(name + 'Other') ? $(name + 'Other').value : '' });
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: v('weddingDate'),
+      menus: box('menus'), image: box('image'), source: box('source'), consult: v('consult'), email: v('email') }));
+  } catch (e) {}
+}
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} return; }
+  ['groom', 'bride', 'account', 'weddingDate', 'consult', 'email'].forEach(k => { if (d[k]) $(k).value = d[k]; });
+  ['menus', 'image', 'source'].forEach(name => {
+    const b = d[name] || {};
+    document.querySelectorAll(`input[name="${name}"]`).forEach(x => { x.checked = (b.on || []).indexOf(x.value) >= 0; });
+    if ($(name + 'Other')) $(name + 'Other').value = b.other || '';
+    otherChanged(name);
+  });
+  if (['groom', 'bride', 'account', 'consult', 'email'].some(k => d[k])) {
+    const n = document.createElement('p'); n.className = 'restored'; n.textContent = '前回の入力の途中から再開しています';
+    $('steps').after(n);
+  }
+}
+function clearDraft() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+
+// 予約の変更・キャンセル（確認メール・キャンセルのメールのURLで開いたとき）。アンケートは書き直さず、日時だけ選び直す
+let booking = null;
+function mErr(t) { $('mmsg').textContent = t; $('mmsg').className = 'msg err'; $('mmsg').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function showBooking(x) {
+  booking = x;
+  const when = fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end;
+  $('current').innerHTML = `<span class="muted">${esc(x.guest)} 様の初回お打合せのご予約</span><b>${esc(when)}</b>` +
+    (x.cancelled ? '<span class="muted">このご予約はキャンセル済みです</span>' : '');
+  $('mTitle').textContent = x.cancelled ? 'あらためて日時を選ぶ' : '新しい日時を選ぶ';
+  $('change').textContent = x.cancelled ? 'この日時で予約する' : 'この日時に変更する';
+  $('cancelBtn').classList.toggle('hidden', !!x.cancelled);
+  if (x.past && !x.cancelled) {
+    $('manageArea').classList.add('hidden');
+    $('current').innerHTML += '<p class="muted" style="margin:10px 0 0">開始時刻を過ぎているため、ここからは変更・キャンセルできません。お手数ですが、直接ご連絡ください。</p>';
+  }
+}
+function loadManage() {
+  $('hero').classList.add('hidden'); $('formArea').classList.add('hidden'); $('manage').classList.remove('hidden');
+  document.title = 'ご予約の変更・キャンセル｜結';
+  // カレンダーと時間の一覧は、申し込みと同じものを使う
+  ['calBox', 'list', 'picked'].forEach(id => $('mCal').appendChild($(id)));
+  call('bookInfo', { token, code }).then(x => {
+    if (!x.yui) { location.replace('book.html?t=' + encodeURIComponent(token) + '&c=' + encodeURIComponent(code)); return; } // 予約ページの予約
+    showBooking(x);
+    if (!(x.past && !x.cancelled)) load();
+  }).catch(e => { $('manageArea').classList.add('hidden'); mErr(e.message); });
+}
+function doChange() {
+  if (!pick) return mErr('新しい日時を選んでください');
+  const b = $('change'), label = b.textContent;
+  b.disabled = true; b.textContent = '変更しています…'; $('mmsg').className = 'msg';
+  call('yuiReschedule', { token, code: booking.code, date: pick.date, time: pick.time }).then(r => {
+    $('manage').classList.add('hidden'); $('done').classList.remove('hidden');
+    $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
+      <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>`;
+    window.scrollTo({ top: 0 });
+  }).catch(e => { b.disabled = false; b.textContent = label; mErr(e.message); if (/埋まって/.test(e.message)) { pick = null; $('picked').classList.add('hidden'); load(); } });
+}
+function doCancel(b) {
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.classList.add('armed'); b.textContent = 'もう一度押すとキャンセルします'; return; }
+  b.disabled = true; b.textContent = 'キャンセルしています…';
+  call('bookCancel', { token, code: booking.code }).then(x => {
+    showBooking(Object.assign({}, booking, x, { code: booking.code }));
+    b.disabled = false; delete b.dataset.armed; b.classList.remove('armed'); b.textContent = 'この予約をキャンセルする';
+    $('mmsg').textContent = 'ご予約をキャンセルしました。別の日時をお選びいただくと、あらためてご予約いただけます。';
+    $('mmsg').className = 'msg ok';
+    window.scrollTo({ top: 0 });
+  }).catch(e => { b.disabled = false; delete b.dataset.armed; b.classList.remove('armed'); b.textContent = 'この予約をキャンセルする'; mErr(e.message); });
+}
+
+if (code) loadManage();
+else { go(1); load(); }
 // 入力し直したら、エラーの表示を消す
-document.getElementById('formArea').addEventListener('input', clearErr);
-document.getElementById('formArea').addEventListener('change', clearErr);
+document.getElementById('formArea').addEventListener('input', () => { clearErr(); saveDraft(); });
+document.getElementById('formArea').addEventListener('change', () => { clearErr(); saveDraft(); });
 </script>
 </body>
 </html>

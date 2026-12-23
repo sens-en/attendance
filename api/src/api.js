@@ -648,6 +648,7 @@ async function bookCreate(c, p) {
 async function bookMake(c, p, o) {
   const { name, email, phone, note, purpose, meet, place } = o;
   const offline = meet === 'オフライン';
+  const yui = !!o.zoomLater; // 申し込みページ（結）の予約
   const full = 'その時間は埋まってしまいました。別の時間を選んでください';
   const ok = (await slotsData(c)).days.some(d => d.date === p.date && d.slots.indexOf(p.time) >= 0);
   if (!ok) throw new AppError(full);
@@ -667,7 +668,8 @@ async function bookMake(c, p, o) {
         .bind(c.now, owner, p.date, p.time, end, '【' + meet + '】' + purpose + '：' + name + '様', !offline && !o.zoomLater && /^https?:\/\//.test(zoom) ? zoom : ''),
       db.prepare(`INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, contact, note, plan_id, code, status, email, phone, purpose, meet, place, via) VALUES (${nextId('bookings')}, ?, ?, ?, ?, ?, ?, ?, last_insert_rowid(), ?, '予約', ?, ?, ?, ?, ?, ?)`)
         .bind(c.now, p.date, p.time, end, name, contact, note, code, email, phone, purpose, meet, place, o.zoomLater ? 'yui' : ''),
-    ]);
+    ].concat(o.extra ? o.extra(code) : [])); // 日時の変更：前の予約を「変更」にするのも同じ1回で
+
   } catch (e) {
     if (/UNIQUE|constraint/i.test(e.message || '')) throw new AppError(full);
     throw e;
@@ -675,22 +677,30 @@ async function bookMake(c, p, o) {
   c.job('plan', { id: out[0].meta.last_row_id, recreate: false });
   c.job('row', { tab: 'bookings', id: out[1].meta.last_row_id });
   const wd = wdOf(p.date);
-  const cancelUrl = c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token) + '&c=' + code;
+  // 申し込みページの予約は、日時の変更もできるページ（yui.html）へ。予約ページの予約はキャンセルのページ（book.html）へ
+  const cancelUrl = c.env.APP_URL + (yui ? 'yui.html' : 'book.html') + '?t=' + encodeURIComponent(p.token) + '&c=' + code;
   // 確認メール（用件・日時・Zoom か場所・キャンセル用のURL）
   // オンライン: Zoom のURLとID・パスコード。オフライン: Zoom は書かず、設定「オフラインの場所」（無ければ「追ってご連絡します」）
   const what = bookWhat(purpose, meet), offPlace = String(c.getSetting('オフラインの場所') || '').trim();
   const zoomPart = offline ? (offPlace ? '\n\n当日は、下記の場所にお越しください。\n' + offPlace : '\n\n場所は追ってご連絡します。')
     : o.zoomLater ? '\n\nZoomのURLは、このあと別のメールでお送りします。'
     : zoom || zoomId ? '\n\n当日は、下記のZoomからご参加ください。' + (zoom ? '\n' + zoom : '') + (zoomId ? '\n' + zoomId : '') : '';
-  const m = bookMail(name + ' 様\n\nご予約ありがとうございます。以下の内容で確定しました。\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
-    '\n\nキャンセルする場合は、こちらから手続きできます。', '予約をキャンセルする', cancelUrl, String(c.getSetting('予約ページの見出し') || ''), '#d93025');
+  const lead = o.changed ? (o.changed.from ? 'ご予約の日時を変更しました。新しい日時は以下のとおりです。\n（変更前：' + o.changed.from + '）'
+    : 'あらためてご予約いただき、ありがとうございます。以下の内容で確定しました。') : 'ご予約ありがとうございます。以下の内容で確定しました。';
+  const m = bookMail(name + ' 様\n\n' + lead + '\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
+    (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
+    yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
   const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
-  const subject = '【予約確定】' + what + ' ' + when;
+  const subject = (o.changed && o.changed.from ? '【予約変更】' : '【予約確定】') + what + ' ' + when;
   const mail = o.zoomLater && yuiMailOn(c) ? { to: email, subject, text: m.text, html: m.html } : null;
   if (!mail) c.mail(email, subject, m.text, '株式会社Sens', m.html);
-  c.line('【予約】' + what + '\n' + when + '\n' + name + '様（' + contact + '）' + (place ? '\n希望の場所: ' + place : '') + (note ? '\n' + note : ''));
-  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail };
+  c.line((o.changed ? (o.changed.from ? '【予約変更】' : '【予約（キャンセル後の取り直し）】') : '【予約】') + what + '\n' + when +
+    (o.changed && o.changed.from ? '（変更前: ' + o.changed.from + '）' : '') + '\n' + name + '様（' + contact + '）' + (place ? '\n希望の場所: ' + place : '') + (note ? '\n' + note : ''));
+  return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail, extra: out.slice(2) };
 }
+
+/** 申し込みページ（結）のお客様へのメールに書く名前 */
+export const YUI_BRAND = '結-yui-';
 
 /** お客様へのメールを管理表_結に送ってもらえるか（送り先と合言葉がある） */
 function yuiMailOn(c) { return !!(c.env.YUI_URL && c.env.YUI_KEY); }
@@ -825,11 +835,15 @@ async function bookFind(c, p) {
   bookCheck(c, p.token);
   const code = String(p.code || '');
   if (code.length < 12) throw new AppError('予約が見つかりません');
-  const r = await c.db.prepare('SELECT * FROM bookings WHERE code = ? ORDER BY id LIMIT 1').bind(code).first();
+  const find = x => c.db.prepare('SELECT * FROM bookings WHERE code = ? ORDER BY id LIMIT 1').bind(x).first();
+  let r = await find(code);
   if (!r) throw new AppError('予約が見つかりません');
+  // 日時を変更した予約は、新しい予約をたどる（前のメールのURLを開いても、今の予約が出る）
+  for (let i = 0; i < 20 && r.moved_to; i++) { const n = await find(String(r.moved_to)); if (!n) break; r = n; }
   const d = r.date, start = timeStr(r.start_t);
   return { r, info: { date: d, wd: wdOf(d), start, end: timeStr(r.end_t), guest: String(r.guest),
-    cancelled: String(r.status) === 'キャンセル', past: parseDateTime(d, start) <= c.now, purpose: String(r.purpose || ''), meet: String(r.meet || '') } };
+    cancelled: String(r.status) === 'キャンセル', past: parseDateTime(d, start) <= c.now, purpose: String(r.purpose || ''), meet: String(r.meet || ''),
+    yui: String(r.via || '') === 'yui', code: String(r.code) } };
 }
 /** キャンセル用URLで開いたときの予約内容 */
 async function bookInfo(c, p) { return (await bookFind(c, p)).info; }
@@ -855,15 +869,44 @@ async function bookCancel(c, p) {
   c.line('【予約キャンセル】' + (what ? what + '\n' : '') + when + '\n' + x.guest + '様がキャンセルしました');
   const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
   if (email) {
+    const yuiPage = String(f.r.via || '') === 'yui'; // 申し込みページの予約は、アンケートを書き直さずに日時だけ選び直せる
     const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (what ? what + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end) +
-      '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する', c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
-      String(c.getSetting('予約ページの見出し') || ''), '#1a73e8');
+      '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する',
+      yuiPage ? c.env.APP_URL + 'yui.html?t=' + encodeURIComponent(p.token) + '&c=' + String(f.r.code) : c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
+      yuiPage ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yuiPage ? '#524146' : '#1a73e8');
     const subject = '【予約キャンセル】' + (what ? what + ' ' : '') + when;
     if (viaYui) yuiData.mail = { to: email, subject, text: m.text, html: m.html };
     else c.mail(email, subject, m.text, '株式会社Sens', m.html);
   }
   c.job('yui', { op: 'cancel', dry: c.isTest, data: yuiData });
   return x;
+}
+
+/**
+ * 申し込みページの予約の日時を変える（キャンセルしたあとの取り直しも）。p: {token, code, date, time}
+ * 新しい予約を入れて、前の予約は「変更」（moved_to = 新しい予約番号）にする。アンケートは書き直さない。
+ * 管理表_結には op: reschedule で知らせる（回答シートの日時と予約番号・見込客名簿の初回打合せ日時・Zoom を変え、お客様へメール）
+ */
+async function yuiReschedule(c, p) {
+  p = p || {};
+  const f = await bookFind(c, p);
+  const old = f.r, x = f.info;
+  if (!x.yui) throw new AppError('このご予約はここから変更できません。直接ご連絡ください');
+  if (!x.cancelled && x.past) throw new AppError('開始時刻を過ぎた予約は変更できません。直接ご連絡ください');
+  if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('新しい日時を選んでください');
+  if (!x.cancelled && x.date === p.date && x.start === p.time) throw new AppError('いまのご予約と同じ日時です。別の日時を選んでください');
+  const db = c.db, planId = Number(old.plan_id);
+  const from = x.cancelled ? '' : whenLine(x.date, x.wd, x.start, x.end);
+  const r = await bookMake(c, { token: p.token, date: p.date, time: p.time }, {
+    name: String(old.guest), email: String(old.email || ''), phone: '', note: String(old.note || ''), purpose: String(old.purpose || ''),
+    meet: 'オンライン', place: '', zoomLater: true, changed: { from },
+    extra: code => [db.prepare("UPDATE bookings SET status = '変更', moved_to = ? WHERE id = ? AND status IN ('予約', 'キャンセル')").bind(code, old.id)]
+      .concat(planId && !x.cancelled ? [db.prepare("UPDATE plans SET status = '削除' WHERE id = ?").bind(planId)] : []),
+  });
+  if (planId && !x.cancelled) c.job('plan', { id: planId, recreate: false });
+  c.job('row', { tab: 'bookings', id: old.id });
+  c.job('yui', { op: 'reschedule', dry: c.isTest, data: { oldCode: String(old.code), code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, mail: r.mail } });
+  return { date: r.date, wd: r.wd, start: r.start, end: r.end, code: r.code };
 }
 
 /* ---------------- 毎日・毎時の処理 ---------------- */
@@ -899,4 +942,4 @@ export async function checkMissedClockOut(c) {
 }
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
-  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiContractInfo, yuiContract };
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract };
