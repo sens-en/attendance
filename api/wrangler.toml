@@ -11,6 +11,7 @@ enabled = true
 [vars]
 APP_URL = "https://sens-en.github.io/attendance/"
 GAS_URL = "https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec"
+YUI_URL = "https://script.google.com/macros/s/AKfycby5VOeP0AS1o671wvF3wb9zxEWLGLjh9FNJkLQUTmNlaAfZ56xdKV_4vmsyuqus0_m0/exec"  # 管理表_結の受け口（申し込みページの回答）
 TEST = "0"
 
 [[d1_databases]]
@@ -29,6 +30,7 @@ name = "attendance-api-test"
 [env.test.vars]
 APP_URL = "https://sens-en.github.io/attendance/"
 GAS_URL = "https://script.google.com/macros/s/AKfycbxRMLQMUaCvnX_pB_9JzUa-VWmDySjzlNwFhPpWkHgp1NaYVNn6hh8Ve_fwznF7Ym79/exec"
+YUI_URL = "https://script.google.com/macros/s/AKfycby5VOeP0AS1o671wvF3wb9zxEWLGLjh9FNJkLQUTmNlaAfZ56xdKV_4vmsyuqus0_m0/exec"  # 管理表_結の受け口（申し込みページの回答）
 TEST = "1"
 
 [[env.test.d1_databases]]
