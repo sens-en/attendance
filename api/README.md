@@ -33,6 +33,7 @@
 | `LINE_TOKEN` | LINE公式アカウントのチャネルアクセストークン（本番だけ）。**トークンを変えたらここも入れ直す** |
 | `BACKSTAGE_KEY` | Apps Script の裏方と共有する合言葉（Script Properties の `BACKSTAGE_KEY` と同じ値） |
 | `ADMIN_KEY` | 管理用の操作とテスト用の合言葉 |
+| `YUI_KEY` | 管理表_結（申し込みページの回答の送り先）と共有する合言葉（管理表の Script Properties の `APPLY_HOOK_KEY` と同じ値） |
 
 ## 反映
 
@@ -56,6 +57,12 @@ wrangler deploy --env test                                   # テスト用
   - オンライン: 確認メールに Zoom のURLとID・パスコード
   - オフライン: Zoom は書かない。確認メールには設定タブの「オフラインの場所」行の内容（無ければ「場所は追ってご連絡します」）。
     お客様が書いた「ご希望の場所」（任意）は、カレンダーの説明・LINE・予約の表の「希望の場所」列に出る
+- 申し込みページ（`yui.html?t=<予約ページの合言葉>`）: 結の初回アンケートと初回打合せの予約を1ページで。空き枠は予約ページと同じ
+  - 予約を入れてから（埋まっていたら何も保存しない）、回答を管理表_結のウェブアプリ（`YUI_URL`）へ送る（後から行う仕事 `yui`。届くまでやり直す。順番を守る）
+  - 用件は設定タブの「申し込みページの用件」行（無ければ「結 無料相談」）。オンライン（Zoom）だけ
+  - 確認メールには Zoom のURLを書かない（管理表がお客様ごとのZoomを作って、別のメールで送る）
+  - キャンセル用のURLでキャンセルされたら、管理表にも知らせる（申し込みページ以外の予約は管理表が無視する）
+  - `YUI_URL` か `YUI_KEY` が無ければ管理表へは送らない。テスト用の環境からは `test: true`（管理表は確かめるだけで書かない）
 
 ## 管理用の操作
 
@@ -88,6 +95,7 @@ BACKSTAGE_KEY=… ADMIN_KEY=… node test/e2e.js old 旧.json    # 旧サーバ�
 BACKSTAGE_KEY=… ADMIN_KEY=… node test/e2e.js new 新.json    # 新サーバーの通しテストと応答時間
 node test/e2e.js table 旧.json 新.json                       # 新旧の応答時間の表
 node test/ui.js <画面のURL> <playwright-core> <chrome>       # 画面テスト（押した瞬間に変わるか、など）
+node test/yui-local.mjs                                      # 申し込みページの処理（node:sqlite で。Worker・D1 は使わない）
 ```
 
 テストは「テスト_」で始まるタブとテスト用の D1 だけを使い、LINE・メールは送らない。

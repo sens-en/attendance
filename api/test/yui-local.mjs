@@ -1,0 +1,105 @@
+// 申し込みページ（yuiSlots / yuiApply / bookCancel → 管理表_結）を node:sqlite で確かめる（Worker も D1 も使わない）: node test/yui-local.mjs
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+const sqlite = new DatabaseSync(':memory:');
+sqlite.exec(fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+// D1 と同じ形の薄い包み
+const wrap = (sql, args = []) => ({
+  sql, args,
+  bind(...a) { return wrap(sql, a); },
+  _st() { return sqlite.prepare(sql); },
+  async all() { return { results: this._st().all(...this.args) }; },
+  async first() { return this._st().get(...this.args) || null; },
+  async run() { const r = this._st().run(...this.args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; },
+});
+const runOne = s => { if (/\bRETURNING\b/i.test(s.sql) || /^\s*SELECT/i.test(s.sql)) return { results: s._st().all(...s.args), meta: {} };
+  const r = s._st().run(...s.args); return { results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
+const DB = { prepare: sql => wrap(sql), async batch(list) { sqlite.exec('BEGIN'); try { const o = list.map(runOne); sqlite.exec('COMMIT'); return o; } catch (e) { sqlite.exec('ROLLBACK'); throw e; } } };
+
+const { Ctx } = await import('../src/ctx.js');
+const { API } = await import('../src/api.js');
+const jobs = await import('../src/jobs.js');
+let failed = 0;
+const check = (l, ok, d) => { console.log((ok ? '✅ ' : '❌ ') + l + (ok || !d ? '' : '\n   → ' + d)); if (!ok) failed++; };
+
+// 片山さん（管理者）と設定
+sqlite.prepare("INSERT INTO staff (pos, name, pin, admin, active) VALUES (1, '片山', '1234', 'はい', 'はい')").run();
+const set = (k, v, i) => sqlite.prepare('INSERT INTO settings (pos, key, value) VALUES (?, ?, ?)').run(i, k, v);
+set('予約ページの合言葉', 'TOKEN123', 1); set('予約の曜日', '月火水木金土日', 2); set('予約の受付時間', '10:00-12:00', 3);
+set('予約の枠(分)', '60', 4); set('予約できる日数', '7', 5); set('予約のZoom URL', 'https://zoom.us/j/fixed', 6);
+const env = { DB, APP_URL: 'https://sens-en.github.io/attendance/', TEST: '0', YUI_URL: 'https://script.google.com/macros/s/X/exec', YUI_KEY: 'k'.repeat(40) };
+const ectx = { waitUntil() {} };
+const ctx = async () => { const c = new Ctx(env, ectx, null); await c.load(); return c; };
+const callApi = async (fn, ...a) => { const c = await ctx(); const out = await API[fn](c, ...a); await c.flushJobs(); return { out, jobs: c.jobs }; };
+const outbox = kind => sqlite.prepare('SELECT * FROM outbox WHERE kind = ? ORDER BY seq').all(kind).map(r => Object.assign(r, { payload: JSON.parse(r.payload) }));
+
+const s = (await callApi('yuiSlots', 'TOKEN123')).out;
+check('空き時間と質問の選択肢を返す', s.days.length > 0 && s.choices.menus.indexOf('エンドロール') >= 0 && s.choices.sources.length === 4, JSON.stringify(s).slice(0, 200));
+let bad = null; try { await callApi('yuiSlots', 'WRONG'); } catch (e) { bad = e.message; }
+check('合言葉が違えば開けない', /使えません/.test(bad || ''));
+
+const day = s.days[s.days.length - 1], slot = day.slots[0];
+const survey = { groom: 'たろう', bride: 'はなこ', account: '@yui', weddingDate: '2027-10-10', menus: ['オープニング', 'ドローン'], image: '感動的', source: 'Instagram', consult: 'よろしく', agree: true };
+const req = extra => Object.assign({ token: 'TOKEN123', date: day.date, time: slot, email: 'g@example.com', phone: '090', survey }, extra || {});
+const err = async p => { try { await callApi('yuiApply', p); return ''; } catch (e) { return e.message; } };
+check('同意がなければ受け付けない', /プライバシー/.test(await err(req({ survey: Object.assign({}, survey, { agree: false }) }))));
+check('メニューを選ばなければ受け付けない', /メニュー/.test(await err(req({ survey: Object.assign({}, survey, { menus: [] }) }))));
+check('メールアドレスの形が違えば受け付けない', /形/.test(await err(req({ email: 'x' }))));
+check('日時を選ばなければ受け付けない', /日時/.test(await err(req({ time: '' }))));
+check('ここまで予約は1件も入っていない', sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 0);
+
+const r1 = (await callApi('yuiApply', req())).out;
+const b = sqlite.prepare('SELECT * FROM bookings').all();
+const pl = sqlite.prepare('SELECT * FROM plans').all();
+check('予約が入る（用件「結 無料相談」・オンライン・お名前は「たろう・はなこ」）', b.length === 1 && b[0].purpose === '結 無料相談' && b[0].meet === 'オンライン' && b[0].guest === 'たろう・はなこ' && r1.start === slot && !('code' in r1), JSON.stringify(b[0]));
+check('片山さんの予定に入る（固定のZoomのURLは付けない）', pl.length === 1 && pl[0].name === '片山' && pl[0].link === '' && /結 無料相談：たろう・はなこ様/.test(pl[0].memo), JSON.stringify(pl[0]));
+const y = outbox('yui');
+check('管理表へ送る仕事（回答・予約番号・日時）', y.length === 1 && y[0].payload.op === 'apply' && y[0].payload.data.code === b[0].code && y[0].payload.data.survey.groom === 'たろう' &&
+  y[0].payload.data.date === day.date && y[0].payload.data.time === slot && y[0].payload.data.email === 'g@example.com', JSON.stringify(y[0] && y[0].payload));
+const mail = outbox('mail').pop();
+check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）', mail && /別のメールでお送りします/.test(mail.payload.body) && mail.payload.body.indexOf('zoom.us/j/fixed') === -1 && /キャンセル/.test(mail.payload.body), mail && mail.payload.body);
+check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
+check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
+const s2 = (await callApi('yuiSlots', 'TOKEN123')).out;
+check('予約した時間は空き時間から消える', !s2.days.some(d => d.date === day.date && d.slots.indexOf(slot) >= 0));
+
+// 予約ページ（今まで）も変わらず動く
+const day2 = s2.days[0], slot2 = day2.slots[0];
+const r2 = (await callApi('bookCreate', { token: 'TOKEN123', date: day2.date, time: slot2, purpose: '結 打ち合わせ', meet: 'オンライン', guest: '山田', email: 'y@example.com' })).out;
+const mail2 = outbox('mail').pop();
+check('予約ページ（今まで）：固定のZoomのURLを書く・予約番号は返さない・管理表へは送らない', mail2.payload.body.indexOf('zoom.us/j/fixed') !== -1 && !('code' in r2) && outbox('yui').length === 1 &&
+  sqlite.prepare('SELECT link FROM plans ORDER BY id DESC').get().link === 'https://zoom.us/j/fixed');
+
+// キャンセル → 管理表へも
+const cx = (await callApi('bookCancel', { token: 'TOKEN123', code: b[0].code })).out;
+const y2 = outbox('yui');
+check('キャンセル：管理表へ送る仕事（予約番号）', cx.cancelled && y2.length === 2 && y2[1].payload.op === 'cancel' && y2[1].payload.data.code === b[0].code);
+await callApi('bookCancel', { token: 'TOKEN123', code: b[0].code });
+check('同じキャンセルを2回押しても、管理表へは1回だけ', outbox('yui').length === 2);
+
+// 管理表へ送る（ウェブアプリの返事を模型で）
+const sent = []; let failNext = true;
+globalThis.fetch = async (url, o) => { sent.push({ url, body: JSON.parse(o.body) }); const b = JSON.parse(o.body);
+  const res = b.op === 'apply' && failNext ? (failNext = false, null) ||  { ok: false, error: '一時的なエラー' } : b.key !== env.YUI_KEY ? { ok: false, permanent: true, error: '合言葉が違います' } : { ok: true, data: { row: 5 } };
+  return { status: 200, text: async () => JSON.stringify(res) }; };
+const sum1 = await jobs.drain(env, 30000);
+check('1回目は失敗 → 申し込みもキャンセルもやり直しに回す', sum1.retry === 2 && sent[0].url === env.YUI_URL && sent[0].body.key === env.YUI_KEY && sent[0].body.test === false && sent[0].body.op === 'apply', JSON.stringify(sum1));
+sqlite.prepare("UPDATE outbox SET next_at = 0 WHERE kind = 'yui'").run();
+const sum2 = await jobs.drain(env, 30000);
+check('1件目が送れなければ後ろ（キャンセル）は送らずに待ち、やり直しで順番どおり届く', sum2.done >= 2 && sent.map(x => x.body.op).join(',') === 'apply,apply,cancel', JSON.stringify(sum2) + JSON.stringify(sent.map(x => x.body.op)));
+check('届いたら、仕事に残した個人情報を消す', outbox('yui').every(j => j.status === 'done' && JSON.stringify(j.payload) === '{}'));
+
+// テスト用の環境 → 管理表には「確かめるだけ」
+env.TEST = '1'; sent.length = 0;
+const s3 = (await callApi('yuiSlots', 'TOKEN123')).out;
+await callApi('yuiApply', req({ date: s3.days[0].date, time: s3.days[0].slots[0] }));
+await jobs.drain(env, 30000);
+check('テスト用の環境からは test: true（管理表は書かない）', sent.length === 1 && sent[0].body.test === true);
+// 送り先が未設定なら送らずに終わる
+env.TEST = '0'; delete env.YUI_URL; sent.length = 0;
+const s4 = (await callApi('yuiSlots', 'TOKEN123')).out;
+await callApi('yuiApply', req({ date: s4.days[0].date, time: s4.days[0].slots[0] }));
+const sum4 = await jobs.drain(env, 30000);
+check('管理表の送り先が未設定なら送らない（たまらない）', sent.length === 0 && outbox('yui').every(j => j.status === 'done'), JSON.stringify(sum4));
+
+console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');

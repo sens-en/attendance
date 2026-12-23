@@ -4,6 +4,7 @@
 
 const GOOGLE_KINDS = ['plan', 'row', 'todos', 'staff', 'photo', 'mail'];
 const NET_KINDS = ['line', 'discord'];
+const YUI_KINDS = ['yui']; // 管理表_結（申し込みページの回答・キャンセル）
 const STALE = 120e3;        // これ以上「実行中」のままなら、途中で止まったとみなしてやり直す
 const MAX_ATTEMPTS = 10;
 
@@ -49,6 +50,7 @@ export async function drain(env, budget = 20000, googleBatch = 3) {
   const sum = { done: 0, retry: 0, failed: 0 };
   const lanes = [lane(env, meta, NET_KINDS, deadline, sum, 20, runNet, 500)];
   if (meta.google === 'on') lanes.push(lane(env, meta, GOOGLE_KINDS, deadline, sum, googleBatch, runGoogle, 6000));
+  lanes.push(lane(env, meta, YUI_KINDS, deadline, sum, 3, runYui, 8000));
   await Promise.all(lanes);
   return sum;
 }
@@ -85,7 +87,7 @@ async function lane(env, meta, kinds, deadline, sum, max, run, perJob) {
       const r = results[i] || { ok: false, error: '結果がありません' };
       if (r.ok) {
         sum.done++;
-        st.push(db.prepare("UPDATE outbox SET status = 'done', done_at = ?, result = ?, payload = CASE WHEN kind IN ('mail', 'line') THEN '{}' ELSE payload END WHERE seq = ?")
+        st.push(db.prepare("UPDATE outbox SET status = 'done', done_at = ?, result = ?, payload = CASE WHEN kind IN ('mail', 'line', 'yui') THEN '{}' ELSE payload END WHERE seq = ?")
           .bind(Date.now(), String(r.result || 'ok').slice(0, 300), j.seq));
       } else if (r.permanent || j.attempts >= (j.kind === 'line' ? 3 : MAX_ATTEMPTS)) {
         sum.failed++;
@@ -140,6 +142,29 @@ async function sendDiscord(env, meta, j) {
   if (!url) return { ok: true, result: 'no webhook' };
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: j.payload.text }), signal: AbortSignal.timeout(10000) });
   return res.ok ? { ok: true, result: 'sent' } : { ok: false, permanent: res.status < 500 && res.status !== 429, error: 'Discord ' + res.status };
+}
+
+/* ---------------- 管理表_結（申し込みページ） ---------------- */
+
+/** 管理表_結のウェブアプリへ送る。YUI_URL（vars）と YUI_KEY（秘密）がなければ送らずに終わる */
+async function runYui(env, meta, jobs, timeLeft) {
+  const out = [];
+  for (const j of jobs) {
+    if (!env.YUI_URL || !env.YUI_KEY) { out.push({ ok: true, result: 'skip（管理表の送り先が未設定）' }); continue; }
+    // 申し込み → キャンセルの順を守る：前の仕事が送れなかったら、後ろは送らずに待つ
+    if (out.some(r => !r.ok)) { out.push({ ok: false, error: '前の送信を待っています' }); continue; }
+    try {
+      const res = await fetch(env.YUI_URL, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(Math.max(5000, Math.min(timeLeft, 60000))),
+        body: JSON.stringify({ key: env.YUI_KEY, op: j.payload.op, data: j.payload.data, test: env.TEST === '1' || !!j.payload.dry }),
+      });
+      const text = await res.text();
+      let r;
+      try { r = JSON.parse(text); } catch (e) { out.push({ ok: false, error: '管理表の返事が読めません（http ' + res.status + '）' }); continue; }
+      out.push(r.ok ? { ok: true, result: JSON.stringify(r.data || {}) } : { ok: false, permanent: !!r.permanent, error: '管理表: ' + r.error });
+    } catch (e) { out.push({ ok: false, error: e.message || String(e) }); }
+  }
+  return out;
 }
 
 /* ---------------- Google（Apps Script の裏方） ---------------- */
