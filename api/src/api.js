@@ -640,15 +640,15 @@ async function bookCreate(c, p) {
 }
 
 /**
- * 予約を入れる（予約ページ・申し込みページで共通）。o: {name, email, phone, note, purpose, meet, place, zoomLater}
- * zoomLater = 確認メールに Zoom のURLを書かず「このあと別のメールで」と書く（申し込みページ：管理表がお客様ごとのZoomを送る）
- *   申し込みページの予約は via = 'yui'。管理表の送り先があれば、確認メールはここから送らずに中身（mail）を返し、
+ * 予約を入れる（予約ページ・初回お打合せお申込みフォームで共通）。o: {name, email, phone, note, purpose, meet, place, zoomLater}
+ * zoomLater = 確認メールに Zoom のURLを書かず「このあと別のメールで」と書く（初回お打合せお申込みフォーム：管理表がお客様ごとのZoomを送る）
+ *   初回お打合せお申込みフォームの予約は via = 'yui'。管理表の送り先があれば、確認メールはここから送らずに中身（mail）を返し、
  *   管理表が送り主「結 <wedding@yui.en-products.com>」で送る（yuiMailOn）
  */
 async function bookMake(c, p, o) {
   const { name, email, phone, note, purpose, meet, place } = o;
   const offline = meet === 'オフライン';
-  const yui = !!o.zoomLater; // 申し込みページ（結）の予約
+  const yui = !!o.zoomLater; // 初回お打合せお申込みフォーム（結）の予約
   const full = 'その時間は埋まってしまいました。別の時間を選んでください';
   const ok = (await slotsData(c)).days.some(d => d.date === p.date && d.slots.indexOf(p.time) >= 0);
   if (!ok) throw new AppError(full);
@@ -677,7 +677,7 @@ async function bookMake(c, p, o) {
   c.job('plan', { id: out[0].meta.last_row_id, recreate: false });
   c.job('row', { tab: 'bookings', id: out[1].meta.last_row_id });
   const wd = wdOf(p.date);
-  // 申し込みページの予約は、日時の変更もできるページ（yui.html）へ。予約ページの予約はキャンセルのページ（book.html）へ
+  // 初回お打合せお申込みフォームの予約は、日時の変更もできるページ（yui.html）へ。予約ページの予約はキャンセルのページ（book.html）へ
   const cancelUrl = c.env.APP_URL + (yui ? 'yui.html' : 'book.html') + '?t=' + encodeURIComponent(p.token) + '&c=' + code;
   // 確認メール（用件・日時・Zoom か場所・キャンセル用のURL）
   // オンライン: Zoom のURLとID・パスコード。オフライン: Zoom は書かず、設定「オフラインの場所」（無ければ「追ってご連絡します」）
@@ -691,7 +691,7 @@ async function bookMake(c, p, o) {
     (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
     yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
   const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
-  // 件名：申し込みページ（結）は【結-yui-】で始める
+  // 件名：初回お打合せお申込みフォーム（結）は【結-yui-】で始める
   const subject = yui ? '【' + YUI_BRAND + '】' + (o.changed && o.changed.from ? 'ご予約の日時変更' : 'ご予約確定') + ' ' + what + ' ' + when
     : '【予約確定】' + what + ' ' + when;
   const mail = o.zoomLater && yuiMailOn(c) ? { to: email, subject, text: m.text, html: m.html } : null;
@@ -701,30 +701,30 @@ async function bookMake(c, p, o) {
   return { date: p.date, wd, start: p.time, end, cancelUrl, purpose, meet, code, mail, extra: out.slice(2) };
 }
 
-/** 申し込みページ（結）のお客様へのメールに書く名前 */
+/** 初回お打合せお申込みフォーム（結）のお客様へのメールに書く名前 */
 export const YUI_BRAND = '結-yui-';
 
 /** お客様へのメールを管理表_結に送ってもらえるか（送り先と合言葉がある） */
 function yuiMailOn(c) { return !!(c.env.YUI_URL && c.env.YUI_KEY); }
 
-/* ---------------- 申し込みページ（結の初回アンケート＋初回打合せの予約を1ページで） ---------------- */
+/* ---------------- 初回お打合せお申込みフォーム（結の初回アンケート＋初回打合せの予約を1ページで） ---------------- */
 // 予約が入ったら、アンケートの回答を管理表_結（Apps Script のウェブアプリ）へ送る（後から行う仕事 'yui'。届くまでやり直す）
 // 設定: 申し込みページの用件（無ければ「結 無料相談」）。打ち合わせはオンライン（Zoom）だけ
 
-/** 申し込みページの質問の選択肢（Googleフォームの初回アンケートと同じ。「その他」は自由記入） */
+/** 初回お打合せお申込みフォームの質問の選択肢（Googleフォームの初回アンケートと同じ。「その他」は自由記入） */
 export const YUI_CHOICES = {
   menus: ['オープニング', 'プロフィール', 'エンドロール', 'まだ決まっていない'],
   images: ['おしゃれ', 'ポップ・明るい', '感動的', '映画風', 'シンプル', 'お任せ'],
   sources: ['Instagram', 'TikTok', '知人・プランナーの紹介', '検索エンジン（Google/Yahoo等）'],
 };
 
-/** 申し込みページを開いたとき：空き時間と質問の選択肢 */
+/** 初回お打合せお申込みフォームを開いたとき：空き時間と質問の選択肢 */
 async function yuiSlots(c, token) {
   const d = await bookSlots(c, token);
   return Object.assign(d, { choices: YUI_CHOICES });
 }
 
-/** 申し込み: 予約を入れてから、回答を管理表へ送る（埋まっていたら何も保存しない） */
+/** 申込み: 予約を入れてから、回答を管理表へ送る（埋まっていたら何も保存しない） */
 async function yuiApply(c, p) {
   p = p || {};
   bookCheck(c, p.token);
@@ -764,8 +764,8 @@ export const YUI_PREFECTURES = ['北海道', '青森県', '岩手県', '宮城�
   '鳥取県', '島根県', '岡山県', '広島県', '山口県', '徳島県', '香川県', '愛媛県', '高知県', '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県', '沖縄県'];
 
 /** 管理IDの署名を確かめる（違えば開けない） */
-/* ---------------- 何ステップ目まで進んだか（申し込みページ・ご契約お申込みフォーム） ---------------- */
-// ページ: apply = 1 開いた, 2 Step 2, 3 Step 3, 4 申し込み完了 / contract = 1〜4 各Step, 5 確認画面, 6 送信完了
+/* ---------------- 何ステップ目まで進んだか（初回お打合せお申込みフォーム・ご契約お申込みフォーム） ---------------- */
+// ページ: apply = 1 開いた, 2 Step 2, 3 Step 3, 4 申込み完了 / contract = 1〜4 各Step, 5 確認画面, 6 送信完了
 export const YUI_STEPS = { apply: 4, contract: 6 };
 async function yuiStep(c, p) {
   p = p || {};
@@ -824,7 +824,7 @@ async function yuiAsk(c, op, data) {
 async function yuiContractInfo(c, p) {
   const id = await yuiContractCheck(c, p);
   const d = await yuiAsk(c, 'contractInfo', { id });
-  if (!d.found) throw new AppError('お申し込みの情報が見つかりません。お手数ですが、結までご連絡ください');
+  if (!d.found) throw new AppError('お申込みの情報が見つかりません。お手数ですが、結までご連絡ください');
   return { id, weddingDate: YMD.test(d.weddingDate || '') ? d.weddingDate : '', email: isEmail(d.email || '') ? d.email : '', submitted: !!d.submitted, prefectures: YUI_PREFECTURES };
 }
 
@@ -891,7 +891,7 @@ async function bookCancel(c, p) {
   if (!out[0].meta.changes) return x; // 同時に2回押されたとき、知らせは1回だけ
   if (planId) c.job('plan', { id: planId, recreate: false });
   c.job('row', { tab: 'bookings', id: f.r.id });
-  // 申し込みページからの予約なら、管理表の確定日時を消す（キャンセルのメールも管理表が wedding@ から送る）
+  // 初回お打合せお申込みフォームからの予約なら、管理表の確定日時を消す（キャンセルのメールも管理表が wedding@ から送る）
   const viaYui = String(f.r.via || '') === 'yui' && yuiMailOn(c);
   const yuiData = { code: String(f.r.code) };
   // 用件を選ぶ前に入った予約には用件がない（そのときは日時だけ）。オンライン／オフラインを選ぶ前の予約は用件だけ
@@ -899,7 +899,7 @@ async function bookCancel(c, p) {
   c.line('【予約キャンセル】' + (what ? what + '\n' : '') + when + '\n' + x.guest + '様がキャンセルしました');
   const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
   if (email) {
-    const yuiPage = String(f.r.via || '') === 'yui'; // 申し込みページの予約は、アンケートを書き直さずに日時だけ選び直せる
+    const yuiPage = String(f.r.via || '') === 'yui'; // 初回お打合せお申込みフォームの予約は、アンケートを書き直さずに日時だけ選び直せる
     const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (what ? what + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end) +
       '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する',
       yuiPage ? c.env.APP_URL + 'yui.html?t=' + encodeURIComponent(p.token) + '&c=' + String(f.r.code) : c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
@@ -913,7 +913,7 @@ async function bookCancel(c, p) {
 }
 
 /**
- * 申し込みページの予約の日時を変える（キャンセルしたあとの取り直しも）。p: {token, code, date, time}
+ * 初回お打合せお申込みフォームの予約の日時を変える（キャンセルしたあとの取り直しも）。p: {token, code, date, time}
  * 新しい予約を入れて、前の予約は「変更」（moved_to = 新しい予約番号）にする。アンケートは書き直さない。
  * 管理表_結には op: reschedule で知らせる（回答シートの日時と予約番号・見込客名簿の初回打合せ日時・Zoom を変え、お客様へメール）
  */

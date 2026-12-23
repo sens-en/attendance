@@ -146,7 +146,7 @@
 <main>
   <div class="hero" id="hero">
     <h1>ご契約お申込みフォーム</h1>
-    <p class="lead">このたびは結にお申し込みいただき、誠にありがとうございます。<br>ご契約と、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意を4つのステップでお願いいたします。</p>
+    <p class="lead">このたびは結にお申込みいただき、誠にありがとうございます。<br>ご契約と、撮影・ムービーの準備のために、お二人のお名前・挙式・ご連絡先のご入力と、撮影同意書・誓約書へのご同意を4つのステップでお願いいたします。</p>
   </div>
 
   <div class="msg" id="loadMsg"></div>
@@ -261,7 +261,7 @@
           <h3>5. 肖像権、著作権、プライバシーに関して</h3>
           <ul>
             <li>撮影致しました写真の肖像権はお客様個人に、著作権は撮影者に帰属します。また、当インスタグラムなどのSNSでの使用は「撮影後アンケート」にて承諾の有無を回答していただき使用いたします。さらに、掲載後よりお客様より掲載停止のご連絡をいただいた場合は、早急に掲載の削除手続きを行います。</li>
-            <li>弊社は使用利用・個人所蔵のためのお写真、動画の撮影をしております。商業目的にて撮影を希望される場合は、申し込みの前にその旨を必ずご連絡ください。別途お見積もりとさせていただきます。撮影後に商業目的にて使用されたい場合にも必ずご連絡をお願いいたします。</li>
+            <li>弊社は使用利用・個人所蔵のためのお写真、動画の撮影をしております。商業目的にて撮影を希望される場合は、申込みの前にその旨を必ずご連絡ください。別途お見積もりとさせていただきます。撮影後に商業目的にて使用されたい場合にも必ずご連絡をお願いいたします。</li>
             <li>当社によるお客様の個人情報の取扱いについては、当社のプライバシーポリシー（<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" onclick="policyOpened()">https://yui.en-products.com/privacy-policy</a>）の定めによるものとし、お客様はこのプライバシーポリシーに従って当社がお客様の個人情報を取り扱うことについて同意するものとします。</li>
           </ul>
           <h3>6. データ管理に関して</h3>
@@ -600,7 +600,7 @@ function clearDraft() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} 
 function load() {
   call('yuiContractInfo', auth).then(d => {
     $('prefecture').innerHTML = '<option value="">選んでください</option>' + d.prefectures.map(p => `<option>${esc(p)}</option>`).join('');
-    if (d.weddingDate) { $('weddingDate').value = d.weddingDate; $('wdHelp').textContent = 'お申し込みのときの挙式予定日を入れています。決まった日と違う場合は直してください。'; }
+    if (d.weddingDate) { $('weddingDate').value = d.weddingDate; $('wdHelp').textContent = 'お申込みのときの挙式予定日を入れています。決まった日と違う場合は直してください。'; }
     if (d.email) $('email').value = d.email;
     $('already').classList.toggle('hidden', !d.submitted);
     restoreDraft(); // 事前入力より、途中まで入れた内容を優先

@@ -146,7 +146,7 @@ function loadCancel() {
   $('list').classList.add('hidden'); $('lead').classList.add('hidden');
   $('title').textContent = 'ご予約の確認・キャンセル';
   call('bookInfo', { token, code }).then(x => {
-    // 申し込みページ（結）の予約は、日時の変更もできるページへ（前に送ったメールのURLから開いたとき）
+    // 初回お打合せお申込みフォーム（結）の予約は、日時の変更もできるページへ（前に送ったメールのURLから開いたとき）
     if (x.yui) { location.replace('yui.html?t=' + encodeURIComponent(token) + '&c=' + encodeURIComponent(code)); return; }
     const when = fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end;
     const what = x.purpose ? esc(whatOf(x.purpose, x.meet)) + '<br>' : ''; // 用件を選ぶ前に入った予約には用件がない

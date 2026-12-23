@@ -56,7 +56,7 @@ export default {
     const live = c.meta.cron === 'on';
     if (event.cron === '0 23 * * *') {          // 毎朝8時（日本時間）
       if (live) await birthdays(c);
-      if (live) await yuiStepsSend(c).catch(e => console.error('yuiSteps', e.message)); // 申し込みページの「どこまで進んだか」を管理表_結へ
+      if (live) await yuiStepsSend(c).catch(e => console.error('yuiSteps', e.message)); // 初回お打合せお申込みフォームの「どこまで進んだか」を管理表_結へ
       await refreshHolidays(env.DB).catch(e => console.error('holidays', e.message));
       await cleanup(env.DB, c.now);
     } else if (event.cron === '0 * * * *') {    // 毎時

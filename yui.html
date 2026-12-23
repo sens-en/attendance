@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>【初回お打合せ】お申し込み｜結</title>
-<meta name="description" content="結 -ゆい- の初回お打合せ（Zoom）のお申し込みページです。かんたんな質問にお答えいただき、ご都合のよい日時をお選びください。">
+<title>初回お打合せお申込みフォーム｜結</title>
+<meta name="description" content="結 -ゆい- の初回お打合せ（Zoom）のお申込みフォームです。かんたんな質問にお答えいただき、ご都合のよい日時をお選びください。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="結 -ゆい-">
-<meta property="og:title" content="初回お打合せのお申し込み｜結 -ゆい-">
+<meta property="og:title" content="初回お打合せお申込みフォーム｜結 -ゆい-">
 <meta property="og:description" content="かんたんな質問にお答えいただき、初回お打合せ（Zoom）の日時をお選びください。その場で予約が確定します。">
 <meta property="og:image" content="https://sens-en.github.io/attendance/yui-og.png">
 <meta property="og:image:width" content="1200">
@@ -137,8 +137,8 @@
 <header><a href="https://yui.en-products.com/" target="_blank" rel="noopener"><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></a></header>
 <main>
   <div class="hero" id="hero">
-    <h1>初回お打合せのお申し込み</h1>
-    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、いくつかの質問にお答えのうえ、お申し込みください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
+    <h1>初回お打合せお申込みフォーム</h1>
+    <p class="lead" id="lead">お問い合わせありがとうございます！<br>お二人の理想をカタチにする「最高のロケ撮影とムービー」をご提案するために、いくつかの質問にお答えのうえ、お申込みください。3つのステップの最後に、初回お打合せ（Zoom）の日時をお選びいただくと、その場で予約が確定します。</p>
   </div>
 
   <div id="formArea">
@@ -498,7 +498,7 @@ function apply() {
     .then(r => {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
-      $('done').innerHTML = `お申し込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
+      $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
         <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + calLinks(r);
       window.scrollTo({ top: 0 });
       clearDraft();
@@ -567,7 +567,7 @@ function showBooking(x) {
 function loadManage() {
   $('hero').classList.add('hidden'); $('formArea').classList.add('hidden'); $('manage').classList.remove('hidden');
   document.title = 'ご予約の変更・キャンセル｜結';
-  // カレンダーと時間の一覧は、申し込みと同じものを使う
+  // カレンダーと時間の一覧は、申込みと同じものを使う
   ['calBox', 'list', 'picked'].forEach(id => $('mCal').appendChild($(id)));
   call('bookInfo', { token, code }).then(x => {
     if (!x.yui) { location.replace('book.html?t=' + encodeURIComponent(token) + '&c=' + encodeURIComponent(code)); return; } // 予約ページの予約

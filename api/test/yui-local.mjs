@@ -1,4 +1,4 @@
-// 申し込みページ（yuiSlots / yuiApply / bookCancel → 管理表_結）を node:sqlite で確かめる（Worker も D1 も使わない）: node test/yui-local.mjs
+// 初回お打合せお申込みフォーム（yuiSlots / yuiApply / bookCancel → 管理表_結）を node:sqlite で確かめる（Worker も D1 も使わない）: node test/yui-local.mjs
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 const sqlite = new DatabaseSync(':memory:');
@@ -59,7 +59,7 @@ check('管理表へ送る仕事（回答・予約番号・日時）', y.length =
 const mail = y[0].payload.data.mail;
 check('確認メールは予約サーバーからは送らず、中身を管理表に渡す（管理表が wedding@ から送る）', outbox('mail').length === 0 && b[0].via === 'yui' && mail && mail.to === 'g@example.com' &&
   /^【結-yui-】ご予約確定 結 無料相談/.test(mail.subject) && /<a /.test(mail.html), JSON.stringify(mail).slice(0, 300));
-check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（申し込みページ）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
+check('確認メール：Zoomは「このあと別のメールで」（固定のURLは書かない）・変更とキャンセルのURL（初回お打合せお申込みフォーム）・結-yui-', mail && /別のメールでお送りします/.test(mail.text) && mail.text.indexOf('zoom.us/j/fixed') === -1 &&
   mail.text.indexOf('yui.html?t=TOKEN123&c=' + b[0].code) !== -1 && /予約の変更・キャンセル/.test(mail.html) && /結-yui-/.test(mail.text), mail && mail.text);
 check('LINE：予約とメモ（挙式日・メニュー）', /【予約】結 無料相談（オンライン）/.test(outbox('line').pop().payload.text) && /挙式 2027-10-10/.test(outbox('line').pop().payload.text));
 check('同じ時間にもう一度申し込むと「埋まって」（何も保存しない）', /埋まって/.test(await err(req({ email: 'h@example.com' }))) && sqlite.prepare('SELECT COUNT(*) n FROM bookings').get().n === 1 && outbox('yui').length === 1);
@@ -90,7 +90,7 @@ globalThis.fetch = async (url, o) => { sent.push({ url, body: JSON.parse(o.body)
   const res = b.op === 'apply' && failNext ? (failNext = false, null) ||  { ok: false, error: '一時的なエラー' } : b.key !== env.YUI_KEY ? { ok: false, permanent: true, error: '合言葉が違います' } : { ok: true, data: { row: 5 } };
   return { status: 200, text: async () => JSON.stringify(res) }; };
 const sum1 = await jobs.drain(env, 30000);
-check('1回目は失敗 → 申し込みもキャンセルもやり直しに回す', sum1.retry === 2 && sent[0].url === env.YUI_URL && sent[0].body.key === env.YUI_KEY && sent[0].body.test === false && sent[0].body.op === 'apply', JSON.stringify(sum1));
+check('1回目は失敗 → 申込みもキャンセルもやり直しに回す', sum1.retry === 2 && sent[0].url === env.YUI_URL && sent[0].body.key === env.YUI_KEY && sent[0].body.test === false && sent[0].body.op === 'apply', JSON.stringify(sum1));
 sqlite.prepare("UPDATE outbox SET next_at = 0 WHERE kind = 'yui'").run();
 const sum2 = await jobs.drain(env, 30000);
 check('1件目が送れなければ後ろ（キャンセル）は送らずに待ち、やり直しで順番どおり届く', sum2.done >= 2 && sent.map(x => x.body.op).join(',') === 'apply,apply,cancel', JSON.stringify(sum2) + JSON.stringify(sent.map(x => x.body.op)));
@@ -144,7 +144,7 @@ asked.length = 0;
 await jobs.drain(env, 30000);
 check('管理表へ届ける（合言葉つき）', asked.some(b => b.op === 'contract' && b.key === env.YUI_KEY && b.data.answers.venue === 'ホテル結'));
 
-// ───── 申し込みページの予約の日時を変える（yuiReschedule） ─────
+// ───── 初回お打合せお申込みフォームの予約の日時を変える（yuiReschedule） ─────
 env.TEST = '0'; env.YUI_URL = 'https://script.google.com/macros/s/X/exec';
 const sr = (await callApi('yuiSlots', 'TOKEN123')).out;
 const open = []; sr.days.forEach(d => d.slots.forEach(t => open.push({ date: d.date, time: t })));
@@ -152,7 +152,7 @@ const A = open[0], B = open[1], C = open[2];
 await callApi('yuiApply', req({ date: A.date, time: A.time, email: 'r@example.com' }));
 const ob = sqlite.prepare("SELECT * FROM bookings WHERE email = 'r@example.com'").get();
 const info0 = (await callApi('bookInfo', { token: 'TOKEN123', code: ob.code })).out;
-check('予約の内容に「申し込みページの予約」の印と予約番号', info0.yui === true && info0.code === ob.code && !info0.cancelled);
+check('予約の内容に「初回お打合せお申込みフォームの予約」の印と予約番号', info0.yui === true && info0.code === ob.code && !info0.cancelled);
 const rerr = async q => { try { await callApi('yuiReschedule', Object.assign({ token: 'TOKEN123', code: ob.code }, q)); return ''; } catch (e) { return e.message; } };
 check('同じ日時には変えられない・合言葉が違えば使えない', /同じ日時/.test(await rerr({ date: A.date, time: A.time })) && /使えません/.test(await rerr({ token: 'X', date: B.date, time: B.time })));
 const yBeforeR = outbox('yui').length;
@@ -186,7 +186,7 @@ check('キャンセル後の取り直し：新しい予約・キャンセルし�
 const pastB = sqlite.prepare("INSERT INTO bookings (id, created_at, date, start_t, end_t, guest, code, status, email, via) VALUES (9999, 0, '2020-01-01', '10:00', '11:00', 'む', 'pastpastpast0001', '予約', 'p@example.com', 'yui')").run();
 check('開始時刻を過ぎた予約は変えられない', /過ぎた/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: 'pastpastpast0001', date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
 const bk = sqlite.prepare("SELECT code FROM bookings WHERE via = '' ORDER BY id LIMIT 1").get();
-check('予約ページ（申し込みページ以外）の予約はここから変えられない', /変更できません/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: bk.code, date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
+check('予約ページ（初回お打合せお申込みフォーム以外）の予約はここから変えられない', /変更できません/.test(await (async () => { try { await callApi('yuiReschedule', { token: 'TOKEN123', code: bk.code, date: C.date, time: C.time }); return ''; } catch (e) { return e.message; } })()));
 
 // ───── 何ステップ目まで進んだか（yuiStep → 毎朝まとめて管理表へ） ─────
 {
@@ -205,7 +205,7 @@ check('予約ページ（申し込みページ以外）の予約はここから�
   sqlite.prepare("INSERT INTO yui_steps VALUES ('c'||hex(randomblob(10)), 'apply', 1, '2000-01-01')").run();
   const c0 = await ctx(); const rows = await yuiStepsSend(c0); await c0.flushJobs();
   const yest = rows[rows.length - 1], job = outbox('yui').pop();
-  check('毎朝：きのうまでの8日分を日ごとにまとめる（申し込み 開いた2・Step2 1 / ご契約 送信完了1）', rows.length === 8 && yest.apply.join() === '2,1,0,0' && yest.contract.join() === '0,0,0,0,0,1', JSON.stringify(yest));
+  check('毎朝：きのうまでの8日分を日ごとにまとめる（申込み 開いた2・Step2 1 / ご契約 送信完了1）', rows.length === 8 && yest.apply.join() === '2,1,0,0' && yest.contract.join() === '0,0,0,0,0,1', JSON.stringify(yest));
   check('管理表へ送る仕事（op: funnel）', job.payload.op === 'funnel' && job.payload.data.rows.length === 8);
   check('60日より前は消す', sqlite.prepare("SELECT COUNT(*) n FROM yui_steps WHERE day = '2000-01-01'").get().n === 0);
 }

@@ -4,7 +4,7 @@
 
 const GOOGLE_KINDS = ['plan', 'row', 'todos', 'staff', 'photo', 'mail'];
 const NET_KINDS = ['line', 'discord'];
-const YUI_KINDS = ['yui']; // 管理表_結（申し込みページの回答・キャンセル）
+const YUI_KINDS = ['yui']; // 管理表_結（初回お打合せお申込みフォームの回答・キャンセル）
 const STALE = 120e3;        // これ以上「実行中」のままなら、途中で止まったとみなしてやり直す
 const MAX_ATTEMPTS = 10;
 
@@ -144,14 +144,14 @@ async function sendDiscord(env, meta, j) {
   return res.ok ? { ok: true, result: 'sent' } : { ok: false, permanent: res.status < 500 && res.status !== 429, error: 'Discord ' + res.status };
 }
 
-/* ---------------- 管理表_結（申し込みページ） ---------------- */
+/* ---------------- 管理表_結（初回お打合せお申込みフォーム） ---------------- */
 
 /** 管理表_結のウェブアプリへ送る。YUI_URL（vars）と YUI_KEY（秘密）がなければ送らずに終わる */
 async function runYui(env, meta, jobs, timeLeft) {
   const out = [];
   for (const j of jobs) {
     if (!env.YUI_URL || !env.YUI_KEY) { out.push({ ok: true, result: 'skip（管理表の送り先が未設定）' }); continue; }
-    // 申し込み → キャンセルの順を守る：前の仕事が送れなかったら、後ろは送らずに待つ
+    // 申込み → キャンセルの順を守る：前の仕事が送れなかったら、後ろは送らずに待つ
     if (out.some(r => !r.ok)) { out.push({ ok: false, error: '前の送信を待っています' }); continue; }
     try {
       const res = await fetch(env.YUI_URL, {
