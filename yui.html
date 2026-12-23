@@ -64,6 +64,9 @@
   .hidden { display:none !important; }
   .muted { color:var(--sub); font-size:13px; }
   a { color:var(--sub); }
+  /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
+  .help a, li a { padding:13px 4px; margin:0 -4px; }
+  li a { word-break:break-all; }
   footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
   /* ステップ式（4画面を「次へ」で進む） */
   .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
@@ -87,13 +90,14 @@
   /* カレンダー */
   .calHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
   .calHead b { font-weight:500; font-size:15px; }
-  .calHead button { font-family:inherit; border:1px solid var(--line); background:var(--white); color:var(--sub); width:36px; height:32px; cursor:pointer; }
+  .calHead button { font-family:inherit; border:1px solid var(--line); background:var(--white); color:var(--sub); width:44px; height:44px; font-size:18px; cursor:pointer; }
   .calHead button[disabled] { opacity:.3; cursor:default; }
   .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; font-size:13px; }
   .cal .wd { font-size:11px; color:var(--text-04); padding:2px 0; }
+  @media (max-width:360px) { .cal { gap:2px; } }
   .cal .wd.sun { color:#b5486a; } .cal .wd.sat { color:#5b6e94; }
   .cal button, .cal span.d { font-family:inherit; font-size:13px; padding:9px 0; border:1px solid transparent; background:transparent; color:#cdc3c6; letter-spacing:0; }
-  .cal button { border-color:var(--line); background:var(--white); color:var(--text); cursor:pointer; position:relative; }
+  .cal button { min-height:44px; border-color:var(--line); background:var(--white); color:var(--text); cursor:pointer; position:relative; }
   .cal button:after { content:""; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--sub); }
   .cal button.on { background:var(--sub); color:var(--bg); border-color:var(--sub); }
   .cal button.on:after { background:var(--bg); }

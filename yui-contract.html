@@ -64,6 +64,9 @@
   .hidden { display:none !important; }
   .muted { color:var(--sub); font-size:13px; }
   a { color:var(--sub); }
+  /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
+  .help a, li a { padding:13px 4px; margin:0 -4px; }
+  li a { word-break:break-all; }
   footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
   /* ステップ式（4画面を「次へ」で進む） */
   .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
