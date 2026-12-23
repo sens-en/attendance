@@ -105,8 +105,9 @@
   .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
   .review dt { color:var(--sub); font-size:12px; }
   .review dd { margin:0 0 6px; }
-  .review dd.edit { margin:-2px 0 12px; }
-  .review .edit button { font-family:inherit; font-size:12px; color:var(--sub); background:none; border:none; padding:0; text-decoration:underline; cursor:pointer; letter-spacing:.08em; }
+  .review .grp { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:500; color:var(--text); border-bottom:1px solid var(--line); padding-bottom:4px; margin:18px 0 8px; }
+  .review .grp:first-child { margin-top:0; }
+  .review .grp button { font-family:inherit; font-size:12px; font-weight:400; color:var(--sub); background:var(--white); border:1px solid var(--line); padding:3px 12px; cursor:pointer; letter-spacing:.08em; }
   .zipHint { font-size:12px; color:var(--sub); margin:6px 0 0; }
   .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
   /* 撮影同意書・誓約書（枠の中をスクロールして最後まで読む） */
@@ -318,7 +319,7 @@ const NEXT_LABEL = ['', '次へ（挙式）', '次へ（ご連絡先）', '次�
 const LAST = 5; // 5 = 送信前の確認（ステップの丸は4つ）
 // 撮影同意書・誓約書の版。文面を変えたら、予約サーバー（api/src/api.js の YUI_CONSENT_VERSION）と一緒に変える
 const CONSENT_VERSION = '2026年12月版';
-let step = 1, started = false;
+let step = 1, started = false, fromReview = false; // fromReview = 確認画面の「修正する」から戻った
 const SAVE_KEY = 'yui-contract-draft:' + auth.id, SAVE_DAYS = 30;
 
 async function call(fn, ...args) {
@@ -346,7 +347,7 @@ function go(n) {
   document.querySelectorAll('.step').forEach(x => x.classList.toggle('hidden', Number(x.dataset.step) !== step));
   document.querySelectorAll('#steps li').forEach(x => { const s = Number(x.dataset.s); x.className = s < step ? 'is-done' : s === step ? 'is-now' : ''; });
   $('back').classList.toggle('hidden', step === 1);
-  $('send').textContent = NEXT_LABEL[step];
+  $('send').textContent = fromReview && step < LAST ? '確認画面に戻る' : NEXT_LABEL[step];
   $('hero').classList.toggle('hidden', step !== 1);
   if (started) $('steps').scrollIntoView({ block: 'start' }); // 開いたときはロゴから見せる
   started = true;
@@ -389,9 +390,14 @@ function checkStep(n) {
   }
   return '';
 }
+function edit(n) { fromReview = true; go(n); }
 function next() {
   const e = checkStep(step);
   if (e) return err(e);
+  if (fromReview && step < LAST) { // 直したら、ほかの画面も確かめてから確認画面へ
+    for (let n = 1; n < LAST; n++) { const x = checkStep(n); if (x) { go(n); return err(x); } }
+    return go(LAST);
+  }
   if (step < LAST) return go(step + 1);
   send();
 }
@@ -400,14 +406,17 @@ function next() {
 function drawReview() {
   const a = answers();
   const wd = a.weddingDate ? new Date(a.weddingDate + 'T00:00:00') : null;
-  const rows = [
-    [1, '新郎様のお名前', a.groomKanji + '（' + a.groomKana + '）'], [1, '新婦様のお名前', a.brideKanji + '（' + a.brideKana + '）'],
-    [2, '挙式日', wd ? wd.getFullYear() + '年' + (wd.getMonth() + 1) + '月' + wd.getDate() + '日（' + '日月火水木金土'[wd.getDay()] + '）' : ''], [2, '挙式・披露宴 会場名', a.venue],
-    [3, '今後の主なご連絡窓口', a.contact], [3, 'ご住所', '〒' + a.postal.replace(/^(\d{3})(\d{4})$/, '$1-$2') + ' ' + a.prefecture + a.address],
-    [3, '携帯電話番号', a.phone], [3, 'メールアドレス', a.email], [4, '撮影同意書・誓約書', '同意します（' + CONSENT_VERSION + '）'],
+  const groups = [
+    [1, 'お二人のお名前', [['新郎様', a.groomKanji + '（' + a.groomKana + '）'], ['新婦様', a.brideKanji + '（' + a.brideKana + '）']]],
+    [2, '挙式について', [['挙式日', wd ? wd.getFullYear() + '年' + (wd.getMonth() + 1) + '月' + wd.getDate() + '日（' + '日月火水木金土'[wd.getDay()] + '）' : ''], ['挙式・披露宴 会場名', a.venue]]],
+    [3, 'ご連絡先', [['今後の主なご連絡窓口', a.contact], ['ご住所', '〒' + a.postal.replace(/^(\d{3})(\d{4})$/, '$1-$2') + ' ' + a.prefecture + a.address],
+      ['携帯電話番号', a.phone], ['メールアドレス', a.email]]],
+    [4, 'ご同意', [['撮影同意書・誓約書', '同意します（' + CONSENT_VERSION + '）'], ['プライバシーポリシー', '確認しました']]],
   ];
-  $('review').innerHTML = rows.map(([s, k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('') +
-    '<dd class="edit">' + [[1, 'お二人'], [2, '挙式'], [3, 'ご連絡先']].map(([n, l]) => `<button type="button" onclick="go(${n})">${l}を直す</button>`).join('　') + '</dd>';
+  // 見出しごとに「修正する」（ご同意は直すものがないので付けない。押すとその画面に戻る。直したら「確認画面に戻る」で、すぐこの確認に戻る）
+  $('review').innerHTML = groups.map(([n, title, rows]) =>
+    `<div class="grp"><span>${esc(title)}</span>${n < 4 ? `<button type="button" onclick="edit(${n})" aria-label="${esc(title)}を修正する">修正する</button>` : ''}</div>` +
+    rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')).join('');
 }
 
 // 郵便番号から住所（都道府県・市区町村）を入れる（zipcloud）。番地・建物名はお客様が続けて入れる
