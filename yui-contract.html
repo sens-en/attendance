@@ -140,6 +140,36 @@
   .consent .ver { text-align:right; color:var(--text-04); font-size:11px; }
   .consentWrap:after { content:"▼ 続きがあります"; position:absolute; left:1px; right:1px; bottom:1px; padding:26px 0 6px; text-align:center; font-size:11px; color:var(--sub); background:linear-gradient(rgba(252,250,251,0),var(--white) 60%); pointer-events:none; transition:opacity .3s; }
   .consentWrap.read:after { opacity:0; }
+
+  /* プライバシーポリシー：ボタンと、フォームの上に重ねて読む画面 */
+  .policyBtn { display:flex; align-items:center; gap:12px; width:100%; margin:4px 0 12px; padding:15px 16px; font-family:inherit; font-size:15px; letter-spacing:.06em; text-align:left; color:var(--text); background:var(--white); border:1px solid var(--sub); border-radius:0; cursor:pointer; transition:all .3s ease; }
+  .policyBtn:hover { background:var(--deco); }
+  .policyBtn svg { flex:none; width:20px; height:20px; stroke:var(--sub); }
+  .policyBtn .pTxt { flex:1; }
+  .policyBtn .pTxt small { display:block; margin-top:2px; font-size:11px; color:var(--sub); letter-spacing:.04em; }
+  .policyBtn .pGo { flex:none; font-size:20px; color:var(--sub); line-height:1; }
+  .policyBtn.done { border-color:var(--line); background:var(--deco); }
+  .policyBtn.done .pGo { font-size:13px; }
+  .bad .policyBtn { border-color:var(--accent); }
+  .pModal { position:fixed; inset:0; z-index:100; display:flex; align-items:flex-end; justify-content:center; background:rgba(46,36,39,.45); }
+  .pModal.hidden { display:none; }
+  .pSheet { display:flex; flex-direction:column; width:100%; max-width:720px; height:calc(100% - 24px); background:var(--bg); box-shadow:0 -6px 24px rgba(0,0,0,.18); }
+  @media (min-width:760px) { .pModal { align-items:center; } .pSheet { height:calc(100% - 64px); } }
+  .pHead { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 8px 10px 18px; border-bottom:1px solid var(--line); font-size:15px; letter-spacing:.1em; }
+  .pX { width:44px; height:44px; padding:0; font-size:26px; line-height:1; color:var(--sub); background:transparent; border:0; cursor:pointer; }
+  .pBody { position:relative; flex:1; background:#fff; }
+  .pBody iframe.hidden { display:none; }
+  .pBody iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .pLoading { padding:60px 0; text-align:center; font-size:13px; color:var(--sub); }
+  .pText { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:8px 22px 28px; background:var(--bg); }
+  .pText h3 { margin:26px 0 8px; font-size:15px; font-weight:500; letter-spacing:.06em; color:var(--text); }
+  .pText h3:first-child { display:none; }
+  .pText p { margin:0 0 10px; font-size:13px; line-height:1.95; color:var(--text); white-space:pre-line; }
+  .pText .pDate { margin-top:24px; font-size:11px; color:var(--sub); text-align:right; }
+  .pFoot { padding:12px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); text-align:center; }
+  .pClose { display:block; width:100%; padding:16px; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; color:var(--bg); background:var(--sub); border:1px solid var(--sub); border-radius:0; cursor:pointer; }
+  .pExt { display:inline-block; margin-top:8px; padding:6px 4px; font-size:12px; color:var(--sub); }
+  body.pOpen { overflow:hidden; }
 </style>
 </head>
 <body>
@@ -263,7 +293,7 @@
           <ul>
             <li>撮影致しました写真の肖像権はお客様個人に、著作権は撮影者に帰属します。また、当インスタグラムなどのSNSでの使用は「撮影後アンケート」にて承諾の有無を回答していただき使用いたします。さらに、掲載後よりお客様より掲載停止のご連絡をいただいた場合は、早急に掲載の削除手続きを行います。</li>
             <li>弊社は使用利用・個人所蔵のためのお写真、動画の撮影をしております。商業目的にて撮影を希望される場合は、申込みの前にその旨を必ずご連絡ください。別途お見積もりとさせていただきます。撮影後に商業目的にて使用されたい場合にも必ずご連絡をお願いいたします。</li>
-            <li>当社によるお客様の個人情報の取扱いについては、当社のプライバシーポリシー（<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" onclick="policyOpened()">https://yui.en-products.com/privacy-policy</a>）の定めによるものとし、お客様はこのプライバシーポリシーに従って当社がお客様の個人情報を取り扱うことについて同意するものとします。</li>
+            <li>当社によるお客様の個人情報の取扱いについては、当社のプライバシーポリシー（<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" onclick="event.preventDefault(); openPolicy()">https://yui.en-products.com/privacy-policy</a>）の定めによるものとし、お客様はこのプライバシーポリシーに従って当社がお客様の個人情報を取り扱うことについて同意するものとします。</li>
           </ul>
           <h3>6. データ管理に関して</h3>
           <ul>
@@ -309,9 +339,10 @@
         <label class="opt locked" id="consentOpt" onclick="consentLocked(event)" style="margin-top:10px"><input type="checkbox" id="consent" disabled><span>撮影同意書・誓約書の全文を読み、内容に同意します</span></label>
         <p class="help" id="consentHint" style="margin-top:6px">※ 最後までお読みいただくと、チェックできるようになります。</p></div>
       <div class="q"><span class="qt">ポリシーへの同意および内容確認<span class="req">必須</span></span>
-        <p class="help">ご入力いただいた情報は、弊社の<a href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener" id="policyLink" onclick="policyOpened()">プライバシーポリシー</a>に基づき厳重に管理いたします。リンク先の内容をご確認の上、チェックを入れて送信してください。</p>
+        <p class="help">ご入力いただいた情報は、弊社のプライバシーポリシーに基づき厳重に管理いたします。下のボタンから内容をご確認の上、チェックを入れて送信してください。</p>
+        <button type="button" class="policyBtn" id="policyBtn" onclick="openPolicy()" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg><span class="pTxt" id="policyBtnText">プライバシーポリシーを読む<small>この画面のまま開きます</small></span><span class="pGo" id="policyGo" aria-hidden="true">›</span></button>
         <label class="opt locked" id="agreeBox" onclick="agreeLocked(event)"><input type="checkbox" id="agree" disabled><span>弊社のプライバシーポリシーおよび入力内容を確認し送信します</span></label>
-        <p class="help" id="agreeHint" style="margin-top:6px">※ 上の「プライバシーポリシー」を開くと、チェックできるようになります。</p></div>
+        <p class="help" id="agreeHint" style="margin-top:6px">※ 上のボタンからプライバシーポリシーを開くと、チェックできるようになります。</p></div>
     </section>
 
     <section class="step hidden" data-step="5">
@@ -326,7 +357,69 @@
   <div class="card done hidden" id="done"></div>
 </main>
 <footer>© 結 -ゆい-（株式会社Sens）</footer>
+<div class="pModal hidden" id="pModal" role="dialog" aria-modal="true" aria-labelledby="pTitle" onclick="if (event.target === this) closePolicy()">
+  <div class="pSheet">
+    <div class="pHead"><span id="pTitle">プライバシーポリシー</span><button type="button" class="pX" onclick="closePolicy()" aria-label="閉じてフォームに戻る">×</button></div>
+    <div class="pBody"><div class="pText" id="pText" tabindex="0"><div class="pLoading">読み込んでいます…</div></div><iframe id="pFrame" class="hidden" title="プライバシーポリシー"></iframe></div>
+    <div class="pFoot"><button type="button" class="pClose" id="pClose" onclick="closePolicy()">閉じてフォームに戻る</button>
+      <a class="pExt" href="https://yui.en-products.com/privacy-policy" target="_blank" rel="noopener">うまく表示されないときは、別の画面で開く</a></div>
+  </div>
+</div>
+
 <script>
+// プライバシーポリシー：新しいタブにせず、フォームの上に重ねて表示する（スマホの「戻る」でも閉じる）
+let policyPushed = false, policyLoaded = false;
+const POLICY_URL = 'https://yui.en-products.com/privacy-policy';
+// 結のホームページ（WordPress）から本文だけを読み、フォームと同じ見た目で出す（いつも最新）。読めないときはページをそのまま中に表示する
+function loadPolicy() {
+  if (policyLoaded) return;
+  policyLoaded = true;
+  const box = $('pText');
+  const fallback = () => { box.classList.add('hidden'); const f = $('pFrame'); f.classList.remove('hidden'); f.src = POLICY_URL; };
+  fetch('https://yui.en-products.com/wp-json/wp/v2/pages?slug=privacy-policy&_fields=content,modified', { credentials: 'omit' })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => {
+      const doc = new DOMParser().parseFromString((d && d[0] && d[0].content && d[0].content.rendered) || '', 'text/html');
+      const frag = document.createDocumentFragment();
+      doc.body.querySelectorAll('h1, h2, h3, h4, p, li').forEach(el => {
+        el.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+        const text = el.textContent.replace(/\n\s*/g, '\n').trim();
+        if (!text) return;
+        const out = document.createElement(/^H/.test(el.tagName) ? 'h3' : 'p');
+        out.textContent = text;
+        frag.appendChild(out);
+      });
+      if (frag.childNodes.length < 3) return fallback();
+      box.innerHTML = '';
+      box.appendChild(frag);
+      if (d[0].modified) { const m = document.createElement('p'); m.className = 'pDate'; m.textContent = '最終更新：' + d[0].modified.slice(0, 10).replace(/-/g, '/'); box.appendChild(m); }
+    })
+    .catch(fallback);
+}
+function openPolicy() {
+  loadPolicy();
+  $('pModal').classList.remove('hidden');
+  document.body.classList.add('pOpen');
+  try { history.pushState({ policy: 1 }, ''); policyPushed = true; } catch (e) { policyPushed = false; }
+  policyOpened();
+  setTimeout(() => $('pClose').focus(), 50);
+}
+function hidePolicy() {
+  if ($('pModal').classList.contains('hidden')) return;
+  $('pModal').classList.add('hidden');
+  document.body.classList.remove('pOpen');
+  $('policyBtn').classList.add('done');
+  $('policyBtnText').innerHTML = '✓ 確認しました<small>プライバシーポリシーをもう一度読む</small>';
+  $('policyGo').textContent = '';
+  $('policyBtn').focus({ preventScroll: true });
+  $('agreeBox').scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+function closePolicy() {
+  if (policyPushed) { policyPushed = false; history.back(); } else hidePolicy();
+}
+window.addEventListener('popstate', () => { policyPushed = false; hidePolicy(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pModal').classList.contains('hidden')) closePolicy(); });
+
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
 const auth = { id: q.get('id') || '', s: q.get('s') || '' };
@@ -463,7 +556,7 @@ function policyOpened() { $('agree').disabled = false; $('agreeBox').classList.r
 function consentRead() { if (!$('consent').disabled) return; $('consent').disabled = false; $('consentOpt').classList.remove('locked'); $('consentHint').classList.add('hidden'); $('consentWrap').classList.add('read'); clearErr(); }
 function checkConsentScroll() { const b = $('consentBox'); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 12) consentRead(); }
 function consentLocked(e) { if (!$('consent').disabled) return; e.preventDefault(); fieldErr('consentOpt', '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）'); }
-function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); fieldErr('agreeBox', '先に「プライバシーポリシー」を開いて、内容をご確認ください'); }
+function agreeLocked(e) { if (!$('agree').disabled) return; e.preventDefault(); fieldErr('agreeBox', '先に「プライバシーポリシーを読む」を押して、内容をご確認ください'); }
 
 function go(n) {
   step = Math.max(1, Math.min(LAST, n));
@@ -513,7 +606,7 @@ function checkStep(n) {
   if (n === 4) {
     if ($('consent').disabled) return bad('consentOpt', '先に撮影同意書・誓約書を最後までお読みください（枠の中を下までスクロール）');
     if (!a.consent) return bad('consentOpt', '撮影同意書・誓約書に同意いただける場合は、チェックを入れてください');
-    if ($('agree').disabled) return bad('agreeBox', '先に「プライバシーポリシー」を開いて、内容をご確認ください');
+    if ($('agree').disabled) return bad('agreeBox', '先に「プライバシーポリシーを読む」を押して、内容をご確認ください');
     if (!a.agree) return bad('agreeBox', 'プライバシーポリシーをご確認のうえ、チェックを入れてください');
   }
   return '';
