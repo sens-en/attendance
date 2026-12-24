@@ -769,6 +769,37 @@ async function yuiApply(c, p) {
   return out;
 }
 
+/* ---------------- 完了画面の「iPhone・その他のカレンダーに追加」 ----------------
+ * iPhoneのSafariは、ページの中で作ったカレンダーのファイル（data:）を開かないので、サーバーから text/calendar で返す（GET ?ics=yui&t=合言葉&d=日付&s=開始&e=終了）。
+ * 件名・メモは決まった文だけ（URLで変えられるのは日時だけ）。予約の番号は使わない */
+export function yuiIcs(c, q) {
+  bookCheck(c, q.get('t'));
+  const d = String(q.get('d') || ''), s = String(q.get('s') || ''), e = String(q.get('e') || '');
+  if (!YMD.test(d) || !/^\d{2}:\d{2}$/.test(s) || !/^\d{2}:\d{2}$/.test(e) || e <= s) throw new AppError('日時が正しくありません');
+  const p2 = n => String(n).padStart(2, '0');
+  const utc = t => { const x = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), +t.slice(0, 2) - 9, +t.slice(3, 5)));
+    return x.getUTCFullYear() + p2(x.getUTCMonth() + 1) + p2(x.getUTCDate()) + 'T' + p2(x.getUTCHours()) + p2(x.getUTCMinutes()) + '00Z'; };
+  const a = utc(s), b = utc(e);
+  const title = YUI_BRAND + ' 初回お打合せ（Zoom）';
+  const memo = 'ZoomのURLは、' + YUI_BRAND + '（wedding@yui.en-products.com）からのメールでお送りします。\\n日時の変更・キャンセルは、予約確定メールのボタンからできます。';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//yui//apply//JA', 'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:yui-' + a + '-' + b + '@yui.en-products.com',
+    'DTSTAMP:' + new Date(c.now).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART:' + a, 'DTEND:' + b,
+    'SUMMARY:' + title, 'LOCATION:Zoom', 'DESCRIPTION:' + memo,
+    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + title, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].map(icsFold).join('\r\n') + '\r\n';
+}
+// カレンダーのファイルの1行は75バイトまで（長い行は、改行＋空白で続ける。文字の途中では切らない）
+function icsFold(line) {
+  const enc = new TextEncoder(), out = [];
+  let cur = '', n = 0;
+  for (const ch of line) {
+    const k = enc.encode(ch).length;
+    if (n + k > (out.length ? 74 : 75)) { out.push(cur); cur = ''; n = 0; }
+    cur += ch; n += k;
+  }
+  out.push(cur);
+  return out.join('\r\n ');
+}
+
 /* ---------------- 正式契約アンケート（結。管理表_結が作ったお客様ごとのURLで開く） ---------------- */
 // URL: yui-contract.html?id=管理ID&s=署名。署名 = HMAC-SHA256(管理ID, YUI_KEY) の16進数の先頭32文字（管理表と同じ作り方）
 // 送信は後から行う仕事 'yui'（op: contract）で管理表へ。届くまでやり直す

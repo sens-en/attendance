@@ -2,7 +2,7 @@
 // 画面（GitHub Pages）からは {fn, args} を text/plain で POST し、{ok, data|error} を受け取る（Apps Script のときと同じ形）。
 import { AppError, fmt } from './lib.js';
 import { Ctx } from './ctx.js';
-import { API, checkBirthdays, checkMissedClockOut, yuiStepsSend } from './api.js';
+import { API, checkBirthdays, checkMissedClockOut, yuiStepsSend, yuiIcs } from './api.js';
 import { drain, gas, getMeta, resyncOps, refreshHolidays } from './jobs.js';
 import { importAll, importConfig, verify, TAB_NAME } from './import.js';
 
@@ -12,9 +12,23 @@ const json = (o, t0) => new Response(JSON.stringify(o), { headers: Object.assign
   'Server-Timing': 'app;dur=' + (Date.now() - t0) }, CORS) });
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length > 20 && a === b;
 
+// 完了画面の「iPhone・その他のカレンダーに追加」：カレンダーのファイルを返す（iPhoneはこれでカレンダーに追加する画面が出る）
+async function ics(req, env, ectx) {
+  const c = new Ctx(env, ectx, req);
+  try {
+    await c.load();
+    const body = yuiIcs(c, new URL(req.url).searchParams);
+    return new Response(body, { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': 'inline; filename="yui-uchiawase.ics"', 'Cache-Control': 'no-store' } });
+  } catch (e) {
+    if (!(e instanceof AppError)) console.error('ics', e && e.stack || e);
+    return new Response(e instanceof AppError ? e.message : 'エラーが起きました', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
+}
+
 export default {
   async fetch(req, env, ectx) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (req.method === 'GET' && new URL(req.url).searchParams.get('ics') === 'yui') return ics(req, env, ectx);
     if (req.method !== 'POST') return new Response('出退勤アプリの記録サーバーです', { headers: Object.assign({ 'Content-Type': 'text/plain; charset=utf-8' }, CORS) });
     const c = new Ctx(env, ectx, req), t0 = Date.now();
     let out;

@@ -525,11 +525,9 @@ function calLinks(r, moved) {
   const title = '結-yui- 初回お打合せ（Zoom）';
   const memo = 'ZoomのURLは、結-yui-（wedding@yui.en-products.com）からのメールでお送りします。\n日時の変更・キャンセルは、予約確定メールのボタンからできます。';
   const g = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + a + '/' + b + '&details=' + encodeURIComponent(memo) + '&location=Zoom';
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//yui//apply//JA', 'BEGIN:VEVENT', 'UID:' + a + '-' + SID + '@yui.en-products.com', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z', 'DTSTART:' + a, 'DTEND:' + b,
-    'SUMMARY:' + title, 'LOCATION:Zoom', 'DESCRIPTION:' + memo.replace(/\n/g, '\\n'),
-    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + title, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-  const i = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
-  return `<div class="addCal"><p>${moved ? '新しい日時をカレンダーに入れておけます（前の日時を入れていた場合は、そちらは消してください）' : '忘れないように、カレンダーに入れておけます'}</p><a href="${g}" target="_blank" rel="noopener">Googleカレンダーに追加</a><a href="${i}" download="yui-uchiawase.ics">iPhone・その他のカレンダーに追加</a></div>`;
+  // iPhoneのSafariはページの中で作ったファイルを開かないので、予約サーバーからカレンダーのファイルを返してもらう（件名・メモはサーバーが決める）
+  const i = API + '?ics=yui&t=' + encodeURIComponent(token) + '&d=' + encodeURIComponent(r.date) + '&s=' + encodeURIComponent(r.start) + '&e=' + encodeURIComponent(r.end);
+  return `<div class="addCal"><p>${moved ? '新しい日時をカレンダーに入れておけます（前の日時を入れていた場合は、そちらは消してください）' : '忘れないように、カレンダーに入れておけます'}</p><a href="${g}" target="_blank" rel="noopener">Googleカレンダーに追加</a><a href="${esc(i)}">iPhone・その他のカレンダーに追加</a></div>`;
 }
 // お名前にはスペースを入れない（入れたらその場で消す。日本語の変換中は触らない）
 const noSpace = v => String(v).replace(/[\s\u3000]+/g, '');
