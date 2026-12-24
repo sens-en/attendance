@@ -81,6 +81,11 @@
   .lineBox .lt { margin:0 0 6px; font-weight:500; letter-spacing:.1em; }
   .lineBox a { display:inline-block; margin-top:12px; padding:12px 28px; background:#06c755; color:#fff; text-decoration:none; font-size:15px; letter-spacing:.1em; }
   .lineBox .qrBox { margin:16px auto 0; }
+  .lineBox .lineSteps { margin:14px auto 0; padding:0; max-width:340px; list-style:none; counter-reset:ls; text-align:left; font-size:13px; line-height:1.8; color:var(--text); }
+  .lineBox .lineSteps li { position:relative; margin:0 0 8px; padding-left:30px; counter-increment:ls; }
+  .lineBox .lineSteps li::before { content:counter(ls); position:absolute; left:0; top:2px; width:20px; height:20px; border-radius:50%; background:#06c755; color:#fff; font-size:12px; line-height:20px; text-align:center; }
+  .lineBox .em { display:inline; font-size:inherit; font-weight:600; color:var(--text); letter-spacing:inherit; }
+  .lineBox .lineDone { margin:12px 0 0; font-size:12px; line-height:1.8; color:var(--sub); }
   .lineBox .codeHint { margin:12px 0 0; font-size:12px; line-height:1.8; }
   .lineBox .code { display:block; margin:6px auto 0; color:var(--text); font-size:14px; letter-spacing:.05em; word-break:break-all; user-select:all; }
   .lineBox svg.qr { display:block; width:200px; height:200px; margin:0 auto; }
@@ -513,7 +518,7 @@ function lineBox(url, share) {
     const code = (decodeURIComponent(url.split('?')[1] || '').match(/受付番号 ([0-9a-f]{12,})/) || [])[1] || '';
     if (basic && code) hint = `<p class="muted codeHint">うまく開かないときや、メッセージが消えてしまったときは、LINEで「${esc(basic)}」を友だち追加し、次のとおり送ってください。<span class="code">受付番号 ${esc(code)}</span></p>`;
   } catch (e) { hint = ''; }
-  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。<br>ボタンを押してLINEを開き、友だち追加のうえ、入力済みのメッセージをそのまま送信してください。</p><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a>${hint}${PC ? '<div class="qrBox">' + QR(url) + '<p class="muted" style="margin:8px 0 0">パソコンでご覧の方は、スマホのカメラで読み取ってください。</p></div>' : ''}${forPartner}</div>`;
+  return `<div class="lineBox"><p class="lt">公式LINEのご登録をお願いします</p><p class="muted" style="margin:0">今後のご案内は、主に結-yui-の公式LINEでお送りします。</p><ol class="lineSteps"><li>下のボタンでLINEを開き、<span class="em">「追加」</span>を押す</li><li>トークの入力欄に<span class="em">「LINEでのご案内を希望します（受付番号 …）」</span>が入っています。<span class="em">消さずにそのまま</span></li><li>入力欄の右の<span class="em">送信ボタン（➤）</span>を押す</li></ol><a href="${esc(url)}" target="_blank" rel="noopener">公式LINEに登録する</a><p class="lineDone">送信すると、すぐに「ご登録ありがとうございます」と返事が届きます。<br><span class="em">返事が届けば、ご登録は完了です。</span></p>${hint}${PC ? '<div class="qrBox">' + QR(url) + '<p class="muted" style="margin:8px 0 0">パソコンでご覧の方は、スマホのカメラで読み取ってください。</p></div>' : ''}${forPartner}</div>`;
 }
 // 完了画面のいちばん下：送れたか不安で何度も送り直さないように
 const CLOSE_OK = '<p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>';

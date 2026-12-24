@@ -77,6 +77,7 @@ const mail2 = outbox('mail').pop();
 check('予約ページ（今まで）：確認メールは予約サーバーから（株式会社Sens）・固定のZoomのURLを書く・予約番号は返さない・管理表へは送らない', mail2 && mail2.payload.name === '株式会社Sens' &&
   mail2.payload.body.indexOf('zoom.us/j/fixed') !== -1 && !('code' in r2) && outbox('yui').length === 1 && sqlite.prepare('SELECT via FROM bookings ORDER BY id DESC').get().via === '' &&
   sqlite.prepare('SELECT link FROM plans ORDER BY id DESC').get().link === 'https://zoom.us/j/fixed');
+check('確認メール：公式LINEの登録の3ステップ（追加→消さない→送信ボタン）と返事で完了', /「追加」を押す/.test(mail.text) && /消さずにそのまま/.test(mail.text) && /送信ボタン（➤）/.test(mail.text) && /返事が届けば、ご登録は完了/.test(mail.text));
 check('予約ページ（今まで）：公式LINEのURLは出さない', !r2.lineUrl && mail2.payload.body.indexOf('oaMessage') === -1);
 
 // キャンセル → 管理表へも
