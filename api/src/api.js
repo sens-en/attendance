@@ -846,8 +846,13 @@ async function yuiContractCheck(c, p) {
 /** お客様ごとのURLの署名を確かめる。署名 = HMAC-SHA256(msg, YUI_KEY) の16進数の先頭32文字（管理表と同じ作り方） */
 async function yuiSigCheck(c, p, id, msg) {
   if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
+  if (!/^[A-Z]-\d{6}-\d{3,}$/.test(id)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  await yuiSigMatch(c, p, msg);
+  return id;
+}
+async function yuiSigMatch(c, p, msg) {
   const sig = String((p || {}).s || '').trim().toLowerCase();
-  if (!/^[A-Z]-\d{6}-\d{3,}$/.test(id) || !/^[0-9a-f]{32}$/.test(sig)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  if (!/^[0-9a-f]{32}$/.test(sig)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', enc.encode(c.env.YUI_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(msg)));
@@ -855,7 +860,6 @@ async function yuiSigCheck(c, p, id, msg) {
   let diff = 0;
   for (let i = 0; i < 32; i++) diff |= want.charCodeAt(i) ^ sig.charCodeAt(i);
   if (diff) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
-  return id;
 }
 
 /** 管理表_結に聞く（すぐ返事がほしいとき。読むだけの問い合わせに使う） */
@@ -949,6 +953,53 @@ async function yuiSurvey(c, p) {
   c.job('yui', { op: 'survey', dry: c.isTest, data: { code, id, kind: k, createdAt: c.now, answers } });
   return { ok: true };
 }
+
+/* ---------------- 経費入力（結。スタッフ用。管理表_結が作ったスタッフごとのURLで開く） ---------------- */
+// URL: yui-expense.html?u=スタッフの番号&s=署名。署名は「expense:番号」から。番号が今も使えるかは管理表（スタッフ表）が決める
+// すぐに一覧へ反映して見せるので、後から行う仕事にはせず、管理表の返事を待つ。受付番号・写真の番号はページが決め、送り直しても二重にならない
+const YUI_EXPENSE_RETRY = '送れたか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（二重にはなりません）';
+async function yuiExpenseAsk(c, p, op, data) {
+  if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
+  const u = String((p || {}).u || '');
+  if (!/^[0-9a-f]{16}$/.test(u)) throw new AppError('このURLは使えません。届いたURLをもう一度開いてください');
+  await yuiSigMatch(c, p, 'expense:' + u);
+  let j;
+  try {
+    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(op === 'expenseInfo' ? 30000 : 90000),
+      body: JSON.stringify({ key: c.env.YUI_KEY, op, data: Object.assign({ u }, data), test: c.isTest }) });
+    j = JSON.parse(await res.text());
+  } catch (e) { j = {}; }
+  if (!j.ok) throw new AppError(op === 'expenseInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : YUI_EXPENSE_RETRY);
+  if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
+  return j.data || {};
+}
+const expenseCode = v => { if (!/^k[0-9a-f]{15}$/.test(String(v || ''))) throw new AppError('ページを読み込み直してから、もう一度お試しください'); return String(v); };
+async function yuiExpenseInfo(c, p) { return yuiExpenseAsk(c, p, 'expenseInfo', {}); }
+async function yuiExpenseSave(c, p) {
+  p = p || {};
+  const e = p.entry || {}, amounts = {};
+  const code = expenseCode(p.code);
+  if (!/^[A-Z]-\d{6}-\d{3,}$/.test(String(e.id || ''))) throw new AppError('お客様を選んでください');
+  if (!YMD.test(e.date || '')) throw new AppError('使った日を選んでください');
+  for (const [k, v] of Object.entries(e.amounts || {}).slice(0, 30)) {
+    if (!Number.isInteger(v) || v < 0 || v > 9999999) throw new AppError('金額は、数字だけで入れてください');
+    if (v) amounts[k.slice(0, 40)] = v;
+  }
+  if (!Object.keys(amounts).length) throw new AppError('使った金額を1つ以上入れてください');
+  const detail = String(e.detail == null ? '' : e.detail).trim().slice(0, 1000);
+  if (!detail) throw new AppError('区間・宿泊先・内容などを入れてください');
+  const keep = (Array.isArray(p.keep) ? p.keep : []).map(String).filter(x => /^[\w-]{1,100}$/.test(x)).slice(0, 10);
+  return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: { id: e.id, date: e.date, amounts, detail }, keep });
+}
+/** 領収書の写真を1枚（JPEG。ページで小さくしてから送る） */
+async function yuiExpensePhoto(c, p) {
+  p = p || {};
+  const code = expenseCode(p.code);
+  const m = /^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})$/.exec(String(p.data || ''));
+  if (!m || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('この写真は送れません。撮り直すか、別の写真を選んでください');
+  return yuiExpenseAsk(c, p, 'expensePhoto', { code, photoId: p.photoId, data: m[1] });
+}
+async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelete', { code: expenseCode((p || {}).code) }); }
 
 async function bookFind(c, p) {
   p = p || {};
@@ -1062,4 +1113,5 @@ export async function checkMissedClockOut(c) {
 }
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
-  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey };
+  todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
+  yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseDelete };

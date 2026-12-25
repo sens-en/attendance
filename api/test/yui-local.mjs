@@ -171,6 +171,31 @@ const sj = outbox('yui').slice(sBefore).map(j => j.payload);
 check('アンケート：管理表へ送る仕事（種類・評価は数字・前後の空白は消す・撮影後にはご紹介の項目を入れない）', sj.length === 2 && sj[0].op === 'survey' && sj[0].data.kind === 'delivery' &&
   sj[0].data.answers.good === '楽しかった' && sj[0].data.answers.snsVideo === '相談したい' && sj[1].data.kind === 'shoot' && sj[1].data.answers.s1 === 3 && !('snsComment' in sj[1].data.answers), JSON.stringify(sj));
 
+// ───── 経費入力（yui-expense.html。スタッフごとのURL） ─────
+{
+  const u = 'ab'.repeat(8), xs = nodeCrypto.createHmac('sha256', env.YUI_KEY).update('expense:' + u).digest('hex').slice(0, 32), au = { u, s: xs }, code = 'k' + '1'.repeat(15);
+  let reply = { ok: true, data: { staff: '片山', entries: [] } };
+  asked.length = 0;
+  globalThis.fetch = async (url, o) => { asked.push(JSON.parse(o.body)); if (reply === 'down') throw new Error('timeout'); return { status: 200, text: async () => JSON.stringify(reply) }; };
+  const ent = x => Object.assign({ id: cid, date: '2027-04-10', amounts: { 新幹線代: 26240, 雑費: 0 }, detail: ' 東京 ' }, x);
+  const sv = x => Object.assign({}, au, { code, isNew: true, entry: ent(), keep: [] }, x);
+  check('経費：署名が違えば開けない・送れない（管理表にも聞かない）', /使えません/.test(await cerr('yuiExpenseInfo', { u, s: csig })) && /使えません/.test(await cerr('yuiExpenseSave', sv({ s: 'x' }))) && /使えません/.test(await cerr('yuiExpenseDelete', { u: 'zz', s: xs, code })) && asked.length === 0);
+  check('経費：開いたとき', (await callApi('yuiExpenseInfo', au)).out.staff === '片山' && asked[0].op === 'expenseInfo' && asked[0].data.u === u && asked[0].key === env.YUI_KEY);
+  asked.length = 0;
+  check('経費：足りない・おかしい入力は管理表へ送らない', /お客様/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ id: '' }) }))) && /使った日/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ date: '' }) }))) && /1つ以上/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ amounts: {} }) }))) &&
+    /数字/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ amounts: { 雑費: -5 } }) }))) && /内容/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ detail: ' ' }) }))) && /読み込み直して/.test(await cerr('yuiExpenseSave', sv({ code: '1' }))) && asked.length === 0);
+  await callApi('yuiExpenseSave', sv({ keep: ['F1', '../x'] }));
+  check('経費：送る中身（0円は除く・前後の空白は消す）', JSON.stringify(asked[0].data) === JSON.stringify({ u, code, isNew: true, entry: { id: cid, date: '2027-04-10', amounts: { 新幹線代: 26240 }, detail: '東京' }, keep: ['F1'] }), JSON.stringify(asked[0]));
+  await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:image/jpeg;base64,/9j/AAAA' }));
+  check('経費：写真はJPEGだけ', asked[1].op === 'expensePhoto' && asked[1].data.data === '/9j/AAAA' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:text/html;base64,AAAA' }))) && asked.length === 2);
+  reply = { ok: true, data: { error: '実費のご入金が済んでいるため、直せません' } };
+  check('経費：管理表が書いた理由はそのまま見せる', /ご入金/.test(await cerr('yuiExpenseSave', sv())));
+  reply = { ok: false, error: '内部のエラー' };
+  check('経費：内部のエラーは見せない', /確認できませんでした/.test(await cerr('yuiExpenseSave', sv())) && /読み込めません/.test(await cerr('yuiExpenseInfo', au)));
+  reply = 'down';
+  check('経費：返事がなければ、送り直しを案内', /二重にはなりません/.test(await cerr('yuiExpenseSave', sv())));
+}
+
 // ───── 初回お打合せお申込みフォームの予約の日時を変える（yuiReschedule） ─────
 env.TEST = '0'; env.YUI_URL = 'https://script.google.com/macros/s/X/exec';
 const sr = (await callApi('yuiSlots', 'TOKEN123')).out;

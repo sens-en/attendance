@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>経費入力｜結</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500;600&family=League+Script&display=swap" rel="stylesheet">
+<style>
+  /* 結の公式ホームページ（yui.en-products.com）の色・文字に合わせる */
+  :root { --bg:#f6f4f4; --text:#2e2427; --text-04:rgba(46,36,39,.4); --sub:#524146; --accent:#d00042; --white:#fcfafb; --deco-title:#d9ced2; --deco:#efebec; --line:#d9ced2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Serif JP",serif; background:var(--bg); color:var(--text); font-size:14px; line-height:1.8; letter-spacing:.1em; }
+  header { display:flex; align-items:center; justify-content:center; padding:18px 16px 6px; }
+  header img { height:38px; width:auto; display:block; }
+  main { max-width:600px; margin:0 auto; padding:0 20px 80px; }
+  .hero { position:relative; text-align:center; padding:64px 0 28px; }
+  .hero:before { content:"Expense"; position:absolute; left:50%; top:22px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:54px; color:var(--deco-title); white-space:nowrap; z-index:0; letter-spacing:0; }
+  h1 { position:relative; z-index:1; font-size:20px; font-weight:500; letter-spacing:.15em; margin:0 0 22px; }
+  .lead { font-size:13px; line-height:2; margin:0; text-align:left; }
+  .sec { position:relative; text-align:center; font-size:17px; font-weight:500; letter-spacing:.15em; margin:56px 0 26px; }
+  .sec:before { content:attr(data-en); position:absolute; left:50%; top:-30px; transform:translateX(-50%) skew(-12deg); font-family:"League Script",cursive; font-size:40px; font-weight:400; color:var(--deco-title); white-space:nowrap; z-index:-1; letter-spacing:0; }
+  .card { position:relative; z-index:0; }
+  .q { margin-bottom:28px; }
+  .qt { display:block; font-size:14px; font-weight:500; margin:0 0 6px; color:var(--text); }
+  .req { color:var(--accent); font-size:12px; font-weight:400; margin-left:8px; }
+  .req:before { content:"•"; margin-right:2px; }
+  .help { color:var(--sub); font-size:12px; margin:0 0 8px; line-height:1.8; }
+  input[type=text], input[type=email], input[type=tel], input[type=date], select, textarea { width:100%; font-family:inherit; font-size:16px; letter-spacing:.05em; color:var(--text); padding:11px 12px; border:1px solid var(--line); border-radius:0; background:var(--deco); -webkit-appearance:none; appearance:none; }
+  input::placeholder, textarea::placeholder { color:var(--text-04); }
+  input:focus, textarea:focus { outline:none; border-color:var(--sub); background:var(--white); }
+  .opts { display:grid; gap:8px; }
+  .opt { display:flex; align-items:center; gap:12px; margin:0; padding:12px 14px; border:1px solid var(--line); background:var(--white); font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .opt input { flex:none; width:17px; height:17px; margin:0; accent-color:var(--sub); }
+  .opt:has(input:checked) { border-color:var(--sub); background:var(--deco); }
+  .opt:focus-within { outline:1px solid var(--sub); outline-offset:1px; }
+  .other { margin-top:8px; }
+  .opt.locked { opacity:.55; cursor:not-allowed; }
+  .day { margin-bottom:18px; text-align:left; }
+  .day h3 { font-size:14px; font-weight:500; margin:0 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+  .slots { display:flex; flex-wrap:wrap; gap:8px; }
+  .slot { font-family:inherit; letter-spacing:.08em; border:1px solid var(--sub); color:var(--sub); background:var(--white); border-radius:0; padding:9px 14px; font-size:14px; cursor:pointer; transition:all .3s ease; }
+  .slot:hover { background:var(--deco); }
+  .slot.on, .slot.on:hover { background:var(--sub); color:var(--bg); }
+  .picked { margin-top:14px; padding:12px; border:1px solid var(--sub); background:var(--white); font-size:14px; text-align:center; }
+  button.sub { display:block; width:100%; max-width:320px; margin:36px auto 0; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:16px; border:1px solid var(--sub); border-radius:0; color:var(--bg); background:var(--sub); cursor:pointer; transition:all .7s ease; }
+  button.sub:hover { background:var(--bg); color:var(--text); }
+  button.sub[disabled] { opacity:.6; }
+  .msg { padding:12px; margin:16px 0; display:none; font-size:13px; border:1px solid var(--accent); background:var(--white); color:var(--accent); }
+  .msg.err { display:block; }
+  /* 入力漏れの欄：赤い枠と、すぐ下のお知らせ */
+  .bad input:not([type=checkbox]):not([type=radio]), .bad select, .bad textarea, .bad .opt, #calBox.bad .cal button { border-color:var(--accent); }
+  .fieldErr { color:var(--accent); font-size:12px; line-height:1.7; margin:8px 0 0; }
+  .mailHint { font-size:13px; line-height:1.7; margin:10px 0 0; padding:10px 12px; border:1px solid var(--line); background:var(--white); color:var(--text); }
+  .mailHint b { font-weight:500; word-break:break-all; }
+  .mailHint button { font-family:inherit; font-size:13px; margin:6px 8px 0 0; padding:9px 14px; min-height:40px; border:1px solid var(--sub); cursor:pointer; }
+  .mailHint .fix { background:var(--sub); color:var(--bg); }
+  .mailHint .keep { background:transparent; color:var(--sub); }
+  .fieldErr:before { content:"！"; margin-right:2px; }
+  .done { text-align:center; padding:30px 4px; line-height:2; }
+  .done b { font-size:19px; font-weight:500; display:block; margin:14px 0; letter-spacing:.12em; }
+  .hidden { display:none !important; }
+  .muted { color:var(--sub); font-size:13px; }
+  .done .closeOk { margin:26px 0 0; padding-top:18px; border-top:1px solid var(--line); }
+  a { color:var(--sub); }
+  /* 指で押しやすく：見た目はそのまま、押せる範囲だけ広げる */
+  .help a, li a { padding:13px 4px; margin:0 -4px; }
+  li a { word-break:break-all; }
+  footer { text-align:center; font-size:11px; color:var(--text-04); padding:30px 0 20px; letter-spacing:.1em; }
+  /* ステップ式（4画面を「次へ」で進む） */
+  .steps { display:flex; justify-content:space-between; position:relative; margin:8px 4px 6px; padding:0; list-style:none; }
+  .steps:before { content:""; position:absolute; left:28px; right:28px; top:15px; height:1px; background:var(--line); }
+  .steps li { position:relative; width:64px; text-align:center; font-size:11px; color:var(--text-04); letter-spacing:.05em; }
+  .steps li i { display:block; width:30px; height:30px; line-height:28px; margin:0 auto 4px; border-radius:50%; background:var(--bg); border:1px solid var(--line); font-style:normal; font-size:12px; }
+  .steps li.is-done i { background:var(--deco-title); color:var(--white); border-color:var(--deco-title); }
+  .steps li.is-now { color:var(--text); }
+  .steps li.is-now i { background:var(--sub); color:var(--bg); border-color:var(--sub); }
+  .stepNo { position:relative; text-align:center; margin:46px 0 0; font-family:"League Script",cursive; font-size:40px; color:var(--deco-title); letter-spacing:0; line-height:1; transform:skew(-12deg); }
+  .step .sec { margin-top:4px; }
+  .step .sec:before { display:none; }
+  .stepLead { text-align:center; font-size:12px; color:var(--sub); margin:-14px 0 24px; }
+  .nav { display:flex; gap:10px; margin-top:34px; }
+  .nav button { flex:1; font-family:inherit; font-size:15px; font-weight:500; letter-spacing:.15em; padding:15px 8px; border:1px solid var(--sub); border-radius:0; cursor:pointer; transition:all .7s ease; }
+  .nav .back { flex:.6; color:var(--sub); background:transparent; }
+  .nav .back:hover { background:var(--sub); color:var(--bg); }
+  .nav .next { color:var(--bg); background:var(--sub); }
+  .nav .next:hover { background:var(--bg); color:var(--text); }
+  .nav button[disabled] { opacity:.6; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row2 input, .row2 select { height:50px; }
+  .note { padding:12px; margin:0 0 20px; font-size:13px; border:1px solid var(--line); background:var(--white); color:var(--sub); }
+  .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
+  .review dt { color:var(--sub); font-size:12px; }
+  .review dd { margin:0 0 6px; }
+  .review .grp { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:500; color:var(--text); border-bottom:1px solid var(--line); padding-bottom:4px; margin:18px 0 8px; }
+  .review .grp:first-child { margin-top:0; }
+  .review .grp button { font-family:inherit; font-size:12px; font-weight:400; color:var(--sub); background:var(--white); border:1px solid var(--line); padding:3px 12px; cursor:pointer; letter-spacing:.08em; }
+  .zipHint { font-size:12px; color:var(--sub); margin:6px 0 0; }
+  .restored { font-size:12px; color:var(--sub); text-align:center; margin:0 0 14px; }
+  /* 5段階の評価（数字を押す） */
+  .scale { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .scale label { position:relative; margin:0; cursor:pointer; }
+  .scale input { position:absolute; opacity:0; width:1px; height:1px; }
+  .scale span { display:block; text-align:center; padding:12px 0; font-size:16px; letter-spacing:0; border:1px solid var(--line); background:var(--white); color:var(--sub); transition:all .3s ease; }
+  .scale label:hover span { background:var(--deco); }
+  .scale input:checked + span { background:var(--sub); border-color:var(--sub); color:var(--bg); }
+  .scale input:focus-visible + span { outline:1px solid var(--sub); outline-offset:2px; }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--sub); margin-top:6px; letter-spacing:.05em; }
+  .bad .scale span { border-color:var(--accent); }
+  textarea { min-height:120px; resize:vertical; line-height:1.8; }
+  .hello { text-align:center; font-size:14px; margin:0 0 14px; }
+
+  /* 経費入力（スタッフ用） */
+  .hero { padding:56px 0 18px; } .hero h1 { margin-bottom:8px; }
+  .who { text-align:center; font-size:13px; color:var(--sub); margin:0; }
+  button.sub { margin-top:14px; }
+  .month { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:500; border-bottom:1px solid var(--line); padding-bottom:6px; margin:40px 0 12px; }
+  .month span:last-child { font-size:13px; font-weight:400; color:var(--sub); }
+  .entry { display:block; width:100%; text-align:left; font-family:inherit; color:var(--text); letter-spacing:.05em; line-height:1.7; background:var(--white); border:1px solid var(--line); padding:14px; margin:0 0 10px; cursor:pointer; }
+  .entry .top { display:flex; justify-content:space-between; gap:12px; font-size:15px; font-weight:500; }
+  .entry .top b { font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .entry .sum { font-size:12px; color:var(--sub); }
+  .entry .foot { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--sub); margin-top:8px; }
+  .entry .foot .fix { border:1px solid var(--sub); padding:4px 14px; }
+  .entry .none { color:var(--accent); }
+  .money { border:1px solid var(--line); background:var(--white); }
+  .money label { display:grid; grid-template-columns:1fr 128px; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid var(--line); font-size:14px; line-height:1.5; }
+  .money label small { display:block; font-size:11px; color:var(--sub); letter-spacing:.03em; }
+  .money .yen { position:relative; } .money .yen:after { content:"円"; position:absolute; right:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--sub); }
+  .money input { text-align:right; padding-right:30px; height:46px; font-variant-numeric:tabular-nums; }
+  .money .total { display:flex; justify-content:space-between; align-items:baseline; padding:14px 12px; font-size:14px; font-weight:500; }
+  .money .total b { font-size:21px; font-weight:500; letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+  .bad .money { border-color:var(--accent); }
+  .photos { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .photo { position:relative; aspect-ratio:3/4; border:1px solid var(--line); background:var(--deco); }
+  .photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .photo .saved { display:flex; height:100%; align-items:center; justify-content:center; text-align:center; font-size:12px; color:var(--sub); padding:6px; }
+  .photo button { position:absolute; right:0; top:0; width:44px; height:44px; padding:0; border:0; background:none; cursor:pointer; font-size:0; }
+  .photo button:before { content:"×"; position:absolute; right:0; top:0; width:26px; height:26px; line-height:26px; background:var(--sub); color:#fff; font-size:15px; letter-spacing:0; text-align:center; }
+  .add { display:flex; flex-direction:column; align-items:center; justify-content:center; aspect-ratio:3/4; border:1px dashed var(--sub); color:var(--sub); font-size:12px; text-align:center; line-height:1.6; cursor:pointer; background:transparent; }
+  .add i { font-style:normal; font-size:26px; line-height:1.2; }
+  .add:focus-within { outline:1px solid var(--sub); outline-offset:2px; }
+  .add input { position:absolute; opacity:0; width:1px; height:1px; }
+  .del { display:block; margin:30px auto 0; font-family:inherit; font-size:13px; letter-spacing:.08em; color:var(--accent); background:none; border:0; padding:12px 20px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+  .dup { border-color:var(--accent); color:var(--text); }
+  .opt2 { color:var(--sub); font-size:12px; font-weight:400; margin-left:8px; }
+  .empty { text-align:center; color:var(--sub); font-size:13px; padding:36px 0; }
+  .toast { border:1px solid var(--sub); background:var(--white); padding:14px; text-align:center; margin:18px 0 6px; font-size:14px; }
+  select { background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%); background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%; background-size:5px 5px; background-repeat:no-repeat; padding-right:34px; height:50px; text-overflow:ellipsis; }
+  input[type=date] { height:50px; }
+  textarea { min-height:88px; }
+</style>
+</head>
+<body>
+<header><img src="yui-logo.webp" alt="結 -ゆい-" width="122" height="38"></header>
+<main>
+  <p class="empty" id="loading">読み込んでいます…</p>
+  <div class="msg" id="loadMsg" role="alert"></div>
+
+  <section id="home" class="hidden">
+    <div class="hero"><h1>経費入力</h1><p class="who" id="who"></p></div>
+    <div class="toast hidden" id="toast" role="status"></div>
+    <button type="button" class="sub" onclick="openForm(null)">経費を入力する</button>
+    <div id="list"></div>
+  </section>
+
+  <section id="form" class="hidden">
+    <div class="hero"><h1 id="formTitle"></h1></div>
+    <div class="msg" id="msg" role="alert"></div>
+    <div class="note hidden" id="invoiced">このお客様には、実費の請求書を作成済みです。直すと、管理者にお知らせが届きます。</div>
+    <div class="note hidden" id="locked">実費のご入金が済んでいるため、直せません。変更があるときは管理者へ連絡してください。</div>
+    <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select></div>
+    <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><input type="date" id="date"></div>
+    <div class="q" id="q-money"><span class="qt">金額<span class="req">使ったものだけ</span></span><p class="help">往復・人数分の合計を入れてください。</p><div class="money" id="money"></div></div>
+    <div class="q" id="q-detail"><label class="qt" for="detail">内訳<span class="req">必須</span></label><textarea id="detail" maxlength="1000" placeholder="例：東京駅〜軽井沢駅 往復（新幹線）／〇〇ホテル 1泊"></textarea></div>
+    <div class="q" id="q-photos"><span class="qt">領収書の写真<span class="opt2">任意・10枚まで</span></span><p class="help">写真を送っても、領収書の原本は保管してください。</p><div class="photos" id="photos"></div></div>
+    <div class="note dup hidden" id="dup"></div>
+    <div class="nav"><button type="button" class="back" id="back" onclick="leave()">戻る</button><button type="button" class="next" id="send" onclick="save()"></button></div>
+    <button type="button" class="del hidden" id="del" onclick="removeEntry()">この入力を取り消す</button>
+  </section>
+</main>
+<footer>© 結 -ゆい-（株式会社Sens）</footer>
+<script>
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
+const q = new URLSearchParams(location.search);
+const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // スタッフごとのURL
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const yen = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
+const MAX_PHOTOS = 10, DRAFT = 'yui-expense-draft:' + auth.u;
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.toString(16).padStart(2, '0')).join('');
+let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = false;
+
+async function call(fn, arg) {
+  let j;
+  try { const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args: [Object.assign({}, auth, arg)] }), credentials: 'omit' }); j = await r.json(); }
+  catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが起きました');
+  return j.data;
+}
+const show = id => { ['home', 'form'].forEach(x => $(x).classList.toggle('hidden', x !== id)); window.scrollTo(0, 0); };
+const num = v => { const s = String(v).normalize('NFKC').replace(/[,、円¥\s]/g, ''); return s === '' ? 0 : /^\d{1,7}$/.test(s) ? Number(s) : NaN; };
+const jpDate = d => { const x = new Date(d + 'T00:00:00'); return (x.getMonth() + 1) + '/' + x.getDate() + '（' + '日月火水木金土'[x.getDay()] + '）'; };
+
+// 一覧
+function drawHome(message) {
+  $('who').textContent = D.staff + ' さん';
+  $('toast').textContent = message || ''; $('toast').classList.toggle('hidden', !message);
+  const by = {};
+  D.entries.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => { const k = e.date.slice(0, 7); (by[k] = by[k] || []).push(e); });
+  $('list').innerHTML = Object.keys(by).map(k => `<div class="month"><span>${Number(k.slice(0, 4))}年${Number(k.slice(5))}月</span><span>合計 ${yen(by[k].reduce((s, e) => s + e.total, 0))}</span></div>` +
+    by[k].map(e => `<button type="button" class="entry" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
+      <span class="sum">${jpDate(e.date)}　${D.items.filter(i => e.amounts[i.key]).map(i => esc(i.title)).join('・')}</span>
+      <span class="foot"><span class="${e.photos.length ? '' : 'none'}">${e.photos.length ? '領収書 ' + e.photos.length + '枚' : '領収書なし'}</span><span class="${e.state === 'paid' ? '' : 'fix'}">${e.state === 'paid' ? '入金済み' : '直す'}</span></span></button>`).join('')).join('') ||
+    '<p class="empty">まだ入力はありません。</p>';
+  document.querySelectorAll('.entry').forEach(b => { b.onclick = () => openForm(D.entries.find(e => e.code === b.dataset.code)); });
+  show('home');
+}
+
+// 入力・直す
+function openForm(e) {
+  cur = e; dupOk = false; delArmed = false; clearErr();
+  const locked = !!e && e.state === 'paid';
+  const list = D.customers.slice();
+  if (e && !list.some(c => c.id === e.id)) list.push({ id: e.id, label: e.label });
+  $('customer').innerHTML = '<option value="">選んでください</option>' + list.map(c => `<option value="${esc(c.id)}">${esc(c.label)}（${esc(c.id)}）</option>`).join('');
+  $('money').innerHTML = D.items.map(i => `<label for="m-${i.key}"><span>${esc(i.title)}${i.help ? `<small>${esc(i.help)}</small>` : ''}</span><span class="yen"><input type="text" inputmode="numeric" id="m-${i.key}" data-k="${i.key}" autocomplete="off" placeholder="0"></span></label>`).join('') + '<div class="total"><span>合計</span><b id="total" aria-live="polite">¥0</b></div>';
+  let v = e;
+  if (!e) { try { v = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (x) {} v = v || { id: q.get('id') || '', date: '', amounts: {}, detail: '' }; }
+  code = e ? e.code : /^k[0-9a-f]{15}$/.test(v.code || '') ? v.code : 'k' + hex(16).slice(1); // 受付番号：送り直しても同じ番号なので二重にならない
+  $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
+  $('date').value = v.date; $('detail').value = v.detail;
+  D.items.forEach(i => { $('m-' + i.key).value = v.amounts[i.key] ? Number(v.amounts[i.key]).toLocaleString('ja-JP') : ''; });
+  photos = e ? e.photos.map(p => ({ id: p.id, src: p.src || '' })) : [];
+  $('formTitle').textContent = !e ? '経費を入力する' : locked ? '入力した内容' : '入力を直す';
+  $('invoiced').classList.toggle('hidden', !e || e.state !== 'invoiced'); $('locked').classList.toggle('hidden', !locked);
+  $('send').classList.toggle('hidden', locked); $('del').classList.toggle('hidden', !e || locked);
+  $('send').textContent = sendLabel(); $('del').textContent = 'この入力を取り消す'; $('dup').classList.add('hidden');
+  document.querySelectorAll('#form select, #form input, #form textarea').forEach(x => { x.disabled = locked; });
+  drawPhotos(locked); total(); show('form');
+}
+const sendLabel = () => cur ? 'この内容に直す' : '送信する';
+function values() {
+  const amounts = {}; let bad = '';
+  D.items.forEach(i => { const n = num($('m-' + i.key).value); if (isNaN(n)) bad = bad || i.title; else if (n) amounts[i.key] = n; });
+  return { id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
+}
+function total() { $('total').textContent = yen(values().total); }
+function drawPhotos(locked) {
+  $('photos').innerHTML = photos.map((p, i) => `<div class="photo">${p.src ? `<img src="${esc(p.src)}" alt="領収書 ${i + 1}枚目">` : `<div class="saved">領収書<br>${i + 1}枚目<br>（送信済み）</div>`}${locked ? '' : `<button type="button" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
+    (locked || photos.length >= MAX_PHOTOS ? '' : '<label class="add"><i>＋</i>撮影する・<br>写真を選ぶ<input type="file" accept="image/*" multiple id="file"></label>');
+  document.querySelectorAll('.photo button').forEach(b => { b.onclick = () => { photos.splice(Number(b.dataset.i), 1); drawPhotos(); }; });
+  if ($('file')) $('file').onchange = e => addPhotos([...e.target.files]);
+}
+/** 写真は長い辺 1600px の JPEG にしてから送る（通信量を減らす） */
+async function addPhotos(files) {
+  clearErr();
+  for (const f of files.slice(0, MAX_PHOTOS - photos.length)) {
+    try {
+      const url = URL.createObjectURL(f), img = new Image();
+      await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = url; });
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      photos.push({ src: c.toDataURL('image/jpeg', .8), key: hex(16) });
+    } catch (x) { fieldErr('photos', 'この写真は読み込めませんでした。撮り直すか、別の写真を選んでください'); return drawPhotos(); }
+  }
+  drawPhotos();
+}
+
+let errAt = null;
+function fieldErr(k, t) { clearErr(); const b = $('q-' + k); b.classList.add('bad'); const p = document.createElement('p'); p.className = 'fieldErr'; p.id = 'fieldErr'; p.setAttribute('role', 'alert'); p.textContent = t; b.appendChild(p); errAt = b; b.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function clearErr() { $('msg').className = 'msg'; if (errAt) errAt.classList.remove('bad'); if ($('fieldErr')) $('fieldErr').remove(); errAt = null; }
+function err(t) { $('msg').textContent = t; $('msg').className = 'msg err'; $('msg').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function busy(on, t) { ['send', 'back', 'del'].forEach(x => { $(x).disabled = on; }); if (t) $('send').textContent = t; }
+function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} }
+function leave() { drawHome(); }
+
+async function save() {
+  const v = values(); clearErr();
+  if (!v.id) return fieldErr('customer', 'お客様を選んでください');
+  if (!v.date) return fieldErr('date', '使った日を選んでください');
+  if (v.bad) return fieldErr('money', v.bad + 'は、数字だけで入れてください');
+  if (!v.total) return fieldErr('money', '使った金額を1つ以上入れてください');
+  if (!v.detail) return fieldErr('detail', '区間・宿泊先・内容などを入れてください');
+  const same = D.entries.find(e => e.code !== code && e.id === v.id && e.date === v.date && e.total === v.total);
+  if (same && !dupOk) {
+    dupOk = true; $('dup').textContent = '同じお客様・同じ日・同じ金額（' + yen(same.total) + '）の入力がすでにあります。二重でなければ、もう一度ボタンを押してください。';
+    $('dup').classList.remove('hidden'); $('send').textContent = 'それでも送信する'; return;
+  }
+  busy(true, '送信しています…');
+  try {
+    const isNew = !cur || cur.fresh; // fresh：入力は届いたが、写真がまだ
+    D = await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts }, keep: photos.filter(p => p.id).map(p => p.id) });
+    if (!cur) clearDraft();
+    cur = Object.assign({}, D.entries.find(e => e.code === code), { fresh: isNew });
+    const rest = photos.filter(p => !p.id);
+    for (let i = 0; i < rest.length; i++) {
+      $('send').textContent = '写真を送っています… ' + (i + 1) + '/' + rest.length;
+      try { D = await call('yuiExpensePhoto', { code, photoId: rest[i].key, data: rest[i].src }); }
+      catch (e) { throw new Error('入力は受け付けましたが、領収書の写真が' + (rest.length - i) + '枚まだ送れていません。もう一度ボタンを押してください。（' + e.message + '）'); }
+      rest[i].id = D.photo;
+    }
+    drawHome(isNew ? '経費を受け付けました' : '入力を直しました');
+  } catch (e) { err(e.message); $('send').textContent = cur && cur.fresh ? 'もう一度送る' : sendLabel(); }
+  busy(false);
+}
+async function removeEntry() {
+  if (!delArmed) { delArmed = true; $('del').textContent = 'もう一度押すと取り消します'; return; }
+  busy(true);
+  try { D = await call('yuiExpenseDelete', { code: cur.code }); drawHome('入力を取り消しました'); } catch (e) { err(e.message); }
+  busy(false);
+}
+$('form').addEventListener('input', e => {
+  if (errAt && errAt.contains(e.target)) clearErr();
+  if (dupOk) { dupOk = false; $('dup').classList.add('hidden'); $('send').textContent = sendLabel(); }
+  total();
+  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts })); } catch (x) {} }
+});
+$('money').addEventListener('focusout', e => { const n = num(e.target.value); if (n) e.target.value = n.toLocaleString('ja-JP'); });
+call('yuiExpenseInfo').then(d => {
+  D = d; $('loading').remove();
+  try { const x = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (x && D.entries.some(e => e.code === x.code)) clearDraft(); } catch (e) {} // 届いていた入力の下書きは消す
+  q.get('id') ? openForm(null) : drawHome(); }).catch(e => { if ($('loading')) $('loading').remove(); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; });
+</script>
+</body>
+</html>
