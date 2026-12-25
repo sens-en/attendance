@@ -84,6 +84,10 @@
   .add i { font-style:normal; font-size:24px; line-height:1.1; }
   .add:only-child { grid-column:1 / -1; aspect-ratio:auto; min-height:56px; flex-direction:row; gap:6px; font-size:16px; font-weight:700; } .add:only-child br { display:none; }
   .add:focus-within { outline:3px solid #8ab4f8; }
+  .photo .see .pdf { display:block; font-size:18px; font-weight:700; color:var(--accent); } .photo .see .fn { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; line-height:1.35; color:var(--sub); padding:0 6px; overflow-wrap:anywhere; }
+  .dropHint { display:none; font-size:13px; color:var(--sub); margin:8px 0 0; } @media (hover:hover) and (pointer:fine) { #form:not(.locked) .dropHint { display:block; } }
+  body.drag #q-photos { outline:3px dashed var(--main); outline-offset:-3px; background:var(--tint); }
+  #viewer iframe { flex:1; border:0; background:#fff; } #viewer .pdfOpen { margin:auto; padding:18px 28px; font-size:18px; font-weight:700; color:var(--text); background:#fff; border-radius:8px; }
   .add input { position:absolute; opacity:0; width:1px; height:1px; }
   .read { background:var(--bg); border-radius:6px; padding:8px 12px; margin-top:8px; font-size:14px; }
   .read .ln { display:flex; justify-content:space-between; gap:10px; align-items:center; min-height:32px; } .read .ln b { white-space:nowrap; font-size:16px; font-variant-numeric:tabular-nums; } .read .warn { color:var(--accent); }
@@ -119,7 +123,7 @@
     <div class="note hidden" id="invoiced">このお客様には、実費の請求書を作成済みです。直すと、管理者にお知らせが届きます。</div>
     <div class="note hidden" id="locked">実費のご入金が済んでいるため、直せません。変更があるときは管理者へ連絡してください。</div>
     <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select></div>
-    <div class="q" id="q-photos"><span class="qt">領収書の写真<span class="opt2">任意・10枚まで</span></span><p class="help" id="readHelp"></p><p class="help">写真を送っても、領収書の原本は保管してください。</p><div class="photos" id="photos"></div><div id="reads" aria-live="polite"></div></div>
+    <div class="q" id="q-photos"><span class="qt">領収書<span class="opt2">任意・10枚まで</span></span><p class="help" id="readHelp"></p><p class="help">送ったあとも、領収書の原本は保管してください。</p><div class="photos" id="photos"></div><p class="dropHint">ファイルをこの画面に置いても付けられます。</p><div id="reads" aria-live="polite"></div></div>
     <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><div class="days"><input type="date" id="date"><button type="button" data-ago="0">今日</button><button type="button" data-ago="1">昨日</button></div><div class="shoots" id="shoots"></div></div>
     <div class="q" id="q-money"><span class="qt">金額<span class="req">使ったものだけ</span></span><p class="help">区間や件数がいくつかあるときは「＋」を押して1つずつ入れると、自動で合計します。</p><div class="money" id="money"></div><p class="autoNote hidden" id="autoNote">水色の欄は、領収書から自動で入れた金額です。違っていたら直してください。</p></div>
     <div class="q" id="q-detail"><label class="qt" for="detail">内訳<span class="req">必須</span></label><textarea id="detail" maxlength="1000" placeholder="例：東京駅〜軽井沢駅 往復（新幹線）／〇〇ホテル 1泊"></textarea></div>
@@ -128,7 +132,7 @@
     <div class="foot2"><div class="sumAll">合計<b id="total" aria-live="polite">¥0</b></div><button type="button" id="send" onclick="save()"></button></div>
   </section>
 </main>
-<dialog id="viewer" aria-label="領収書の写真"><div class="pan"><img id="viewImg" alt="領収書の写真"></div><div class="vbar"><button type="button" id="viewZoom">拡大</button><button type="button" id="viewClose">閉じる</button></div></dialog>
+<dialog id="viewer" aria-label="領収書の写真"><div class="pan"><img id="viewImg" alt="領収書の写真"><iframe id="viewPdf" title="領収書のPDF" class="hidden"></iframe><a id="viewOpen" class="pdfOpen hidden" target="_blank" rel="noopener">PDFを開く</a></div><div class="vbar"><button type="button" id="viewZoom">拡大</button><button type="button" id="viewClose">閉じる</button></div></dialog>
 <script>
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
@@ -171,7 +175,7 @@ function keepPhotos(c, list) {
   if (!db) return;
   try {
     if (!list.length) store('readwrite').delete(auth.u + ':' + c);
-    else store('readwrite').put(list.map(p => ({ key: p.key, src: p.src, read: p.read && p.read !== 'wait' ? { readable: p.read.readable, date: p.read.date, error: p.read.error, items: p.read.items.map(l => ({ title: l.title, amount: l.amount, detail: l.detail, done: !!(l.line || l.done) })) } : p.read })), auth.u + ':' + c);
+    else store('readwrite').put(list.map(p => ({ key: p.key, src: p.src, name: p.name, read: p.read && p.read !== 'wait' ? { readable: p.read.readable, date: p.read.date, error: p.read.error, items: p.read.items.map(l => ({ title: l.title, amount: l.amount, detail: l.detail, done: !!(l.line || l.done) })) } : p.read })), auth.u + ':' + c);
   } catch (e) {}
 }
 const unsent = () => photos.filter(p => !p.id);
@@ -308,7 +312,7 @@ function drawMoney() {
   const locked = !!cur && cur.state === 'paid';
   $('money').innerHTML = D.items.map(i => {
     const k = esc(i.key), l = rows[i.key], w = words(i.title), title = esc(i.title);
-    const yenBox = (x, n) => `<span class="yen"><input type="text" inputmode="numeric" id="m-${k}${n ? '-' + n : ''}" data-k="${k}" data-n="${n}" data-f="amount" autocomplete="off" placeholder="0" value="${esc(x.amount)}"${split(i.key) ? ` aria-label="${title} ${n + 1}つ目の金額"` : ''}></span>`;
+    const yenBox = (x, n) => `<span class="yen"><input type="text" inputmode="numeric" enterkeyhint="next" id="m-${k}${n ? '-' + n : ''}" data-k="${k}" data-n="${n}" data-f="amount" autocomplete="off" placeholder="0" value="${esc(x.amount)}"${split(i.key) ? ` aria-label="${title} ${n + 1}つ目の金額"` : ''}></span>`;
     const more = t => locked || l.length >= MAX_LINES ? '' : `<button type="button" class="more" data-more="${k}" aria-label="${title}：${t}">＋ ${t}</button>`;
     if (!split(i.key)) return `<div class="it one"><div><label for="m-${k}">${title}${i.help ? `<small>${esc(i.help)}</small>` : ''}</label>${more(w[0])}</div>${yenBox(l[0], 0)}</div>`;
     return `<div class="it"><div class="hd"><span>${title}</span><b id="s-${k}"></b></div>` + l.map((x, n) => `<div class="part"><input type="text" class="memo" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="memo" maxlength="60" autocomplete="off" placeholder="${w[2]}（例：${w[3]}）" aria-label="${title} ${n + 1}つ目の${w[2]}" value="${esc(x.memo)}">` +
@@ -337,8 +341,8 @@ function total() {
   $('total').textContent = yen(values().total);
 }
 function drawPhotos(locked) {
-  $('photos').innerHTML = photos.map((p, i) => `<div class="photo"><button type="button" class="see" data-see="${i}" aria-label="領収書 ${i + 1}枚目を見る">${p.src ? `<img src="${esc(p.src)}" alt="">` : p.loading ? '読み込み中…' : `${i + 1}枚目<br><u>表示する</u>`}</button>${locked ? '' : `<button type="button" class="px" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
-    (locked || photos.length >= MAX_PHOTOS ? '' : '<label class="add"><i>＋</i>撮影する・<br>写真を選ぶ<input type="file" accept="image/*" multiple id="file"></label>');
+  $('photos').innerHTML = photos.map((p, i) => `<div class="photo"><button type="button" class="see" data-see="${i}" aria-label="領収書 ${i + 1}枚目を見る">${isPdf(p) ? `<span class="pdf">PDF</span><span class="fn">${esc(p.name || (i + 1) + '枚目')}</span><u>表示する</u>` : p.src ? `<img src="${esc(p.src)}" alt="">` : p.loading ? '読み込み中…' : `${i + 1}枚目<br><u>表示する</u>`}</button>${locked ? '' : `<button type="button" class="px" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
+    (locked || photos.length >= MAX_PHOTOS ? '' : '<label class="add"><i>＋</i>撮影・写真・<br>PDFを選ぶ<input type="file" accept="image/*,application/pdf" multiple id="file"></label>');
   document.querySelectorAll('.photo .see').forEach(b => { b.onclick = () => seePhoto(photos[b.dataset.see]); });
   document.querySelectorAll('.photo .px').forEach(b => { b.onclick = () => { dropPhoto(photos.splice(Number(b.dataset.i), 1)[0]); fillAuto(); syncPhotos(); drawPhotos(); }; });
   drawReads();
@@ -354,26 +358,41 @@ async function seePhoto(p) {
     p.loading = false; if (g !== gen || !photos.includes(p)) return; // 別の入力を開いた・外した
     drawPhotos(locked());
   }
-  $('viewImg').src = p.src; zoomPhoto(false); $('viewer').showModal();
+  const pdf = isPdf(p), inline = pdf && navigator.pdfViewerEnabled && matchMedia('(hover:hover) and (pointer:fine)').matches; // パソコンはその場で、スマホは別の画面で開く
+  $('viewImg').classList.toggle('hidden', pdf); $('viewZoom').classList.toggle('hidden', pdf); $('viewPdf').classList.toggle('hidden', !inline); $('viewOpen').classList.toggle('hidden', !pdf || inline);
+  if (pdf) { p.url = p.url || URL.createObjectURL(new Blob([Uint8Array.from(atob(p.src.split(',')[1]), c => c.charCodeAt(0))], { type: 'application/pdf' })); $('viewOpen').href = p.url; if (inline) $('viewPdf').src = p.url; }
+  else $('viewImg').src = p.src;
+  zoomPhoto(false); $('viewer').showModal();
 }
 function zoomPhoto(on) { $('viewImg').classList.toggle('big', on); $('viewZoom').textContent = on ? '全体を見る' : '拡大'; }
 $('viewZoom').onclick = $('viewImg').onclick = () => zoomPhoto(!$('viewImg').classList.contains('big'));
 $('viewClose').onclick = () => $('viewer').close();
+const isPdf = p => /^data:application\/pdf/.test(p.src || '');
+const MAX_PDF = 2 * 1024 * 1024;
+/** PDFは元のファイルのまま送る（電子でもらった領収書は、そのまま残すため） */
+async function loadPdf(f) {
+  if (f.size > MAX_PDF) throw new Error('「' + f.name + '」は大きすぎます。PDFは2MBまでです');
+  const src = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok('data:application/pdf;base64,' + String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(f); });
+  if (!/base64,JVBERi0/.test(src)) throw new Error('「' + f.name + '」はPDFとして読み込めませんでした');
+  return src;
+}
 /** 写真は長い辺 1600px の JPEG にしてから送る（通信量を減らす） */
 async function addPhotos(files) {
-  clearErr();
-  for (const f of files.slice(0, MAX_PHOTOS - photos.length)) {
+  clearErr(); let bad = '';
+  const room = MAX_PHOTOS - photos.length; if (files.length > room) bad = '領収書は' + MAX_PHOTOS + '枚までです。入りきらなかった分は、別の入力に分けてください';
+  const add = (src, name) => { const p = { src, name, key: hex(16), read: D.read ? 'wait' : null }; photos.push(p); if (D.read) readPhoto(p); };
+  for (const f of files.slice(0, room)) {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { try { add(await loadPdf(f), f.name); } catch (x) { bad = x.message || 'PDFを読み込めませんでした'; } continue; }
     try {
       const url = URL.createObjectURL(f), img = new Image();
       await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = url; });
       const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      photos.push({ src: c.toDataURL('image/jpeg', .8), key: hex(16), read: D.read ? 'wait' : null });
-      if (D.read) readPhoto(photos[photos.length - 1]);
-    } catch (x) { fieldErr('photos', 'この写真は読み込めませんでした。撮り直すか、別の写真を選んでください'); break; }
+      add(c.toDataURL('image/jpeg', .8), '');
+    } catch (x) { bad = '「' + f.name + '」は読み込めませんでした。写真（JPEG・PNG）かPDFを選んでください'; }
   }
-  if (!cur) keepDraft(); syncPhotos(); drawPhotos();
+  if (!cur) keepDraft(); syncPhotos(); drawPhotos(); if (bad) fieldErr('photos', bad);
 }
 
 /** 領収書を読み取って、空いている欄に入れる。読めなくても入力・送信はそのままできる */
@@ -495,6 +514,18 @@ function keepDraft() {
   if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft() })); } catch (x) {} }
 }
 document.querySelectorAll('.days button').forEach(b => { b.onclick = () => setDate(dayAgo(b.dataset.ago)); });
+// パソコン：ファイルを画面に置いて付ける（置く場所を外しても、ブラウザがファイルを開いてしまわないように全体で受ける）
+const canDrop = () => !$('form').classList.contains('hidden') && !$('form').classList.contains('locked') && !$('send').disabled && !$('viewer').open;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = canDrop() ? 'copy' : 'none'; document.body.classList.toggle('drag', canDrop()); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); document.body.classList.remove('drag'); if (canDrop()) addPhotos([...e.dataTransfer.files]); });
+// Enter で次の欄へ（日本語の変換を確定する Enter では動かさない）
+$('money').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !e.target.matches('input[type=text]')) return;
+  e.preventDefault(); const list = [...document.querySelectorAll('#money input[type=text]')], next = list[list.indexOf(e.target) + 1] || $('detail');
+  next.focus(); if (next.select && next.id !== 'detail') next.select();
+});
 $('money').addEventListener('focusout', e => { const t = e.target; if (t.dataset.f === 'amount' && rows[t.dataset.k][t.dataset.n]) rows[t.dataset.k][t.dataset.n].amount = t.value = comma(t.value); });
 const start = () => { if ($('loading')) $('loading').remove(); q.get('id') ? openForm(null) : drawHome(); };
 /** 最新の一覧を読み込む。入力の途中なら、入れた内容はそのままで選択肢だけ新しくする */

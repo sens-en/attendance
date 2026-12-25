@@ -199,6 +199,9 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   reply = { ok: true, data: { data: '/9j/AAAA' } };
   check('経費：送った写真を見る', (await callApi('yuiExpenseView', vw())).out.data === 'data:image/jpeg;base64,/9j/AAAA' && JSON.stringify(asked[0].data) === JSON.stringify({ u, photo: 'F-1_a' }) && asked[0].op === 'expenseView');
   check('経費：おかしい番号・署名違いは管理表に聞かない', /見られません/.test(await cerr('yuiExpenseView', vw({ photo: '../x' }))) && /使えません/.test(await cerr('yuiExpenseView', vw({ s: 'x' }))) && asked.length === 1);
+  reply = { ok: true, data: { data: 'JVBERi0xLjc=' } }; check('経費：PDFはPDFとして見せる', (await callApi('yuiExpenseView', vw())).out.data === 'data:application/pdf;base64,JVBERi0xLjc=');
+  asked.length = 0; await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'b'.repeat(16), data: 'data:application/pdf;base64,JVBERi0xLjc=' }));
+  check('経費：PDFも送れる・PDFのふりは送らない', asked[0].data.data === 'JVBERi0xLjc=' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'b'.repeat(16), data: 'data:application/pdf;base64,PHNjcmlwdD4=' }))) && asked.length === 1);
   reply = { ok: true, data: { data: 'PHNjcmlwdD4=' } }; check('経費：JPEG以外は見せない', /表示できません/.test(await cerr('yuiExpenseView', vw())));
   reply = { ok: false }; check('経費：写真を読み込めないとき', /もう一度押して/.test(await cerr('yuiExpenseView', vw())));
   reply = { ok: true, data: { error: '実費のご入金が済んでいるため、直せません' } };
@@ -222,6 +225,8 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   check('読み取り：Claudeへ送る形', seen[0].key === 'Bearer test-key' && seen[0].body.model === 'claude-opus-5-6' && seen[0].body.messages[0].content[0].source.data === '/9j/AAAA' && seen[0].body.output_config.format.schema.properties.items.items.properties.title.enum.join() === '新幹線代,雑費' && !JSON.stringify(seen[0].body).includes(u), JSON.stringify([seen[0].key, seen[0].beta, seen[0].body.messages[0].content[0].source, seen[0].body.output_config.format.schema.properties.items.items.properties.title]));
   answer = { readable: true, date: '2999-01-01', items: [{ title: '雑費', amount: 300, detail: '' }] };
   check('読み取り：先の日付は使わない', (await callApi('yuiExpenseRead', rd())).out.date === '');
+  await callApi('yuiExpenseRead', rd({ data: 'data:application/pdf;base64,JVBERi0xLjc=' })); const doc = seen[seen.length - 1].body.messages[0].content[0];
+  check('読み取り：PDFは書類として送る', doc.type === 'document' && doc.source.media_type === 'application/pdf' && doc.source.data === 'JVBERi0xLjc=');
   stop = 'schema_enforcement_failed'; check('読み取り：途中で終わった返事は使わない', /手で入れて/.test(await cerr('yuiExpenseRead', rd()))); stop = 'end_turn';
   status = 401; check('読み取り：鍵が違うときも、手で入れる案内だけ', /手で入れて/.test(await cerr('yuiExpenseRead', rd()))); status = 200;
   const before = seen.length; check('読み取り：署名違い・JPEG以外は送らない', /使えません/.test(await cerr('yuiExpenseRead', rd({ s: csig }))) && /手で入れて/.test(await cerr('yuiExpenseRead', rd({ data: 'data:text/html;base64,AAAA' }))) && seen.length === before);

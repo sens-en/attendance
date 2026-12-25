@@ -1039,23 +1039,28 @@ async function yuiExpenseSave(c, p) {
   const keep = (Array.isArray(p.keep) ? p.keep : []).map(String).filter(x => /^[\w-]{1,100}$/.test(x)).slice(0, 10);
   return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null), keep });
 }
-/** 領収書の写真を1枚（JPEG。ページで小さくしてから送る） */
+/** 領収書を1枚（写真は JPEG。ページで小さくしてから送る。PDF は元のまま） */
 async function yuiExpensePhoto(c, p) {
   p = p || {};
   const code = expenseCode(p.code);
-  const data = expenseJpeg(p.data);
-  if (!data || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('この写真は送れません。撮り直すか、別の写真を選んでください');
+  const { data } = expenseFile(p.data);
+  if (!data || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('この領収書は送れません。撮り直すか、別のファイルを選んでください');
   return yuiExpenseAsk(c, p, 'expensePhoto', { code, photoId: p.photoId, data });
 }
 /** 送った領収書の写真を1枚見る（自分の入力の写真かは管理表が確かめる） */
 async function yuiExpenseView(c, p) {
   const photo = String((p || {}).photo || '');
   if (!/^[\w-]{1,100}$/.test(photo)) throw new AppError('この写真は見られません。ページを開き直してください');
-  const data = 'data:image/jpeg;base64,' + String((await yuiExpenseAsk(c, p, 'expenseView', { photo })).data || '');
-  if (!expenseJpeg(data)) throw new AppError('この写真は表示できません');
+  const raw = String((await yuiExpenseAsk(c, p, 'expenseView', { photo })).data || '');
+  const data = 'data:' + (/^JVBERi0/.test(raw) ? 'application/pdf' : 'image/jpeg') + ';base64,' + raw;
+  if (!expenseFile(data).data) throw new AppError('この領収書は表示できません');
   return { data };
 }
-const expenseJpeg = v => (/^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})$/.exec(String(v || '')) || [])[1] || '';
+/** 受け取るのは JPEG と PDF だけ（中身の先頭も確かめる） */
+function expenseFile(v) {
+  const m = /^data:(?:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})|application\/pdf;base64,(JVBERi0[A-Za-z0-9+/]+={0,2}))$/.exec(String(v || '')) || [];
+  return { data: m[1] || m[2] || '', pdf: !!m[2] };
+}
 
 /** 領収書を読み取る（保存はしない。1枚ごとに料金がかかるので、1日の枚数に上限を付ける） */
 export const YUI_READ_LIMIT = { staff: 60, all: 200 };
@@ -1063,14 +1068,14 @@ async function yuiExpenseRead(c, p) {
   p = p || {};
   const manual = '領収書を読み取れませんでした。金額を手で入れてください';
   const u = await yuiExpenseStaff(c, p);
-  const data = expenseJpeg(p.data);
+  const { data, pdf } = expenseFile(p.data);
   const titles = [...new Set((Array.isArray(p.titles) ? p.titles : []).map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
   if (!c.env.ANTHROPIC_API_KEY || !data || !titles.length) throw new AppError(manual);
   const day = fmt(c.now, 'yyyy-MM-dd');
   const n = await c.db.prepare('SELECT COALESCE(SUM(n), 0) AS total, COALESCE(SUM(CASE WHEN u = ?1 THEN n END), 0) AS mine FROM yui_reads WHERE day = ?2').bind(u, day).first();
   if (n.mine >= YUI_READ_LIMIT.staff || n.total >= YUI_READ_LIMIT.all) throw new AppError('今日の読み取りの上限になりました。金額を手で入れてください');
   await c.db.prepare('INSERT INTO yui_reads (day, u, n) VALUES (?, ?, 1) ON CONFLICT(day, u) DO UPDATE SET n = n + 1').bind(day, u).run();
-  try { return await readReceipt(c.env, { data, titles, today: day }); }
+  try { return await readReceipt(c.env, { data, pdf, titles, today: day }); }
   catch (e) { console.error('receipt', e && e.status || '', e && e.name, String(e && e.message || '').slice(0, 200)); throw new AppError(manual); }
 }
 async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelete', { code: expenseCode((p || {}).code) }); }
