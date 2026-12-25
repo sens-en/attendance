@@ -1014,6 +1014,7 @@ async function yuiExpenseAsk(c, p, op, data) {
   if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
   return Object.assign({}, j.data, { read: !!c.env.ANTHROPIC_API_KEY }); // read：領収書の読み取りが使えるか
 }
+const YUI_EXPENSE_PAYS = ['会社のカード', '渡された現金', '立て替え']; // 管理表の EXPENSE_PAY と同じ言葉
 const expenseCode = v => { if (!/^k[0-9a-f]{15}$/.test(String(v || ''))) throw new AppError('ページを読み込み直してから、もう一度お試しください'); return String(v); };
 async function yuiExpenseInfo(c, p) { return yuiExpenseAsk(c, p, 'expenseInfo', {}); }
 async function yuiExpenseSave(c, p) {
@@ -1022,6 +1023,7 @@ async function yuiExpenseSave(c, p) {
   const code = expenseCode(p.code);
   if (!/^[A-Z]-\d{6}-\d{3,}$/.test(String(e.id || ''))) throw new AppError('お客様を選んでください');
   if (!YMD.test(e.date || '')) throw new AppError('使った日を選んでください');
+  if (e.none === true) return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: { id: e.id, date: e.date, none: true }, keep: [] }); // 「経費なし」
   for (const [k, v] of Object.entries(e.amounts || {}).slice(0, 30)) {
     if (!Number.isInteger(v) || v < 0 || v > 9999999) throw new AppError('金額は、数字だけで入れてください');
     if (v) amounts[k.slice(0, 40)] = v;
@@ -1036,8 +1038,16 @@ async function yuiExpenseSave(c, p) {
   }
   const detail = String(e.detail == null ? '' : e.detail).trim().slice(0, 1000);
   if (!detail) throw new AppError('区間・宿泊先・内容などを入れてください');
+  // 支払い方法（全体と、違う項目だけ）・領収書がない理由。前のページを開いたままの人からは届かない
+  const pay = {}, okPay = v => YUI_EXPENSE_PAYS.includes(v);
+  if (e.pay !== undefined) {
+    if (!okPay(e.pay)) throw new AppError('支払い方法を選んでください');
+    pay.pay = e.pay; pay.pays = {};
+    for (const k of Object.keys(amounts)) { const v = (e.pays || {})[k]; if (v !== undefined && v !== e.pay) { if (!okPay(v)) throw new AppError('支払い方法を選んでください'); pay.pays[k] = v; } }
+  }
+  if (e.noReceipt !== undefined) pay.noReceipt = String(e.noReceipt || '').slice(0, 40);
   const keep = (Array.isArray(p.keep) ? p.keep : []).map(String).filter(x => /^[\w-]{1,100}$/.test(x)).slice(0, 10);
-  return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null), keep });
+  return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null, pay), keep });
 }
 /** 領収書を1枚（写真は JPEG。ページで小さくしてから送る。PDF は元のまま） */
 async function yuiExpensePhoto(c, p) {

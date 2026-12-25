@@ -51,11 +51,13 @@
   .days { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
   .days button { min-width:60px; padding:0 8px; font-size:16px; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; }
   .days button.on { background:var(--main); color:#fff; }
-  #form.locked .days { display:block; } #form.locked .days button, #form.locked .req, #form.locked .opt2, #form.locked .shoots, #form.locked .help { display:none; }
+  #form.locked .days { display:block; } #form.locked .days button, #form.locked .req, #form.locked .opt2, #form.locked .shoots, #form.locked .help:not(#payNote) { display:none; }
   .shoots { display:flex; flex-wrap:wrap; gap:8px; } .shoots:not(:empty) { margin-top:8px; } .shoots button { min-height:44px; padding:0 14px; font-size:15px; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; } .shoots button.on { background:var(--main); color:#fff; } .shoots p { flex-basis:100%; margin:0; font-size:13px; color:var(--sub); }
   /* 金額 */
   .money { margin:0 -14px -14px; }
   .money .it { padding:10px 14px; border-top:1px solid var(--line); }
+  .money .grp { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:10px 14px; border-top:1px solid var(--line); background:var(--bg); font-size:16px; font-weight:700; } .money .grp b { font-size:18px; font-variant-numeric:tabular-nums; }
+  .money .in { margin-left:14px; padding-left:12px; border-left:3px solid var(--line); } .money .grp + .in { border-top:0; } .money .it.top { background:var(--bg); } .money .it.top .part { background:var(--card); } .money .it.top:last-child { border-radius:0 0 8px 8px; } .money .it.top label, .money .it.top .hd { font-size:16px; font-weight:700; }
   .money .one { display:grid; grid-template-columns:1fr 126px; align-items:center; gap:8px; }
   .money .it label { font-size:15px; font-weight:600; } .money small { display:block; font-size:13px; font-weight:400; color:var(--sub); }
   .money .yen { position:relative; display:block; } .money .yen:after { content:"円"; position:absolute; right:11px; top:50%; transform:translateY(-50%); font-size:14px; color:var(--sub); }
@@ -92,6 +94,15 @@
   .read { background:var(--bg); border-radius:6px; padding:8px 12px; margin-top:8px; font-size:14px; }
   .read .ln { display:flex; justify-content:space-between; gap:10px; align-items:center; min-height:32px; } .read .ln b { white-space:nowrap; font-size:16px; font-variant-numeric:tabular-nums; } .read .warn { color:var(--accent); }
   .read button { font-size:14px; font-weight:700; color:#fff; background:var(--main); border:0; border-radius:6px; padding:0 12px; min-height:44px; margin-left:6px; white-space:nowrap; }
+  /* 支払い方法・領収書がない理由・手持ちの現金・入力がまだの撮影 */
+  .choice { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } .choice button { min-height:52px; padding:4px 6px; font-size:15px; line-height:1.35; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; } .choice button.on { background:var(--main); color:#fff; font-weight:700; }
+  .choice button[disabled] { opacity:1; } .choice button[disabled]:not(.on) { display:none; }
+  #noRec .help { margin:12px 0 8px; } #payNote { margin:10px 0 0; } #payNote:empty { display:none; } #payNote b { color:var(--text); font-variant-numeric:tabular-nums; } #payNote .warn { display:block; color:var(--accent); font-weight:700; }
+  .link { font-size:14px; text-decoration:underline; text-underline-offset:4px; color:var(--main); background:none; border:0; padding:0; min-height:44px; }
+  .payRow { display:grid; grid-template-columns:minmax(0,1fr) 172px; gap:8px; align-items:center; margin-top:8px; font-size:15px; font-weight:600; } .payRow small { display:block; font-size:14px; font-weight:400; color:var(--sub); font-variant-numeric:tabular-nums; } .payRow select { font-size:16px; }
+  .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
+  .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
+  .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
   /* お知らせ・入力漏れ */
   .note { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
   .msg { display:none; } .msg.err { display:block; background:#fdecec; color:var(--accent); border:1px solid var(--accent); border-radius:8px; padding:12px 14px; margin:0 0 10px; font-weight:700; }
@@ -114,6 +125,9 @@
     <div class="toast hidden" id="toast" role="status"></div>
     <p class="sync hidden" id="sync" role="status"></p>
     <button type="button" class="sub" onclick="openForm(null)">経費を入力する</button>
+    <div class="msg" id="homeMsg" role="alert"></div>
+    <div id="todo"></div>
+    <div id="cash"></div>
     <div id="list"></div>
   </section>
 
@@ -121,11 +135,12 @@
     <div class="msg" id="msg" role="alert"></div>
     <div class="note hidden" id="copied"></div>
     <div class="note hidden" id="invoiced">このお客様には、実費の請求書を作成済みです。直すと、管理者にお知らせが届きます。</div>
-    <div class="note hidden" id="locked">実費のご入金が済んでいるため、直せません。変更があるときは管理者へ連絡してください。</div>
+    <div class="note hidden" id="locked"></div>
     <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select></div>
-    <div class="q" id="q-photos"><span class="qt">領収書<span class="opt2">任意・10枚まで</span></span><p class="help" id="readHelp"></p><p class="help">送ったあとも、領収書の原本は保管してください。</p><div class="photos" id="photos"></div><p class="dropHint">ファイルをこの画面に置いても付けられます。</p><div id="reads" aria-live="polite"></div></div>
+    <div class="q" id="q-photos"><span class="qt">領収書<span class="opt2">10枚まで</span></span><p class="help" id="readHelp"></p><p class="help">送ったあとも、領収書の原本は保管してください。</p><div class="photos" id="photos"></div><p class="dropHint">ファイルをこの画面に置いても付けられます。</p><div id="reads" aria-live="polite"></div><div id="noRec"><p class="help">領収書がないときは、理由を選んでください。</p><div class="choice" id="noRecs"></div></div></div>
     <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><div class="days"><input type="date" id="date"><button type="button" data-ago="0">今日</button><button type="button" data-ago="1">昨日</button></div><div class="shoots" id="shoots"></div></div>
     <div class="q" id="q-money"><span class="qt">金額<span class="req">使ったものだけ</span></span><p class="help">区間や件数がいくつかあるときは「＋」を押して1つずつ入れると、自動で合計します。</p><div class="money" id="money"></div><p class="autoNote hidden" id="autoNote">水色の欄は、領収書から自動で入れた金額です。違っていたら直してください。</p></div>
+    <div class="q" id="q-pay"><span class="qt">支払い方法<span class="req">必須</span></span><div class="choice" id="pay"></div><div id="payEach"></div><p class="help" id="payNote"></p></div>
     <div class="q" id="q-detail"><label class="qt" for="detail">内訳<span class="req">必須</span></label><textarea id="detail" maxlength="1000" placeholder="例：東京駅〜軽井沢駅 往復（新幹線）／〇〇ホテル 1泊"></textarea></div>
     <div class="note dup hidden" id="dup"></div>
         <button type="button" class="del hidden" id="del" onclick="removeEntry()">この入力を取り消す</button>
@@ -147,6 +162,10 @@ let auto = {}, gen = 0; // auto：自動で入れた日付・内訳（手で直�
 let rows = {}, opened = {}; // rows：項目 → [{ memo, amount, round（往復）, p（読み取った写真）, hand（手で直した） }]
 const seen = {}; // 見た・送った写真（番号 → 画像）。同じ写真を何度も読み込まない
 let options = ''; // 今出しているお客様の選択肢
+const PAYS = ['会社のカード', '渡された現金', '立て替え']; // 管理表と同じ言葉
+const NO_REC = ['電車・バスで出ない', 'なくした', 'あとで付ける'];
+let pay = '', pays = {}, payOpen = false, noRec = ''; // pays：全体と違う項目だけ
+const isLocked = e => !!e && (e.state === 'paid' || !!e.settled); // お客様の入金・立て替えの支払いが済んだ入力は直せない
 let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = false;
 
 // 前回の一覧（この端末だけに残す）：開いたらすぐ見せ、裏で最新にする
@@ -200,16 +219,57 @@ function drawHome(message) {
   const by = {};
   D.entries.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => { const k = e.date.slice(0, 7); (by[k] = by[k] || []).push(e); });
   $('list').innerHTML = Object.keys(by).map(k => `<div class="month"><span>${Number(k.slice(0, 4))}年${Number(k.slice(5))}月</span><span>合計 ${yen(by[k].reduce((s, e) => s + e.total, 0))}</span></div>` +
-    by[k].map(e => `<div class="entry"><button type="button" class="open" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
-      <span class="sum">${jpDate(e.date)}　${D.items.filter(i => e.amounts[i.key]).map(i => esc(i.title)).join('・')}</span>
-      <span class="foot"><span class="${e.photos.length ? '' : 'none'}">${e.photos.length ? '領収書 ' + e.photos.length + '枚' : kept[e.code] ? '' : '領収書なし'}</span>${kept[e.code] && e.state !== 'paid' ? `<span class="none">未送信の写真 ${kept[e.code].length}枚</span>` : ''}<span>${e.state === 'paid' ? '入金済み' : ''}</span></span></button>
-      <div class="acts"><button type="button" data-fix="${esc(e.code)}">${e.state === 'paid' ? '見る' : '直す'}</button><button type="button" data-copy="${esc(e.code)}">コピーして入力</button></div></div>`).join('')).join('') ||
+    by[k].map(e => e.none ? `<div class="entry"><div class="body"><span class="top"><span>${esc(e.label)}</span><span>経費なし</span></span><span class="sum">${jpDate(e.date)}</span></div>${isLocked(e) ? '' : `<div class="acts one"><button type="button" data-undo="${esc(e.code)}">「経費なし」を取り消す</button></div>`}</div>` : `<div class="entry"><button type="button" class="open" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
+      <span class="sum">${jpDate(e.date)}　${itemLine(e)}</span>
+      ${payLine(e)}<span class="foot">${receiptLine(e)}${kept[e.code] && !isLocked(e) ? `<span class="none">未送信の写真 ${kept[e.code].length}枚</span>` : ''}<span>${e.state === 'paid' ? '入金済み' : ''}</span></span></button>
+      <div class="acts"><button type="button" data-fix="${esc(e.code)}">${isLocked(e) ? '見る' : '直す'}</button><button type="button" data-copy="${esc(e.code)}">コピーして入力</button></div></div>`).join('')).join('') ||
     '<p class="empty">まだ入力はありません。</p>';
   const by1 = c => D.entries.find(e => e.code === c);
   document.querySelectorAll('.entry .open, .entry [data-fix]').forEach(b => { b.onclick = () => openEntry(b.dataset.code || b.dataset.fix); });
   document.querySelectorAll('.entry [data-copy]').forEach(b => { b.onclick = () => copyEntry(by1(b.dataset.copy)); });
-  drawSync(); $('title').textContent = '経費入力'; show('home');
+  document.querySelectorAll('.entry [data-undo]').forEach(b => { b.onclick = () => undoNone(by1(b.dataset.undo), b); });
+  drawTodo(); drawSync(); $('title').textContent = '経費入力'; show('home');
 }
+/** 使った項目を、損益表と同じ大枠でまとめて：交通費（新幹線代・在来線代）、宿泊費 */
+function itemLine(e) {
+  const by = {}; D.items.filter(i => e.amounts[i.key]).forEach(i => { const c = i.category || i.title; (by[c] = by[c] || []).push(i.title); });
+  return Object.keys(by).map(c => esc(c) + (by[c].some(t => t !== c) ? '（' + by[c].map(esc).join('・') + '）' : '')).join('、');
+}
+/** 払い方・立て替えの支払い予定を1行で */
+function payLine(e) {
+  const used = [...new Set(Object.keys(e.amounts).map(k => (e.pays || {})[k] || e.pay).filter(p => p && p !== '立て替え'))];
+  const adv = !e.advance ? '' : `<span class="sum">立て替え ${yen(e.advance)}：${e.settled ? jpDate(e.settled) + ' 支払い済み' : e.due ? jpDate(e.due) + ' 支払い予定' : '支払日は納品完了後に決定'}</span>`;
+  return (used.length ? `<span class="sum">${esc(used.join('・'))}</span>` : '') + adv;
+}
+function receiptLine(e) {
+  if (e.photos.length) return '<span>領収書 ' + e.photos.length + '枚</span>'; if (kept[e.code]) return '<span></span>';
+  return e.noReceipt === 'あとで付ける' ? '<span class="none">領収書をあとで付ける</span>' : e.noReceipt ? `<span>領収書なし（${esc(e.noReceipt)}）</span>` : '<span class="none">領収書なし</span>';
+}
+/** 入力がまだの撮影と、手持ちの現金 */
+function drawTodo() {
+  const list = D.pending || [], c = D.cash; $('homeMsg').className = 'msg';
+  $('todo').innerHTML = !list.length ? '' : `<div class="todo"><h2>経費の入力がまだの撮影</h2>` + list.map((p, i) => `<div class="t">${esc(p.label)}<br><span>撮影日 ${jpDate(p.date)}</span><div class="acts"><button type="button" data-todo="${i}">入力する</button><button type="button" data-none="${i}">経費なし</button></div></div>`).join('') + '</div>';
+  $('cash').innerHTML = !c ? '' : `<div class="cash"><p class="left"><span>渡された現金の残り</span><b>${yen(c.left)}</b></p><p>渡された合計 ${yen(c.given)} − 使った合計 ${yen(c.used)}</p>${c.low ? '<p class="low">残りが少なくなっています（管理者にも知らせます）</p>' : ''}</div>`;
+  document.querySelectorAll('[data-todo]').forEach(b => { b.onclick = () => startFor(list[b.dataset.todo]); });
+  document.querySelectorAll('[data-none]').forEach(b => { b.onclick = () => sendNone(list[b.dataset.none]); });
+}
+/** その撮影の入力を始める。同じお客様の書きかけがあれば、その続き */
+function startFor(p) {
+  if (hasDraft()) { if (readDraft().id === p.id) return openForm(null); if (!confirm('ほかのお客様の書きかけがあります。新しく入力すると、書きかけの内容は消えます。よろしいですか？')) return; }
+  dropDraft(); openForm(null, null, p);
+}
+async function homeCall(f, done) {
+  const all = document.querySelectorAll('#home button'); all.forEach(b => { b.disabled = true; });
+  try { await latest(); await f(); drawHome(done); }
+  catch (e) { $('homeMsg').textContent = e.message; $('homeMsg').className = 'msg err'; $('homeMsg').scrollIntoView({ block: 'center' }); }
+  all.forEach(b => { b.disabled = false; });
+}
+const same = (a, b) => a.id === b.id && a.date === b.date;
+function sendNone(p) {
+  if (!confirm(p.label + '　撮影日 ' + jpDate(p.date) + '\n会社のカードも、渡された現金も、立て替えもありませんか？')) return;
+  homeCall(async () => { if ((D.pending || []).some(x => same(x, p))) setData(await call('yuiExpenseSave', { code: 'k' + hex(16).slice(1), isNew: true, entry: { id: p.id, date: p.date, none: true } })); }, '「経費なし」を受け付けました');
+}
+function undoNone(e) { if (confirm(e.label + '　' + jpDate(e.date) + '\n「経費なし」を取り消しますか？')) homeCall(async () => setData(await call('yuiExpenseDelete', { code: e.code })), '「経費なし」を取り消しました'); }
 
 // 入力・直す
 /** 前の入力と同じ区間・金額・内訳で、新しく入力する。お客様と日付は選び直す（写真は写さない） */
@@ -248,19 +308,21 @@ function drawShoots(fill) {
   document.querySelectorAll('#shoots button').forEach(b => { b.onclick = () => setDate(b.dataset.date); });
 }
 const setDate = d => { $('date').value = d; $('date').dispatchEvent(new Event('input', { bubbles: true })); };
-function openForm(e, copy) {
+function openForm(e, copy, pre) {
   cur = e; dupOk = false; delArmed = false; clearErr();
-  const locked = !!e && e.state === 'paid';
+  const locked = isLocked(e);
   const list = D.customers.slice();
   if (e && !list.some(c => c.id === e.id)) list.push({ id: e.id, label: e.label });
   $('customer').innerHTML = options = customerOptions(list);
   let v = e;
-  if (copy) v = { id: '', date: '', amounts: copy.amounts, lines: copy.lines, detail: copy.detail };
-  const again = !e && !copy && hasDraft();
-  if (!e && !copy) v = readDraft() || { id: q.get('id') || '', date: '', amounts: {}, detail: '' };
+  if (copy) v = { id: '', date: '', amounts: copy.amounts, lines: copy.lines, detail: copy.detail, pay: copy.pay, pays: copy.pays, noReceipt: copy.noReceipt === 'あとで付ける' ? '' : copy.noReceipt };
+  const again = !e && !copy && !pre && hasDraft();
+  if (pre) v = { id: pre.id, date: pre.date, amounts: {}, detail: '' };
+  else if (!e && !copy) v = readDraft() || { id: q.get('id') || '', date: '', amounts: {}, detail: '' };
   code = e ? e.code : /^k[0-9a-f]{15}$/.test(v.code || '') ? v.code : 'k' + hex(16).slice(1); // 受付番号：送り直しても同じ番号なので二重にならない
   $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
   $('date').value = v.date; $('detail').value = v.detail;
+  pay = PAYS.includes(v.pay) ? v.pay : ''; pays = Object.assign({}, v.pays); payOpen = Object.keys(pays).length > 0; noRec = NO_REC.includes(v.noReceipt) ? v.noReceipt : '';
   rows = {}; opened = {};
   D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false }]; });
   const wait = kept[code] && !locked ? kept[code].slice() : []; // まだ送っていない写真を戻し、読み取った金額とつなぎ直す
@@ -273,7 +335,8 @@ function openForm(e, copy) {
   $('copied').classList.toggle('hidden', !$('copied').innerHTML);
   $('readHelp').textContent = D.read ? '撮ると、日付・金額・内訳を自動で入れます。送る前に、金額が合っているか確かめてください。' : ''; $('readHelp').classList.toggle('hidden', !D.read);
   $('title').textContent = !e ? '経費を入力する' : locked ? '入力した内容' : '入力を直す';
-  $('invoiced').classList.toggle('hidden', !e || e.state !== 'invoiced'); $('locked').classList.toggle('hidden', !locked); $('form').classList.toggle('locked', locked);
+  $('locked').textContent = (e && e.state !== 'paid' ? '立て替えの支払いが済んでいるため' : '実費のご入金が済んでいるため') + '、直せません。変更があるときは管理者へ連絡してください。';
+  $('invoiced').classList.toggle('hidden', !e || locked || e.state !== 'invoiced'); $('locked').classList.toggle('hidden', !locked); $('form').classList.toggle('locked', locked);
   $('send').classList.toggle('hidden', locked); $('del').classList.toggle('hidden', !e || locked);
   $('send').textContent = sendLabel(); $('del').textContent = 'この入力を取り消す'; $('dup').classList.add('hidden');
   document.querySelectorAll('#form select, #form input, #form textarea, .days button').forEach(x => { x.disabled = locked; });
@@ -300,22 +363,27 @@ function values() {
     const used = l.filter(lineSum).map(x => ({ memo: x.memo.trim(), amount: num(x.amount), round: !!x.round }));
     if (used.length > 1 || used[0].memo || used[0].round) lines[i.key] = used;
   });
-  return { id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
+  const by = { }; Object.keys(amounts).forEach(k => { const m = pays[k] || pay; by[m] = (by[m] || 0) + amounts[k]; });
+  return { by, pay, pays: Object.fromEntries(Object.keys(amounts).filter(k => pays[k] && pays[k] !== pay).map(k => [k, pays[k]])), noReceipt: photos.length ? '' : noRec, id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
 const words = t => /高速|駐車|ガソリン/.test(t) ? ['区間ごと・1件ずつ計算', '次の区間・1件を足す', '区間・内容', '練馬〜軽井沢、駐車場', true]
   : /線|バス|タクシー/.test(t) ? ['乗り換え・往復を計算', '次の区間を足す', '区間', '渋谷〜新宿', true]
   : /宿泊/.test(t) ? ['1泊ずつ・1人ずつ計算', 'もう1泊・1人分を足す', '内容', '〇〇ホテル 1泊目', false]
+  : /ロケ地/.test(t) ? ['1か所ずつ計算', 'もう1か所を足す', '内容', '〇〇公園 撮影許可', false]
   : ['1件ずつ計算', 'もう1件足す', '内容', '電池', false];
 /** 金額の欄。乗り換え・往復は「＋」で分けて入れ、項目ごとに自動で合計する */
 function drawMoney() {
-  const locked = !!cur && cur.state === 'paid';
-  $('money').innerHTML = D.items.map(i => {
+  const locked = isLocked(cur);
+  // 大枠は損益表と同じ（交通費・宿泊費・ロケ地使用料・雑費）。項目が1つで名前も同じ大枠は、見出しを重ねない
+  const inGroup = i => !!i.category && i.category !== i.title;
+  $('money').innerHTML = D.items.map((i, at) => {
+    const box = 'it ' + (inGroup(i) ? 'in' : 'top'), head = inGroup(i) && (D.items[at - 1] || {}).category !== i.category ? `<div class="grp"><span>${esc(i.category)}</span><b data-cat="${esc(i.category)}"></b></div>` : '';
     const k = esc(i.key), l = rows[i.key], w = words(i.title), title = esc(i.title);
     const yenBox = (x, n) => `<span class="yen"><input type="text" inputmode="numeric" enterkeyhint="next" id="m-${k}${n ? '-' + n : ''}" data-k="${k}" data-n="${n}" data-f="amount" autocomplete="off" placeholder="0" value="${esc(x.amount)}"${split(i.key) ? ` aria-label="${title} ${n + 1}つ目の金額"` : ''}></span>`;
     const more = t => locked || l.length >= MAX_LINES ? '' : `<button type="button" class="more" data-more="${k}" aria-label="${title}：${t}">＋ ${t}</button>`;
-    if (!split(i.key)) return `<div class="it one"><div><label for="m-${k}">${title}${i.help ? `<small>${esc(i.help)}</small>` : ''}</label>${more(w[0])}</div>${yenBox(l[0], 0)}</div>`;
-    return `<div class="it"><div class="hd"><span>${title}</span><b id="s-${k}"></b></div>` + l.map((x, n) => `<div class="part"><input type="text" class="memo" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="memo" maxlength="60" autocomplete="off" placeholder="${w[2]}（例：${w[3]}）" aria-label="${title} ${n + 1}つ目の${w[2]}" value="${esc(x.memo)}">` +
+    if (!split(i.key)) return head + `<div class="${box} one"><div><label for="m-${k}">${title}${i.help ? `<small>${esc(i.help)}</small>` : ''}</label>${more(w[0])}</div>${yenBox(l[0], 0)}</div>`;
+    return head + `<div class="${box}"><div class="hd"><span>${title}</span><b id="s-${k}"></b></div>` + l.map((x, n) => `<div class="part"><input type="text" class="memo" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="memo" maxlength="60" autocomplete="off" placeholder="${w[2]}（例：${w[3]}）" aria-label="${title} ${n + 1}つ目の${w[2]}" value="${esc(x.memo)}">` +
       (locked ? '<span></span>' : `<button type="button" class="x" data-del="${k}" data-n="${n}" aria-label="${title} ${n + 1}つ目を消す">×</button>`) + yenBox(x, n) +
       (w[4] || x.round ? `<label class="rt"><input type="checkbox" data-k="${k}" data-n="${n}" data-f="round"${x.round ? ' checked' : ''}>往復</label>` : '<span></span>') + `<span></span><span class="calc" id="c-${k}-${n}"></span></div>`).join('') + more(w[1]) + '</div>';
   }).join('');
@@ -338,14 +406,35 @@ function fillDetail() { if (auto.detail || !$('detail').value.trim()) { const t 
 function total() {
   D.items.forEach(i => { if (!split(i.key)) return; if ($('s-' + i.key)) $('s-' + i.key).textContent = yen(itemSum(i.key));
     rows[i.key].forEach((l, n) => { const c = $('c-' + i.key + '-' + n); if (c) c.textContent = l.round && lineSum(l) ? yen(num(l.amount)) + ' × 2 ＝ ' + yen(lineSum(l)) : ''; }); });
-  $('total').textContent = yen(values().total);
+  document.querySelectorAll('#money [data-cat]').forEach(b => { b.textContent = yen(D.items.filter(i => i.category === b.dataset.cat).reduce((a, i) => a + itemSum(i.key), 0)); });
+  const v = values(); $('total').textContent = yen(v.total); drawPay(v);
+}
+/** 支払い方法。1つ選べば全部に付き、違う項目だけ変えられる */
+function drawPay(v) {
+  const locked = isLocked(cur), used = D.items.filter(i => v.amounts[i.key]);
+  $('pay').innerHTML = PAYS.map(p => `<button type="button" data-pay="${p}" class="${pay === p ? 'on' : ''}" aria-pressed="${pay === p}"${locked ? ' disabled' : ''}>${p}</button>`).join('') + (locked && !pay ? '<span>記録なし</span>' : '');
+  document.querySelectorAll('#pay button').forEach(b => { b.onclick = () => { pay = b.dataset.pay; if (errAt === $('q-pay')) clearErr(); total(); keepDraft(); document.querySelector(`#pay [data-pay="${pay}"]`).focus(); }; });
+  const f = document.activeElement, id = f && $('payEach').contains(f) ? f.id : '', open = payOpen && used.length > 0;
+  $('payEach').innerHTML = !pay || (used.length < 2 && !open) ? '' : !open ? (locked ? '' : '<button type="button" class="link" id="payMore">項目ごとに変える</button>')
+    : used.map(i => { const now = pays[i.key] || pay; return `<div class="payRow"><label for="p-${esc(i.key)}">${esc(i.title)}<small>${yen(v.amounts[i.key])}</small></label><select id="p-${esc(i.key)}" data-payof="${esc(i.key)}"${locked ? ' disabled' : ''}>${PAYS.map(p => `<option value="${p}"${p === now ? ' selected' : ''}>${p}</option>`).join('')}</select></div>`; }).join('');
+  if ($('payMore')) $('payMore').onclick = () => { payOpen = true; total(); const x = document.querySelector('#payEach select'); if (x) x.focus(); };
+  if (id && $(id)) $(id).focus();
+  const cash = v.by['渡された現金'] || 0, adv = v.by['立て替え'] || 0, left = D.cash ? D.cash.left + (cur && cur.cash || 0) - cash : 0;
+  $('payNote').innerHTML = locked ? '' : [cash && D.cash ? `渡された現金：今回 <b>${yen(cash)}</b> → 残り <b>${yen(left)}</b>${left < 0 ? '<span class="warn">残りより多くなっています。金額と支払い方法を確かめてください</span>' : ''}` : '',
+    adv ? `立て替え <b>${yen(adv)}</b> は、この撮影の納品がすべて完了した月の、翌月25日に支払います。` : ''].filter(Boolean).join('<br>');
+}
+/** 領収書が1枚もないときだけ、理由を選んでもらう */
+function drawNoRec() {
+  const locked = isLocked(cur); $('noRec').classList.toggle('hidden', photos.length > 0 || (locked && !noRec));
+  $('noRecs').innerHTML = NO_REC.map(x => `<button type="button" data-norec="${x}" class="${noRec === x ? 'on' : ''}" aria-pressed="${noRec === x}"${locked ? ' disabled' : ''}>${x.replace('で出', 'で<br>出')}</button>`).join('');
+  document.querySelectorAll('#noRecs button').forEach(b => { b.onclick = () => { noRec = noRec === b.dataset.norec ? '' : b.dataset.norec; if (errAt === $('q-photos')) clearErr(); undup(); drawNoRec(); keepDraft(); document.querySelector(`#noRecs [data-norec="${b.dataset.norec}"]`).focus(); }; });
 }
 function drawPhotos(locked) {
   $('photos').innerHTML = photos.map((p, i) => `<div class="photo"><button type="button" class="see" data-see="${i}" aria-label="領収書 ${i + 1}枚目を見る">${isPdf(p) ? `<span class="pdf">PDF</span><span class="fn">${esc(p.name || (i + 1) + '枚目')}</span><u>表示する</u>` : p.src ? `<img src="${esc(p.src)}" alt="">` : p.loading ? '読み込み中…' : `${i + 1}枚目<br><u>表示する</u>`}</button>${locked ? '' : `<button type="button" class="px" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
     (locked || photos.length >= MAX_PHOTOS ? '' : '<label class="add"><i>＋</i>撮影・写真・<br>PDFを選ぶ<input type="file" accept="image/*,application/pdf" multiple id="file"></label>');
   document.querySelectorAll('.photo .see').forEach(b => { b.onclick = () => seePhoto(photos[b.dataset.see]); });
   document.querySelectorAll('.photo .px').forEach(b => { b.onclick = () => { dropPhoto(photos.splice(Number(b.dataset.i), 1)[0]); fillAuto(); syncPhotos(); drawPhotos(); }; });
-  drawReads();
+  drawReads(); drawNoRec();
   if ($('file')) $('file').onchange = e => addPhotos([...e.target.files]);
 }
 /** 領収書を大きく見る。送った写真は、押したときに読み込む */
@@ -462,25 +551,27 @@ function leave() { drawHome(); }
 async function save() {
   let v = values(); clearErr();
   if (!v.id) return fieldErr('customer', 'お客様を選んでください');
+  if (!photos.length && !noRec) return fieldErr('photos', '領収書を付けるか、ない理由を選んでください');
   if (!v.date) return fieldErr('date', '使った日を選んでください');
   if (v.bad) return fieldErr('money', v.bad);
   if (!v.total) return fieldErr('money', '使った金額を1つ以上入れてください');
+  if (!pay) return fieldErr('pay', '支払い方法を選んでください');
   if (!v.detail) return fieldErr('detail', '区間・宿泊先・内容などを入れてください');
   if (stale) { // 前回の一覧のままなら、最新にしてから二重を確かめる
     const g = gen; busy(true, '確認しています…'); let bad = null; try { await latest(); } catch (e) { bad = e; }
     busy(false); if (g !== gen || $('form').classList.contains('hidden')) return; $('send').textContent = sendLabel(); if (bad) return err(bad.message);
     v = values(); if (!v.id) return fieldErr('customer', 'お客様を選び直してください'); if (!v.date || v.bad || !v.total || !v.detail) return save();
   }
-  const same = D.entries.find(e => e.code !== code && e.id === v.id && e.date === v.date && e.total === v.total);
-  if (same && !dupOk) {
-    dupOk = true; $('dup').textContent = '同じお客様・同じ日・同じ金額（' + yen(same.total) + '）の入力がすでにあります。二重でなければ、もう一度ボタンを押してください。';
+  const twin = D.entries.find(e => e.code !== code && e.id === v.id && e.date === v.date && e.total === v.total);
+  if (twin && !dupOk) {
+    dupOk = true; $('dup').textContent = '同じお客様・同じ日・同じ金額（' + yen(twin.total) + '）の入力がすでにあります。二重でなければ、もう一度ボタンを押してください。';
     $('dup').classList.remove('hidden'); $('send').textContent = 'それでも送信する'; $('dup').scrollIntoView({ block: 'center' }); return;
   }
   gen++; photos.forEach(p => { if (p.read === 'wait') p.read = null; }); drawReads(); // 読み取りの途中でも送れる。あとから値は変えない
   busy(true, '送信しています…');
   try {
     const isNew = !cur || cur.fresh; // fresh：入力は届いたが、写真がまだ
-    setData(await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines }, keep: photos.filter(p => p.id).map(p => p.id) }));
+    setData(await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines, pay: v.pay, pays: v.pays, noReceipt: v.noReceipt }, keep: photos.filter(p => p.id).map(p => p.id) }));
     if (!cur) clearDraft(); keepPhotos(code, unsent());
     cur = Object.assign({}, D.entries.find(e => e.code === code), { fresh: isNew });
     const rest = photos.filter(p => !p.id);
@@ -503,6 +594,7 @@ async function removeEntry() {
 $('form').addEventListener('input', e => {
   if (errAt && errAt.contains(e.target)) clearErr();
   undup();
+  if (e.target.dataset.payof) { pays[e.target.dataset.payof] = e.target.value; total(); keepDraft(); return; }
   const t = e.target, x = t.dataset.f && rows[t.dataset.k][t.dataset.n];
   if (x) { x[t.dataset.f] = t.dataset.f === 'round' ? t.checked : t.value; x.hand = true; fillDetail(); } // 手で直した金額は、もう自動では変えない
   else { auto[t.id] = false; if (t.id === 'customer') drawShoots(!cur); else if (t.id === 'date') drawShoots(); }
@@ -511,7 +603,7 @@ $('form').addEventListener('input', e => {
 });
 const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
 function keepDraft() {
-  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft() })); } catch (x) {} }
+  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay, pays, noReceipt: noRec })); } catch (x) {} }
 }
 document.querySelectorAll('.days button').forEach(b => { b.onclick = () => setDate(dayAgo(b.dataset.ago)); });
 // パソコン：ファイルを画面に置いて付ける（置く場所を外しても、ブラウザがファイルを開いてしまわないように全体で受ける）
@@ -535,7 +627,7 @@ function refresh() {
     const first = !D, items = D && JSON.stringify(D.items) + D.read; setData(d);
     const has = c => d.entries.find(e => e.code === c), draft = readDraft();
     if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
-    Object.keys(kept).forEach(c => { const e = has(c); if (e ? e.state === 'paid' : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
+    Object.keys(kept).forEach(c => { const e = has(c); if (e ? isLocked(e) : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
     if (first) start();
     else if ($('form').classList.contains('hidden')) drawHome();
     else if (!cur && has(code)) { gen++; drawHome('前回の入力は届いていました'); }

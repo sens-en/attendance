@@ -191,6 +191,13 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   check('経費：乗り換え・往復の計算が合わなければ送らない', /合いません/.test(await cerr('yuiExpenseSave', ln([{ memo: '', amount: 200, round: false }]))) && /合いません/.test(await cerr('yuiExpenseSave', ln([{ amount: 560.5 }, { amount: -0.5 }]))) && asked.length === 1);
   await callApi('yuiExpenseSave', ln([{ memo: ' 渋谷〜\n新宿 ', amount: 200, round: false }, { memo: '', amount: 180, round: true, x: 1 }]));
   check('経費：乗り換え・往復の計算も送る', JSON.stringify(asked[1].data.entry.lines) === JSON.stringify({ 在来線代: [{ memo: '渋谷〜 新宿', amount: 200, round: false }, { memo: '', amount: 180, round: true }] }), JSON.stringify(asked[1]));
+  asked.length = 0;
+  const pv = x => sv({ entry: ent({ amounts: { 新幹線代: 100, 雑費: 5 }, ...x }) });
+  check('経費：ない支払い方法は送らない', /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '' }))) && /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: 'x' } }))) && asked.length === 0);
+  await callApi('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: '立て替え', 新幹線代: '会社のカード', ない項目: 'x' }, noReceipt: 'なくした' }));
+  check('経費：支払い方法・領収書がない理由も送る', JSON.stringify([asked[0].data.entry.pay, asked[0].data.entry.pays, asked[0].data.entry.noReceipt]) === JSON.stringify(['会社のカード', { 雑費: '立て替え' }, 'なくした']), JSON.stringify(asked[0]));
+  asked.length = 0; await callApi('yuiExpenseSave', sv({ entry: { id: cid, date: '2027-04-10', none: true, amounts: { 雑費: 5 } } }));
+  check('経費：「経費なし」は金額を送らない', JSON.stringify(asked[0].data.entry) === JSON.stringify({ id: cid, date: '2027-04-10', none: true }) && /お客様/.test(await cerr('yuiExpenseSave', sv({ entry: { none: true, date: '2027-04-10' } }))));
   asked.length = 1;
   await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:image/jpeg;base64,/9j/AAAA' }));
   check('経費：写真はJPEGだけ', asked[1].op === 'expensePhoto' && asked[1].data.data === '/9j/AAAA' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:text/html;base64,AAAA' }))) && asked.length === 2);
