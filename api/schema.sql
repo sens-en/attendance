@@ -86,3 +86,6 @@ CREATE TABLE IF NOT EXISTS auth_fail (ip TEXT PRIMARY KEY, n INTEGER NOT NULL DE
 -- 毎朝、日ごとの人数にまとめて管理表_結へ送る。60日で消す
 CREATE TABLE IF NOT EXISTS yui_steps (sid TEXT NOT NULL, page TEXT NOT NULL, step INTEGER NOT NULL, day TEXT NOT NULL, PRIMARY KEY (sid, page, step));
 CREATE INDEX IF NOT EXISTS yui_steps_day ON yui_steps (day);
+
+-- 経費入力：領収書の読み取りの枚数（1日の上限のため。u はスタッフの番号）
+CREATE TABLE IF NOT EXISTS yui_reads (day TEXT NOT NULL, u TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, u));

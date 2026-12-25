@@ -40,6 +40,7 @@
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=<会社アカウントのID>
 wrangler d1 execute attendance --remote --file schema.sql   # 表を足したとき
+npm install                                                  # はじめに1回（領収書の読み取りに使う @anthropic-ai/sdk）
 wrangler deploy                                              # 本番
 wrangler deploy --env test                                   # テスト用
 ```

@@ -95,6 +95,7 @@ async function cleanup(db, now) {
   await db.batch([
     db.prepare("DELETE FROM outbox WHERE status = 'done' AND done_at < ?").bind(now - 14 * 864e5),
     db.prepare('DELETE FROM auth_fail WHERE first_at < ?').bind(now - 864e5),
+    db.prepare('DELETE FROM yui_reads WHERE day < ?').bind(fmt(now - 60 * 864e5, 'yyyy-MM-dd')),
   ]);
 }
 async function pullConfig(env) {

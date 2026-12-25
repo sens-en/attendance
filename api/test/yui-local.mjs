@@ -186,6 +186,12 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
     /数字/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ amounts: { 雑費: -5 } }) }))) && /内容/.test(await cerr('yuiExpenseSave', sv({ entry: ent({ detail: ' ' }) }))) && /読み込み直して/.test(await cerr('yuiExpenseSave', sv({ code: '1' }))) && asked.length === 0);
   await callApi('yuiExpenseSave', sv({ keep: ['F1', '../x'] }));
   check('経費：送る中身（0円は除く・前後の空白は消す）', JSON.stringify(asked[0].data) === JSON.stringify({ u, code, isNew: true, entry: { id: cid, date: '2027-04-10', amounts: { 新幹線代: 26240 }, detail: '東京' }, keep: ['F1'] }), JSON.stringify(asked[0]));
+  asked.length = 1;
+  const ln = l => sv({ entry: ent({ amounts: { 在来線代: 560 }, lines: { 在来線代: l } }) });
+  check('経費：乗り換え・往復の計算が合わなければ送らない', /合いません/.test(await cerr('yuiExpenseSave', ln([{ memo: '', amount: 200, round: false }]))) && /合いません/.test(await cerr('yuiExpenseSave', ln([{ amount: 560.5 }, { amount: -0.5 }]))) && asked.length === 1);
+  await callApi('yuiExpenseSave', ln([{ memo: ' 渋谷〜\n新宿 ', amount: 200, round: false }, { memo: '', amount: 180, round: true, x: 1 }]));
+  check('経費：乗り換え・往復の計算も送る', JSON.stringify(asked[1].data.entry.lines) === JSON.stringify({ 在来線代: [{ memo: '渋谷〜 新宿', amount: 200, round: false }, { memo: '', amount: 180, round: true }] }), JSON.stringify(asked[1]));
+  asked.length = 1;
   await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:image/jpeg;base64,/9j/AAAA' }));
   check('経費：写真はJPEGだけ', asked[1].op === 'expensePhoto' && asked[1].data.data === '/9j/AAAA' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:text/html;base64,AAAA' }))) && asked.length === 2);
   reply = { ok: true, data: { error: '実費のご入金が済んでいるため、直せません' } };
@@ -193,6 +199,28 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   reply = { ok: false, error: '内部のエラー' };
   check('経費：内部のエラーは見せない', /確認できませんでした/.test(await cerr('yuiExpenseSave', sv())) && /読み込めません/.test(await cerr('yuiExpenseInfo', au)));
   reply = 'down';
+  // 領収書の読み取り
+  const rd = x => Object.assign({}, au, { data: 'data:image/jpeg;base64,/9j/AAAA', titles: ['新幹線代', '雑費'] }, x);
+  asked.length = 0;
+  check('読み取り：鍵がなければ使わない', /手で入れて/.test(await cerr('yuiExpenseRead', rd())) && asked.length === 0);
+  env.ANTHROPIC_API_KEY = 'test-key';
+  let answer = { readable: true, date: '2026-01-05', items: [{ title: '新幹線代', amount: 26240, detail: '東京〜 軽井沢' }, { title: 'ない項目', amount: 5, detail: '' }, { title: '雑費', amount: -3, detail: '' }] }, stop = 'end_turn', status = 200, seen = [];
+  const f0 = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (!/api\.anthropic\.com/.test(String(url))) return f0(url, o); seen.push({ body: JSON.parse(o.body), key: new Headers(o.headers).get('authorization'), beta: new Headers(o.headers).get('anthropic-beta') });
+    return new Response(JSON.stringify(status === 200 ? { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: stop, usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: JSON.stringify(answer) }] } : { type: 'error', error: { type: 'authentication_error', message: 'x' } }), { status, headers: { 'content-type': 'application/json' } }); };
+  reply = { ok: true, data: { staff: '片山', entries: [] } };
+  check('読み取り：使えるときはページに知らせる', (await callApi('yuiExpenseInfo', au)).out.read === true);
+  const got = (await callApi('yuiExpenseRead', rd())).out;
+  check('読み取り：日付・金額・内訳（ない項目・おかしい金額は捨てる）', JSON.stringify(got) === JSON.stringify({ readable: true, date: '2026-01-05', items: [{ title: '新幹線代', amount: 26240, detail: '東京〜 軽井沢' }] }), JSON.stringify(got));
+  check('読み取り：Claudeへ送る形', seen[0].key === 'Bearer test-key' && seen[0].body.model === 'claude-opus-5-6' && seen[0].body.messages[0].content[0].source.data === '/9j/AAAA' && seen[0].body.output_config.format.schema.properties.items.items.properties.title.enum.join() === '新幹線代,雑費' && !JSON.stringify(seen[0].body).includes(u), JSON.stringify([seen[0].key, seen[0].beta, seen[0].body.messages[0].content[0].source, seen[0].body.output_config.format.schema.properties.items.items.properties.title]));
+  answer = { readable: true, date: '2999-01-01', items: [{ title: '雑費', amount: 300, detail: '' }] };
+  check('読み取り：先の日付は使わない', (await callApi('yuiExpenseRead', rd())).out.date === '');
+  stop = 'schema_enforcement_failed'; check('読み取り：途中で終わった返事は使わない', /手で入れて/.test(await cerr('yuiExpenseRead', rd()))); stop = 'end_turn';
+  status = 401; check('読み取り：鍵が違うときも、手で入れる案内だけ', /手で入れて/.test(await cerr('yuiExpenseRead', rd()))); status = 200;
+  const before = seen.length; check('読み取り：署名違い・JPEG以外は送らない', /使えません/.test(await cerr('yuiExpenseRead', rd({ s: csig }))) && /手で入れて/.test(await cerr('yuiExpenseRead', rd({ data: 'data:text/html;base64,AAAA' }))) && seen.length === before);
+  sqlite.prepare('UPDATE yui_reads SET n = 60').run();
+  check('読み取り：1日の上限で止まる', /上限/.test(await cerr('yuiExpenseRead', rd())) && seen.length === before);
+  delete env.ANTHROPIC_API_KEY; globalThis.fetch = f0; reply = 'down';
   check('経費：返事がなければ、送り直しを案内', /二重にはなりません/.test(await cerr('yuiExpenseSave', sv())));
 }
 
