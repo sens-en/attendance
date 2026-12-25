@@ -421,7 +421,7 @@ function drawPay(v) {
   if (id && $(id)) $(id).focus();
   const cash = v.by['渡された現金'] || 0, adv = v.by['立て替え'] || 0, left = D.cash ? D.cash.left + (cur && cur.cash || 0) - cash : 0;
   $('payNote').innerHTML = locked ? '' : [cash && D.cash ? `渡された現金：今回 <b>${yen(cash)}</b> → 残り <b>${yen(left)}</b>${left < 0 ? '<span class="warn">残りより多くなっています。金額と支払い方法を確かめてください</span>' : ''}` : '',
-    adv ? `立て替え <b>${yen(adv)}</b> は、この撮影の納品がすべて完了した月の、翌月25日に支払います。` : ''].filter(Boolean).join('<br>');
+    adv ? `立て替え <b>${yen(adv)}</b> は、この撮影の納品がすべて完了した月の、翌月25日（土日・祝日なら前の平日）に支払います。` : ''].filter(Boolean).join('<br>');
 }
 /** 領収書が1枚もないときだけ、理由を選んでもらう */
 function drawNoRec() {
