@@ -1,6 +1,6 @@
 // 画面から呼ばれる操作。動きは元の Apps Script（Code.gs）と同じ。
 // 記録は D1 に書き、Google（カレンダー・写真・メール・表への写し）と LINE は c.job() にためて後から行う。
-import { AppError, fmt, parts, parseDate, parseDateTime, timeStr, toMin, fromMin, wdOf, distance, isEmail, DAY, WD } from './lib.js';
+import { AppError, fmt, parts, parseDate, parseDateTime, timeStr, toMin, fromMin, wdOf, distance, isEmail, DAY } from './lib.js';
 import { P } from './ctx.js';
 
 const ACTIONS = ['出勤', '休憩開始', '休憩終了', '退勤'];
@@ -506,7 +506,7 @@ async function profileSave(c, p) {
 }
 
 /* ---------------- 予約ページ（片山さんの空き時間を外の人に） ---------------- */
-// 設定: 予約ページの合言葉 / 予約の曜日 / 予約の受付時間 / 予約の枠(分) / 予約できる日数 / 予約ページの見出し / 予約できない時間
+// 設定: 予約ページの合言葉 / 予約の曜日 / 予約の受付時間 / 予約の枠(分) / 予約できる日数 / 予約ページの見出し / 予約できない時間 / 予約できる特別日
 //       予約のZoom URL / 予約のZoom ID・パスコード / 予約の用件 / オフラインの場所
 // 予定の中身は出さず、空いている枠だけを返す。予約は自動で確定し、片山さんの「打ち合わせ」に入る
 
@@ -551,6 +551,33 @@ async function bookBusy(c, owner) {
   return busy;
 }
 
+/**
+ * 特別に予約を受ける日。設定「予約できる特別日」に、日付と時間帯を書く（日は「;」か改行で区切る。時間帯はカンマ区切りで複数OK）
+ *   例: 2027-01-16 09:00-17:00,21:00-23:00; 2027-01-23 09:00-17:00,21:00-23:00
+ * 書かれた日は、曜日・祝日・「予約できない時間」・「予約できる日数」に関係なく、書かれた時間帯で枠を出す
+ * （片山さんの予定が入っている時間は、ふだんどおり除く）。時間帯を書かなければ、ふだんの「予約の受付時間」
+ * 返すのは 日付 -> [[開始分, 終了分]]（時間帯なしは空の配列）
+ */
+function bookExtraDays(c) {
+  const out = new Map();
+  const text = String(c.getSetting('予約できる特別日') || '');
+  const dateRe = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/g, hits = [];
+  for (let m; (m = dateRe.exec(text));) hits.push(m);
+  hits.forEach((m, i) => {
+    const d = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    if (fmt(parseDate(d), 'yyyy-MM-dd') !== d) return; // 2027-02-30 のような、ない日付
+    // この日付の後ろから、次の日付の手前までに書いてある時間帯
+    const tail = text.slice(m.index + m[0].length, i + 1 < hits.length ? hits[i + 1].index : text.length);
+    const list = out.get(d) || [];
+    for (const r of tail.matchAll(/(\d{1,2}:\d{2})\s*[-〜~～]\s*(\d{1,2}:\d{2})/g)) {
+      const s = toMin(r[1]), e = toMin(r[2]);
+      if (e > s && e <= 24 * 60) list.push([s, e]);
+    }
+    out.set(d, list);
+  });
+  return out;
+}
+
 async function bookSlots(c, token) {
   bookCheck(c, token);
   return slotsData(c);
@@ -575,19 +602,27 @@ async function slotsData(c) {
     return m ? { days: m[1] === '毎日' ? '' : m[1], s: toMin(m[2]), e: toMin(m[3]) } : null;
   }).filter(Boolean);
   const nowD = fmt(now, 'yyyy-MM-dd'), nowM = toMin(fmt(now, 'HH:mm')) + 60; // 1時間後から
+  // 特別に予約を受ける日（設定「予約できる特別日」）。予約できる日数より先の日も、日付の順で後ろに足す（過ぎた日は出さない）
+  const extra = bookExtraDays(c);
+  const dates = [];
+  for (let i = 0; i <= ahead; i++) dates.push(fmt(now + i * DAY, 'yyyy-MM-dd'));
+  const lastD = dates[dates.length - 1];
+  [...extra.keys()].filter(d => d > lastD).sort().forEach(d => dates.push(d));
   const out = [];
-  for (let i = 0; i <= ahead; i++) {
-    const dt = now + i * DAY, d = fmt(dt, 'yyyy-MM-dd');
-    const wd = WD[parts(dt).wd];
-    if (days.indexOf(wd) < 0 || holidays.has(d)) continue;
-    const b = (busy[d] || []).concat(blocks.filter(x => !x.days || x.days.indexOf(wd) >= 0).map(x => [x.s, x.e])), slots = [];
-    ranges.forEach(([from, to]) => {
+  for (const d of dates) {
+    const wd = wdOf(d), sp = extra.get(d);
+    // 特別日は、曜日・祝日・「予約できない時間」を見ない。片山さんの予定（終日の休み・撮影も）だけを除く
+    if (!sp && (days.indexOf(wd) < 0 || holidays.has(d))) continue;
+    const b = sp ? busy[d] || [] : (busy[d] || []).concat(blocks.filter(x => !x.days || x.days.indexOf(wd) >= 0).map(x => [x.s, x.e]));
+    const slots = [];
+    (sp && sp.length ? sp : ranges).forEach(([from, to]) => {
       for (let m = from; m + len <= to; m += len) {
         if (d === nowD && m < nowM) continue;
         if (b.some(([s, e]) => m < e && s < m + len)) continue;
-        slots.push(fromMin(m));
+        if (slots.indexOf(fromMin(m)) < 0) slots.push(fromMin(m));
       }
     });
+    if (sp) slots.sort(); // 時間帯を順不同で書いても、早い時間から並べる
     if (slots.length) out.push({ date: d, wd, slots });
   }
   return { title: String(c.getSetting('予約ページの見出し') || '打ち合わせの予約'), len, days: out, purposes: bookPurposes(c) };
