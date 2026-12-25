@@ -25,14 +25,16 @@
   /* 一覧 */
   button.sub { display:block; width:100%; min-height:56px; font-size:18px; font-weight:700; color:#fff; background:var(--main); border:0; border-radius:8px; }
   .month { display:flex; justify-content:space-between; font-size:15px; font-weight:700; margin:22px 4px 8px; }
-  .entry { display:block; width:100%; text-align:left; color:var(--text); font-size:16px; line-height:1.5; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:0 0 8px; }
+  .entry { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:0 0 10px; overflow:hidden; }
+  .entry .open { display:block; width:100%; text-align:left; color:var(--text); font-size:16px; line-height:1.5; background:none; border:0; padding:12px 14px 10px; }
+  .entry .acts { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); } .entry .acts button { min-height:46px; font-size:15px; font-weight:700; color:var(--main); background:none; border:0; } .entry .acts button + button { border-left:1px solid var(--line); }
   .entry .top { display:flex; justify-content:space-between; gap:12px; font-weight:700; } .entry .top b { white-space:nowrap; font-size:18px; font-variant-numeric:tabular-nums; }
   .entry .sum { display:block; font-size:14px; color:var(--sub); }
   .entry .foot { display:flex; justify-content:space-between; align-items:center; font-size:14px; color:var(--sub); margin-top:4px; }
-  .entry .foot .fix { color:var(--main); font-weight:700; } .entry .foot .fix:after { content:" ›"; }
   .entry .none { color:var(--accent); }
   .empty { text-align:center; color:var(--sub); padding:32px 0; margin:0; }
   .toast { background:#e6f4ea; color:var(--ok); border:1px solid #9fd3b0; border-radius:8px; padding:12px 14px; font-weight:700; margin:0 0 12px; }
+  .sync { text-align:center; font-size:14px; color:var(--sub); margin:0 0 10px; } .sync button, .note button { font-size:inherit; color:var(--main); background:none; border:0; min-height:44px; padding:0 8px; text-decoration:underline; text-underline-offset:3px; }
   .toast:before { content:"✓ "; }
   /* 入力 */
   .q { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px 14px; margin:0 0 10px; }
@@ -49,7 +51,8 @@
   .days { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; }
   .days button { min-width:60px; padding:0 8px; font-size:16px; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; }
   .days button.on { background:var(--main); color:#fff; }
-  #form.locked .days { display:block; } #form.locked .days button, #form.locked .req, #form.locked .opt2, #form.locked .help { display:none; }
+  #form.locked .days { display:block; } #form.locked .days button, #form.locked .req, #form.locked .opt2, #form.locked .shoots, #form.locked .help { display:none; }
+  .shoots { display:flex; flex-wrap:wrap; gap:8px; } .shoots:not(:empty) { margin-top:8px; } .shoots button { min-height:44px; padding:0 14px; font-size:15px; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; } .shoots button.on { background:var(--main); color:#fff; } .shoots p { flex-basis:100%; margin:0; font-size:13px; color:var(--sub); }
   /* 金額 */
   .money { margin:0 -14px -14px; }
   .money .it { padding:10px 14px; border-top:1px solid var(--line); }
@@ -71,9 +74,12 @@
   .photos { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
   .photo { position:relative; aspect-ratio:1; border:1px solid var(--line); border-radius:6px; background:var(--bg); overflow:hidden; }
   .photo img { width:100%; height:100%; object-fit:cover; display:block; }
-  .photo .saved { display:flex; height:100%; align-items:center; justify-content:center; text-align:center; font-size:13px; color:var(--sub); }
-  .photo button { position:absolute; right:0; top:0; width:44px; height:44px; padding:0; border:0; background:none; font-size:0; }
-  .photo button:before { content:"×"; position:absolute; right:4px; top:4px; width:28px; height:28px; line-height:27px; border-radius:50%; background:var(--text); color:#fff; font-size:19px; text-align:center; }
+  .photo .see { display:block; width:100%; height:100%; padding:0; border:0; background:none; font-size:14px; line-height:1.5; color:var(--main); } .photo .see u { font-weight:700; text-underline-offset:3px; }
+  #viewer { width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#14181c; } #viewer::backdrop { background:#14181c; }
+  #viewer .pan { position:absolute; inset:0 0 72px; overflow:auto; display:flex; } #viewer img { margin:auto; max-width:100%; max-height:100%; } #viewer img.big { max-width:none; max-height:none; width:220%; height:auto; flex:none; align-self:flex-start; margin:0; }
+  #viewer .vbar { position:absolute; left:0; right:0; bottom:0; height:72px; display:flex; gap:10px; padding:10px 14px; } #viewer .vbar button { flex:1; font-size:17px; font-weight:700; border:1px solid #fff; border-radius:8px; color:#fff; background:none; } #viewer .vbar button + button { color:var(--text); background:#fff; }
+  .photo .px { position:absolute; right:0; top:0; width:44px; height:44px; padding:0; border:0; background:none; font-size:0; }
+  .photo .px:before { content:"×"; position:absolute; right:4px; top:4px; width:28px; height:28px; line-height:27px; border-radius:50%; background:var(--text); color:#fff; font-size:19px; text-align:center; }
   .add { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; aspect-ratio:1; border:2px dashed var(--main); border-radius:6px; color:var(--main); font-size:14px; line-height:1.4; text-align:center; cursor:pointer; }
   .add i { font-style:normal; font-size:24px; line-height:1.1; }
   .add:only-child { grid-column:1 / -1; aspect-ratio:auto; min-height:56px; flex-direction:row; gap:6px; font-size:16px; font-weight:700; } .add:only-child br { display:none; }
@@ -102,17 +108,19 @@
 
   <section id="home" class="hidden">
     <div class="toast hidden" id="toast" role="status"></div>
+    <p class="sync hidden" id="sync" role="status"></p>
     <button type="button" class="sub" onclick="openForm(null)">経費を入力する</button>
     <div id="list"></div>
   </section>
 
   <section id="form" class="hidden">
     <div class="msg" id="msg" role="alert"></div>
+    <div class="note hidden" id="copied"></div>
     <div class="note hidden" id="invoiced">このお客様には、実費の請求書を作成済みです。直すと、管理者にお知らせが届きます。</div>
     <div class="note hidden" id="locked">実費のご入金が済んでいるため、直せません。変更があるときは管理者へ連絡してください。</div>
     <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select></div>
     <div class="q" id="q-photos"><span class="qt">領収書の写真<span class="opt2">任意・10枚まで</span></span><p class="help" id="readHelp"></p><p class="help">写真を送っても、領収書の原本は保管してください。</p><div class="photos" id="photos"></div><div id="reads" aria-live="polite"></div></div>
-    <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><div class="days"><input type="date" id="date"><button type="button" data-ago="0">今日</button><button type="button" data-ago="1">昨日</button></div></div>
+    <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><div class="days"><input type="date" id="date"><button type="button" data-ago="0">今日</button><button type="button" data-ago="1">昨日</button></div><div class="shoots" id="shoots"></div></div>
     <div class="q" id="q-money"><span class="qt">金額<span class="req">使ったものだけ</span></span><p class="help">区間や件数がいくつかあるときは「＋」を押して1つずつ入れると、自動で合計します。</p><div class="money" id="money"></div><p class="autoNote hidden" id="autoNote">水色の欄は、領収書から自動で入れた金額です。違っていたら直してください。</p></div>
     <div class="q" id="q-detail"><label class="qt" for="detail">内訳<span class="req">必須</span></label><textarea id="detail" maxlength="1000" placeholder="例：東京駅〜軽井沢駅 往復（新幹線）／〇〇ホテル 1泊"></textarea></div>
     <div class="note dup hidden" id="dup"></div>
@@ -120,6 +128,7 @@
     <div class="foot2"><div class="sumAll">合計<b id="total" aria-live="polite">¥0</b></div><button type="button" id="send" onclick="save()"></button></div>
   </section>
 </main>
+<dialog id="viewer" aria-label="領収書の写真"><div class="pan"><img id="viewImg" alt="領収書の写真"></div><div class="vbar"><button type="button" id="viewZoom">拡大</button><button type="button" id="viewClose">閉じる</button></div></dialog>
 <script>
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
@@ -132,7 +141,41 @@ const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.t
 const MAX_LINES = 30; // 1つの項目に入れられる数
 let auto = {}, gen = 0; // auto：自動で入れた日付・内訳（手で直したら外す）
 let rows = {}, opened = {}; // rows：項目 → [{ memo, amount, round（往復）, p（読み取った写真）, hand（手で直した） }]
+const seen = {}; // 見た・送った写真（番号 → 画像）。同じ写真を何度も読み込まない
+let options = ''; // 今出しているお客様の選択肢
 let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = false;
+
+// 前回の一覧（この端末だけに残す）：開いたらすぐ見せ、裏で最新にする
+const CACHE = 'yui-expense-cache:' + auth.u;
+let stale = true, loading = null, loadErr = null; // stale：まだ前回の一覧。直す・送るときは最新になるまで待つ
+function setData(d) { D = d; stale = false; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); } catch (e) {} }
+async function latest() { if (stale && !(await loading) && !(await refresh())) throw loadErr; }
+
+// まだ送っていない写真（受付番号 → 写真）。ページを閉じても残るように、この端末に入れておく
+const kept = {};
+let db = null;
+const store = mode => db.transaction('photos', mode).objectStore('photos');
+function openKept() {
+  return new Promise(ok => {
+    setTimeout(ok, 1500); // 使えない端末でも入力は始められるように
+    try {
+      const o = indexedDB.open('yui-expense', 1);
+      o.onupgradeneeded = () => o.result.createObjectStore('photos'); o.onerror = ok;
+      o.onsuccess = () => { db = o.result; const g = store('readonly').openCursor(IDBKeyRange.bound(auth.u + ':', auth.u + ':z')); g.onerror = ok;
+        g.onsuccess = () => { const c = g.result; if (!c) return ok(); const k = c.key.split(':')[1]; if (!kept[k]) kept[k] = c.value; c.continue(); }; };
+    } catch (e) { ok(); }
+  });
+}
+function keepPhotos(c, list) {
+  if (list.length) kept[c] = list; else delete kept[c];
+  if (!db) return;
+  try {
+    if (!list.length) store('readwrite').delete(auth.u + ':' + c);
+    else store('readwrite').put(list.map(p => ({ key: p.key, src: p.src, read: p.read && p.read !== 'wait' ? { readable: p.read.readable, date: p.read.date, error: p.read.error, items: p.read.items.map(l => ({ title: l.title, amount: l.amount, detail: l.detail, done: !!(l.line || l.done) })) } : p.read })), auth.u + ':' + c);
+  } catch (e) {}
+}
+const unsent = () => photos.filter(p => !p.id);
+const syncPhotos = () => { if (!cur || kept[code]) keepPhotos(code, unsent()); };
 
 async function call(fn, arg) {
   let j;
@@ -153,37 +196,86 @@ function drawHome(message) {
   const by = {};
   D.entries.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => { const k = e.date.slice(0, 7); (by[k] = by[k] || []).push(e); });
   $('list').innerHTML = Object.keys(by).map(k => `<div class="month"><span>${Number(k.slice(0, 4))}年${Number(k.slice(5))}月</span><span>合計 ${yen(by[k].reduce((s, e) => s + e.total, 0))}</span></div>` +
-    by[k].map(e => `<button type="button" class="entry" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
+    by[k].map(e => `<div class="entry"><button type="button" class="open" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
       <span class="sum">${jpDate(e.date)}　${D.items.filter(i => e.amounts[i.key]).map(i => esc(i.title)).join('・')}</span>
-      <span class="foot"><span class="${e.photos.length ? '' : 'none'}">${e.photos.length ? '領収書 ' + e.photos.length + '枚' : '領収書なし'}</span><span class="${e.state === 'paid' ? '' : 'fix'}">${e.state === 'paid' ? '入金済み' : '直す'}</span></span></button>`).join('')).join('') ||
+      <span class="foot"><span class="${e.photos.length ? '' : 'none'}">${e.photos.length ? '領収書 ' + e.photos.length + '枚' : kept[e.code] ? '' : '領収書なし'}</span>${kept[e.code] && e.state !== 'paid' ? `<span class="none">未送信の写真 ${kept[e.code].length}枚</span>` : ''}<span>${e.state === 'paid' ? '入金済み' : ''}</span></span></button>
+      <div class="acts"><button type="button" data-fix="${esc(e.code)}">${e.state === 'paid' ? '見る' : '直す'}</button><button type="button" data-copy="${esc(e.code)}">コピーして入力</button></div></div>`).join('')).join('') ||
     '<p class="empty">まだ入力はありません。</p>';
-  document.querySelectorAll('.entry').forEach(b => { b.onclick = () => openForm(D.entries.find(e => e.code === b.dataset.code)); });
-  $('title').textContent = '経費入力'; show('home');
+  const by1 = c => D.entries.find(e => e.code === c);
+  document.querySelectorAll('.entry .open, .entry [data-fix]').forEach(b => { b.onclick = () => openEntry(b.dataset.code || b.dataset.fix); });
+  document.querySelectorAll('.entry [data-copy]').forEach(b => { b.onclick = () => copyEntry(by1(b.dataset.copy)); });
+  drawSync(); $('title').textContent = '経費入力'; show('home');
 }
 
 // 入力・直す
-function openForm(e) {
+/** 前の入力と同じ区間・金額・内訳で、新しく入力する。お客様と日付は選び直す（写真は写さない） */
+function copyEntry(e) {
+  if (hasDraft() && !confirm('書きかけの入力があります。コピーすると、書きかけの内容は消えます。よろしいですか？')) return;
+  dropDraft(); openForm(null, e);
+}
+function readDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (x) { return null; } }
+function hasDraft() { const d = readDraft(); return !!d && !!(d.detail || Object.values(d.lines || {}).some(l => l.some(x => x.amount || x.memo)) || kept[d.code]); }
+function dropDraft() { const d = readDraft(); if (d && d.code) keepPhotos(d.code, []); clearDraft(); }
+function restart() { if (confirm('書きかけの内容と写真を消して、最初から入力しますか？')) { dropDraft(); openForm(null); } }
+/** 直す：前回の一覧のままなら、最新になってから開く（ほかの端末で直した・入金済みになったかもしれない） */
+async function openEntry(c) {
+  if (stale) {
+    drawSync('最新の内容を確認してから開きます…');
+    const g = ++gen; try { await latest(); } catch (e) { return; } if (g !== gen || $('home').classList.contains('hidden')) return; // 待っている間に別の操作をした
+  }
+  const e = D.entries.find(x => x.code === c); e ? openForm(e) : drawHome('この入力は、すでに取り消されています');
+}
+function drawSync(t) {
+  $('sync').innerHTML = t ? esc(t) : loadErr ? '最新の内容を読み込めませんでした。前回の一覧を出しています。<button type="button" onclick="refresh()">もう一度読み込む</button>' : '最新の内容を確認しています…';
+  $('sync').classList.toggle('hidden', !stale);
+}
+/** 担当のお客様を先に、撮影日が今日に近い順で並べる */
+function customerOptions(list) {
+  const near = c => Math.min(...(c.dates || []).map(d => Math.abs(new Date(d + 'T00:00:00') - Date.now())), Infinity);
+  const mine = list.filter(c => c.mine).sort((a, b) => { const x = near(a), y = near(b); return x === y ? 0 : x - y; }), rest = list.filter(c => !c.mine);
+  const opt = a => a.map(c => `<option value="${esc(c.id)}">${esc(c.label)}（${esc(c.id)}）</option>`).join('');
+  return '<option value="">選んでください</option>' + (mine.length && rest.length ? `<optgroup label="担当のお客様">${opt(mine)}</optgroup><optgroup label="ほかのお客様">${opt(rest)}</optgroup>` : opt(mine.concat(rest)));
+}
+/** 選んだお客様の撮影日を、使った日の候補に出す。済んだ撮影日が1つだけなら、空いている日付欄に入れる */
+function drawShoots(fill) {
+  const c = D.customers.find(x => x.id === $('customer').value), dates = [...new Set(c && c.dates || [])].slice(0, 6), past = dates.filter(d => d <= dayAgo(0));
+  if (fill && (auto.date === 'shoot' || !$('date').value)) { const d = past.length === 1 ? past[0] : ''; $('date').value = d; auto.date = d ? 'shoot' : false; }
+  $('shoots').innerHTML = dates.map(d => `<button type="button" data-date="${esc(d)}">撮影日 ${jpDate(d)}</button>`).join('') + (auto.date === 'shoot' ? '<p>撮影日を入れました。前日の移動など、違う日のときは変えてください。</p>' : '');
+  document.querySelectorAll('#shoots button').forEach(b => { b.onclick = () => setDate(b.dataset.date); });
+}
+const setDate = d => { $('date').value = d; $('date').dispatchEvent(new Event('input', { bubbles: true })); };
+function openForm(e, copy) {
   cur = e; dupOk = false; delArmed = false; clearErr();
   const locked = !!e && e.state === 'paid';
   const list = D.customers.slice();
   if (e && !list.some(c => c.id === e.id)) list.push({ id: e.id, label: e.label });
-  $('customer').innerHTML = '<option value="">選んでください</option>' + list.map(c => `<option value="${esc(c.id)}">${esc(c.label)}（${esc(c.id)}）</option>`).join('');
+  $('customer').innerHTML = options = customerOptions(list);
   let v = e;
-  if (!e) { try { v = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (x) {} v = v || { id: q.get('id') || '', date: '', amounts: {}, detail: '' }; }
+  if (copy) v = { id: '', date: '', amounts: copy.amounts, lines: copy.lines, detail: copy.detail };
+  const again = !e && !copy && hasDraft();
+  if (!e && !copy) v = readDraft() || { id: q.get('id') || '', date: '', amounts: {}, detail: '' };
   code = e ? e.code : /^k[0-9a-f]{15}$/.test(v.code || '') ? v.code : 'k' + hex(16).slice(1); // 受付番号：送り直しても同じ番号なので二重にならない
   $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
   $('date').value = v.date; $('detail').value = v.detail;
   rows = {}; opened = {};
-  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false }]; });
-  auto = { detail: !!v.detail && v.detail === lineText() }; gen++; drawMoney(); drawAuto();
+  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false }]; });
+  const wait = kept[code] && !locked ? kept[code].slice() : []; // まだ送っていない写真を戻し、読み取った金額とつなぎ直す
+  wait.forEach(p => { if (p.read && p.read !== 'wait') p.read.items.forEach((l, n) => { l.done = !!(l.line || l.done); l.line = null; Object.values(rows).forEach(r => r.forEach(x => { if (x.pk === p.key && x.pn === n) { x.p = p; l.line = x; } })); }); });
+  photos = (e ? e.photos.map(p => ({ id: p.id, src: seen[p.id] || '' })) : []).concat(wait);
+  auto = { detail: !!v.detail && v.detail === lineText() }; gen++; drawMoney(); drawShoots(!e && !copy); drawAuto();
+  $('copied').innerHTML = copy ? esc(jpDate(copy.date) + '（' + copy.label + '）の入力をコピーしました。お客様と使った日を選び、金額を確かめてください。')
+    : again ? '書きかけの入力の続きです。<button type="button" onclick="restart()">最初から入力する</button>'
+    : e && wait.length ? 'まだ送れていない写真が' + wait.length + '枚あります。「この内容に直す」を押すと送ります。' : '';
+  $('copied').classList.toggle('hidden', !$('copied').innerHTML);
   $('readHelp').textContent = D.read ? '撮ると、日付・金額・内訳を自動で入れます。送る前に、金額が合っているか確かめてください。' : ''; $('readHelp').classList.toggle('hidden', !D.read);
-  photos = e ? e.photos.map(p => ({ id: p.id, src: p.src || '' })) : [];
   $('title').textContent = !e ? '経費を入力する' : locked ? '入力した内容' : '入力を直す';
   $('invoiced').classList.toggle('hidden', !e || e.state !== 'invoiced'); $('locked').classList.toggle('hidden', !locked); $('form').classList.toggle('locked', locked);
   $('send').classList.toggle('hidden', locked); $('del').classList.toggle('hidden', !e || locked);
   $('send').textContent = sendLabel(); $('del').textContent = 'この入力を取り消す'; $('dup').classList.add('hidden');
   document.querySelectorAll('#form select, #form input, #form textarea, .days button').forEach(x => { x.disabled = locked; });
   drawPhotos(locked); total(); show('form');
+  wait.forEach(p => { if (p.read === 'wait' && D.read && !p.busy) readPhoto(p); });
+  if (wait.some(p => p.read && p.read !== 'wait' && p.read.items.some(l => !l.line && !l.done))) { fillAuto(); drawReads(); }
 }
 const sendLabel = () => cur ? 'この内容に直す' : '送信する';
 const comma = v => { const n = num(v == null ? '' : v); return n ? n.toLocaleString('ja-JP') : isNaN(n) ? String(v) : ''; };
@@ -245,12 +337,28 @@ function total() {
   $('total').textContent = yen(values().total);
 }
 function drawPhotos(locked) {
-  $('photos').innerHTML = photos.map((p, i) => `<div class="photo">${p.src ? `<img src="${esc(p.src)}" alt="領収書 ${i + 1}枚目">` : `<div class="saved">領収書<br>${i + 1}枚目<br>（送信済み）</div>`}${locked ? '' : `<button type="button" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
+  $('photos').innerHTML = photos.map((p, i) => `<div class="photo"><button type="button" class="see" data-see="${i}" aria-label="領収書 ${i + 1}枚目を見る">${p.src ? `<img src="${esc(p.src)}" alt="">` : p.loading ? '読み込み中…' : `${i + 1}枚目<br><u>表示する</u>`}</button>${locked ? '' : `<button type="button" class="px" data-i="${i}" aria-label="領収書 ${i + 1}枚目を外す">×</button>`}</div>`).join('') +
     (locked || photos.length >= MAX_PHOTOS ? '' : '<label class="add"><i>＋</i>撮影する・<br>写真を選ぶ<input type="file" accept="image/*" multiple id="file"></label>');
-  document.querySelectorAll('.photo button').forEach(b => { b.onclick = () => { dropPhoto(photos.splice(Number(b.dataset.i), 1)[0]); fillAuto(); drawPhotos(); }; });
+  document.querySelectorAll('.photo .see').forEach(b => { b.onclick = () => seePhoto(photos[b.dataset.see]); });
+  document.querySelectorAll('.photo .px').forEach(b => { b.onclick = () => { dropPhoto(photos.splice(Number(b.dataset.i), 1)[0]); fillAuto(); syncPhotos(); drawPhotos(); }; });
   drawReads();
   if ($('file')) $('file').onchange = e => addPhotos([...e.target.files]);
 }
+/** 領収書を大きく見る。送った写真は、押したときに読み込む */
+async function seePhoto(p) {
+  if (p.loading) return;
+  if (!p.src) {
+    const g = gen, locked = () => $('form').classList.contains('locked'); clearErr(); p.loading = true; drawPhotos(locked());
+    try { p.src = seen[p.id] = (await call('yuiExpenseView', { photo: p.id })).data; }
+    catch (e) { if (g === gen && photos.includes(p)) { p.loading = false; drawPhotos(locked()); fieldErr('photos', e.message); } return; }
+    p.loading = false; if (g !== gen || !photos.includes(p)) return; // 別の入力を開いた・外した
+    drawPhotos(locked());
+  }
+  $('viewImg').src = p.src; zoomPhoto(false); $('viewer').showModal();
+}
+function zoomPhoto(on) { $('viewImg').classList.toggle('big', on); $('viewZoom').textContent = on ? '全体を見る' : '拡大'; }
+$('viewZoom').onclick = $('viewImg').onclick = () => zoomPhoto(!$('viewImg').classList.contains('big'));
+$('viewClose').onclick = () => $('viewer').close();
 /** 写真は長い辺 1600px の JPEG にしてから送る（通信量を減らす） */
 async function addPhotos(files) {
   clearErr();
@@ -263,18 +371,19 @@ async function addPhotos(files) {
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
       photos.push({ src: c.toDataURL('image/jpeg', .8), key: hex(16), read: D.read ? 'wait' : null });
       if (D.read) readPhoto(photos[photos.length - 1]);
-    } catch (x) { fieldErr('photos', 'この写真は読み込めませんでした。撮り直すか、別の写真を選んでください'); return drawPhotos(); }
+    } catch (x) { fieldErr('photos', 'この写真は読み込めませんでした。撮り直すか、別の写真を選んでください'); break; }
   }
-  drawPhotos();
+  if (!cur) keepDraft(); syncPhotos(); drawPhotos();
 }
 
 /** 領収書を読み取って、空いている欄に入れる。読めなくても入力・送信はそのままできる */
 async function readPhoto(p) {
-  const g = gen;
-  try { p.read = await call('yuiExpenseRead', { data: p.src, titles: D.items.map(i => i.title) }); }
-  catch (e) { p.read = { readable: false, items: [], error: e.message }; }
-  if (g !== gen || !photos.includes(p)) return; // 送信した・外した・別の入力を開いた
-  fillAuto(); drawReads();
+  let x; p.busy = true;
+  try { x = await call('yuiExpenseRead', { data: p.src, titles: D.items.map(i => i.title) }); }
+  catch (e) { x = { readable: false, items: [], error: e.message }; }
+  p.busy = false; if (p.read !== 'wait') return; // 送信した
+  p.read = x; if (!photos.includes(p)) return; // 外した・別の入力を開いた（書きかけに戻ったら入れる）
+  fillAuto(); syncPhotos(); drawReads();
 }
 const reads = () => photos.map((p, i) => ({ p, no: i + 1, r: p.read })).filter(x => x.r && x.r !== 'wait');
 const blank = l => !l.amount.trim() && !l.memo.trim();
@@ -284,7 +393,7 @@ function place(p, l) {
   const i = D.items.find(d => d.title === l.title); if (!i) return;
   const r = rows[i.key], line = { memo: l.detail || '', amount: comma(l.amount), round: false, p }, at = r.findIndex(blank);
   if (at >= 0) r[at] = line; else if (r.length < MAX_LINES) r.push(line); else return;
-  l.line = line;
+  l.line = line; line.pk = p.key; line.pn = p.read.items.indexOf(l);
 }
 /** 写真を外したら、その写真の金額も消す（手で直した金額は残す） */
 function dropPhoto(p) {
@@ -294,10 +403,10 @@ function dropPhoto(p) {
 function fillAuto() {
   reads().filter(x => x.r.readable).forEach(x => x.r.items.forEach(l => {
     const i = D.items.find(d => d.title === l.title);
-    if (i && !l.line && !rows[i.key].some(r => !blank(r) && (!r.p || r.hand))) place(x.p, l);
+    if (i && !l.line && !l.done && !rows[i.key].some(r => !blank(r) && (!r.p || r.hand))) place(x.p, l);
   }));
   const dates = [...new Set(reads().map(x => x.r.date).filter(Boolean))];
-  if (auto.date || !$('date').value) { $('date').value = dates[0] || ''; auto.date = !!dates[0]; }
+  if ((auto.date === true || !$('date').value) || (auto.date === 'shoot' && dates[0])) { $('date').value = dates[0] || ''; auto.date = !!dates[0]; drawShoots(); } // 撮影日から入れた日付は、領収書に日付があるときだけ変える
   const f = document.activeElement, id = f && $('money').contains(f) ? f.id : '', pos = id && f.type === 'text' ? f.value.length - f.selectionStart : null; // 入力の途中で読み取りが終わっても、続けて打てるように
   undup(); drawMoney(); fillDetail(); drawAuto(); keepDraft();
   if (id && $(id)) { $(id).focus(); if (pos !== null) { const at = Math.max(0, $(id).value.length - pos); $(id).setSelectionRange(at, at); } }
@@ -306,6 +415,7 @@ function drawAuto() {
   let any = false;
   D.items.forEach(i => rows[i.key].forEach((l, n) => { const on = !!l.p && !l.hand; any = any || on; $('m-' + i.key + (n ? '-' + n : '')).classList.toggle('auto', on); }));
   document.querySelectorAll('.days button').forEach(b => b.classList.toggle('on', $('date').value === dayAgo(b.dataset.ago)));
+  document.querySelectorAll('#shoots button').forEach(b => b.classList.toggle('on', $('date').value === b.dataset.date));
   $('date').classList.toggle('auto', !!auto.date); $('detail').classList.toggle('auto', !!auto.detail);
   $('autoNote').classList.toggle('hidden', !any);
 }
@@ -319,7 +429,7 @@ function drawReads() {
     return `<div class="read"><b>${x.no}枚目の読み取り</b>${x.r.items.map((l, n) => { const add = !placed(l) && D.items.some(d => d.title === l.title);
       return `<div class="ln"><span>${esc(l.title)}</span><span><b>${yen(l.amount)}</b>${add ? ` <button type="button" data-p="${x.no - 1}" data-n="${n}">入力に足す</button>` : ''}</span></div>${add ? '<div class="warn">この金額は、まだ入力に足していません</div>' : ''}`; }).join('')}${warn}</div>`;
   }).join('');
-  document.querySelectorAll('#reads button').forEach(b => { b.onclick = () => { const p = photos[b.dataset.p]; place(p, p.read.items[b.dataset.n]); changed(); }; });
+  document.querySelectorAll('#reads button').forEach(b => { b.onclick = () => { const p = photos[b.dataset.p]; place(p, p.read.items[b.dataset.n]); changed(); syncPhotos(); }; });
 }
 
 let errAt = null;
@@ -331,12 +441,17 @@ function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} }
 function leave() { drawHome(); }
 
 async function save() {
-  const v = values(); clearErr();
+  let v = values(); clearErr();
   if (!v.id) return fieldErr('customer', 'お客様を選んでください');
   if (!v.date) return fieldErr('date', '使った日を選んでください');
   if (v.bad) return fieldErr('money', v.bad);
   if (!v.total) return fieldErr('money', '使った金額を1つ以上入れてください');
   if (!v.detail) return fieldErr('detail', '区間・宿泊先・内容などを入れてください');
+  if (stale) { // 前回の一覧のままなら、最新にしてから二重を確かめる
+    const g = gen; busy(true, '確認しています…'); let bad = null; try { await latest(); } catch (e) { bad = e; }
+    busy(false); if (g !== gen || $('form').classList.contains('hidden')) return; $('send').textContent = sendLabel(); if (bad) return err(bad.message);
+    v = values(); if (!v.id) return fieldErr('customer', 'お客様を選び直してください'); if (!v.date || v.bad || !v.total || !v.detail) return save();
+  }
   const same = D.entries.find(e => e.code !== code && e.id === v.id && e.date === v.date && e.total === v.total);
   if (same && !dupOk) {
     dupOk = true; $('dup').textContent = '同じお客様・同じ日・同じ金額（' + yen(same.total) + '）の入力がすでにあります。二重でなければ、もう一度ボタンを押してください。';
@@ -346,15 +461,15 @@ async function save() {
   busy(true, '送信しています…');
   try {
     const isNew = !cur || cur.fresh; // fresh：入力は届いたが、写真がまだ
-    D = await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines }, keep: photos.filter(p => p.id).map(p => p.id) });
-    if (!cur) clearDraft();
+    setData(await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines }, keep: photos.filter(p => p.id).map(p => p.id) }));
+    if (!cur) clearDraft(); keepPhotos(code, unsent());
     cur = Object.assign({}, D.entries.find(e => e.code === code), { fresh: isNew });
     const rest = photos.filter(p => !p.id);
     for (let i = 0; i < rest.length; i++) {
       $('send').textContent = '写真を送っています… ' + (i + 1) + '/' + rest.length;
-      try { D = await call('yuiExpensePhoto', { code, photoId: rest[i].key, data: rest[i].src }); }
+      try { setData(await call('yuiExpensePhoto', { code, photoId: rest[i].key, data: rest[i].src })); }
       catch (e) { throw new Error('入力は受け付けましたが、領収書の写真が' + (rest.length - i) + '枚まだ送れていません。もう一度ボタンを押してください。（' + e.message + '）'); }
-      rest[i].id = D.photo;
+      rest[i].id = D.photo; seen[D.photo] = rest[i].src; keepPhotos(code, unsent());
     }
     drawHome(isNew ? '経費を受け付けました' : '入力を直しました');
   } catch (e) { err(e.message); $('send').textContent = cur && cur.fresh ? 'もう一度送る' : sendLabel(); }
@@ -363,7 +478,7 @@ async function save() {
 async function removeEntry() {
   if (!delArmed) { delArmed = true; $('del').textContent = 'もう一度押すと取り消します'; return; }
   busy(true);
-  try { D = await call('yuiExpenseDelete', { code: cur.code }); drawHome('入力を取り消しました'); } catch (e) { err(e.message); }
+  try { setData(await call('yuiExpenseDelete', { code: cur.code })); keepPhotos(cur.code, []); drawHome('入力を取り消しました'); } catch (e) { err(e.message); }
   busy(false);
 }
 $('form').addEventListener('input', e => {
@@ -371,20 +486,44 @@ $('form').addEventListener('input', e => {
   undup();
   const t = e.target, x = t.dataset.f && rows[t.dataset.k][t.dataset.n];
   if (x) { x[t.dataset.f] = t.dataset.f === 'round' ? t.checked : t.value; x.hand = true; fillDetail(); } // 手で直した金額は、もう自動では変えない
-  else auto[t.id] = false;
+  else { auto[t.id] = false; if (t.id === 'customer') drawShoots(!cur); else if (t.id === 'date') drawShoots(); }
   if (e.target.id !== 'file') { drawAuto(); drawReads(); }
   total(); keepDraft();
 });
-const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round }))]));
+const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
 function keepDraft() {
   if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft() })); } catch (x) {} }
 }
-document.querySelectorAll('.days button').forEach(b => { b.onclick = () => { $('date').value = dayAgo(b.dataset.ago); $('date').dispatchEvent(new Event('input', { bubbles: true })); }; });
+document.querySelectorAll('.days button').forEach(b => { b.onclick = () => setDate(dayAgo(b.dataset.ago)); });
 $('money').addEventListener('focusout', e => { const t = e.target; if (t.dataset.f === 'amount' && rows[t.dataset.k][t.dataset.n]) rows[t.dataset.k][t.dataset.n].amount = t.value = comma(t.value); });
-call('yuiExpenseInfo').then(d => {
-  D = d; $('loading').remove();
-  try { const x = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (x && D.entries.some(e => e.code === x.code)) clearDraft(); } catch (e) {} // 届いていた入力の下書きは消す
-  q.get('id') ? openForm(null) : drawHome(); }).catch(e => { if ($('loading')) $('loading').remove(); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; });
+const start = () => { if ($('loading')) $('loading').remove(); q.get('id') ? openForm(null) : drawHome(); };
+/** 最新の一覧を読み込む。入力の途中なら、入れた内容はそのままで選択肢だけ新しくする */
+function refresh() {
+  loadErr = null; if (D && !$('home').classList.contains('hidden')) drawSync();
+  return loading = call('yuiExpenseInfo').then(d => {
+    const first = !D, items = D && JSON.stringify(D.items) + D.read; setData(d);
+    const has = c => d.entries.find(e => e.code === c), draft = readDraft();
+    if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
+    Object.keys(kept).forEach(c => { const e = has(c); if (e ? e.state === 'paid' : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
+    if (first) start();
+    else if ($('form').classList.contains('hidden')) drawHome();
+    else if (!cur && has(code)) { gen++; drawHome('前回の入力は届いていました'); }
+    else if (!cur && items !== JSON.stringify(d.items) + d.read) { keepDraft(); openForm(null); }
+    else if (!cur) { const want = $('customer').value || (readDraft() || {}).id || q.get('id') || '', html = customerOptions(d.customers);
+      if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); } }
+    return true;
+  }, e => {
+    loadErr = e;
+    if (!D || /使えません/.test(e.message)) { try { localStorage.removeItem(CACHE); } catch (x) {} if ($('loading')) $('loading').remove(); ['home', 'form', 'back'].forEach(x => $(x).classList.add('hidden')); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
+    else if (!$('home').classList.contains('hidden')) drawSync();
+    return false;
+  });
+}
+openKept().then(() => {
+  let c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
+  if (c && c.d && Date.now() - c.at < 30 * 864e5) { D = c.d; start(); }
+  refresh();
+});
 </script>
 </body>
 </html>

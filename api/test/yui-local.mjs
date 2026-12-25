@@ -194,6 +194,13 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   asked.length = 1;
   await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:image/jpeg;base64,/9j/AAAA' }));
   check('経費：写真はJPEGだけ', asked[1].op === 'expensePhoto' && asked[1].data.data === '/9j/AAAA' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:text/html;base64,AAAA' }))) && asked.length === 2);
+  asked.length = 0;
+  const vw = x => Object.assign({}, au, { photo: 'F-1_a' }, x);
+  reply = { ok: true, data: { data: '/9j/AAAA' } };
+  check('経費：送った写真を見る', (await callApi('yuiExpenseView', vw())).out.data === 'data:image/jpeg;base64,/9j/AAAA' && JSON.stringify(asked[0].data) === JSON.stringify({ u, photo: 'F-1_a' }) && asked[0].op === 'expenseView');
+  check('経費：おかしい番号・署名違いは管理表に聞かない', /見られません/.test(await cerr('yuiExpenseView', vw({ photo: '../x' }))) && /使えません/.test(await cerr('yuiExpenseView', vw({ s: 'x' }))) && asked.length === 1);
+  reply = { ok: true, data: { data: 'PHNjcmlwdD4=' } }; check('経費：JPEG以外は見せない', /表示できません/.test(await cerr('yuiExpenseView', vw())));
+  reply = { ok: false }; check('経費：写真を読み込めないとき', /もう一度押して/.test(await cerr('yuiExpenseView', vw())));
   reply = { ok: true, data: { error: '実費のご入金が済んでいるため、直せません' } };
   check('経費：管理表が書いた理由はそのまま見せる', /ご入金/.test(await cerr('yuiExpenseSave', sv())));
   reply = { ok: false, error: '内部のエラー' };

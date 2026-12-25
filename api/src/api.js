@@ -1005,10 +1005,11 @@ async function yuiExpenseAsk(c, p, op, data) {
   const u = await yuiExpenseStaff(c, p);
   let j;
   try {
-    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(op === 'expenseInfo' ? 30000 : 90000),
+    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(op === 'expenseInfo' || op === 'expenseView' ? 30000 : 90000),
       body: JSON.stringify({ key: c.env.YUI_KEY, op, data: Object.assign({ u }, data), test: c.isTest }) });
     j = JSON.parse(await res.text());
   } catch (e) { j = {}; }
+  if (!j.ok && op === 'expenseView') throw new AppError('写真を読み込めませんでした。もう一度押してください');
   if (!j.ok) throw new AppError(op === 'expenseInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : YUI_EXPENSE_RETRY);
   if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
   return Object.assign({}, j.data, { read: !!c.env.ANTHROPIC_API_KEY }); // read：領収書の読み取りが使えるか
@@ -1045,6 +1046,14 @@ async function yuiExpensePhoto(c, p) {
   const data = expenseJpeg(p.data);
   if (!data || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('この写真は送れません。撮り直すか、別の写真を選んでください');
   return yuiExpenseAsk(c, p, 'expensePhoto', { code, photoId: p.photoId, data });
+}
+/** 送った領収書の写真を1枚見る（自分の入力の写真かは管理表が確かめる） */
+async function yuiExpenseView(c, p) {
+  const photo = String((p || {}).photo || '');
+  if (!/^[\w-]{1,100}$/.test(photo)) throw new AppError('この写真は見られません。ページを開き直してください');
+  const data = 'data:image/jpeg;base64,' + String((await yuiExpenseAsk(c, p, 'expenseView', { photo })).data || '');
+  if (!expenseJpeg(data)) throw new AppError('この写真は表示できません');
+  return { data };
 }
 const expenseJpeg = v => (/^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+={0,2})$/.exec(String(v || '')) || [])[1] || '';
 
@@ -1179,4 +1188,4 @@ export async function checkMissedClockOut(c) {
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
   todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
-  yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseDelete, yuiExpenseRead };
+  yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead };
