@@ -6,6 +6,14 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>経費入力｜結</title>
+<!-- ホーム画面に置いたとき：専用のアイコンで、アプリのように開く。URLは1人ずつ違うので、iPhone・Safari は置いたときのURLをそのまま使い（設定ファイルを外す）、
+     Android・Chrome はこの端末で前に開けたURLを使う（yui-expense.html だけで開く → 下の MINE） -->
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="経費入力">
+<link rel="apple-touch-icon" href="yui-expense-icon-180.png">
+<link rel="manifest" href="yui-expense.webmanifest">
+<script>if (!/Chrome|Android/.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').remove();</script>
 <style>
   /* スタッフ用の仕事の画面：飾りより、早く正確に入れられることを優先する（お客様用のページとは別の見た目） */
   :root { --bg:#f1f3f5; --card:#fff; --text:#1c2126; --sub:#4d5761; --line:#d3d8dd; --box:#8b95a0; --main:#1a56c4; --tint:#e8f0fe; --accent:#c4161c; --ok:#1b7a3d; }
@@ -16,7 +24,7 @@
   button { cursor:pointer; } button[disabled] { opacity:.55; }
   :focus-visible { outline:3px solid #8ab4f8; outline-offset:1px; }
   .hidden { display:none !important; }
-  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); }
+  header { position:sticky; top:0; z-index:5; padding-top:env(safe-area-inset-top); background:var(--card); border-bottom:1px solid var(--line); }
   .bar { max-width:600px; margin:0 auto; min-height:54px; padding:0 14px; display:flex; align-items:center; gap:6px; }
   h1 { font-size:18px; font-weight:700; margin:0; flex:1; }
   .who { margin:0; font-size:14px; color:var(--sub); }
@@ -103,6 +111,11 @@
   .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
   .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
   .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
+  /* ホーム画面への置き方 */
+  .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
+  .addHome summary img { width:40px; height:40px; border-radius:9px; flex:none; } .addHome summary span { flex:1; } .addHome summary small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .addHome summary:after { content:"開く"; font-size:14px; font-weight:400; color:var(--main); } .addHome[open] summary:after { content:"閉じる"; }
+  .addHome ol { margin:0; padding:4px 14px 14px 38px; } .addHome li { margin:8px 0 0; } .addHome p { margin:0; padding:0 14px 14px; font-size:14px; color:var(--sub); } .addHome svg { width:20px; height:20px; vertical-align:-4px; }
+  .addHome .ext { display:block; margin:0 14px 14px; padding:13px; text-align:center; font-weight:700; color:#fff; background:var(--main); border-radius:8px; text-decoration:none; }
   /* お知らせ・入力漏れ */
   .note { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
   .msg { display:none; } .msg.err { display:block; background:#fdecec; color:var(--accent); border:1px solid var(--accent); border-radius:8px; padding:12px 14px; margin:0 0 10px; font-weight:700; }
@@ -129,6 +142,7 @@
     <div id="todo"></div>
     <div id="cash"></div>
     <div id="list"></div>
+    <div id="addHome"></div>
   </section>
 
   <section id="form" class="hidden">
@@ -151,7 +165,13 @@
 <script>
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
-const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // スタッフごとのURL
+const MINE = 'yui-expense-mine'; // この端末で前に開けた人（ホーム画面のアイコンから、URLに番号がない形で開いたときに使う）
+let mine = {}; if (!q.get('u')) try { mine = JSON.parse(localStorage.getItem(MINE)) || {}; } catch (e) {}
+const auth = { u: q.get('u') || mine.u || '', s: q.get('s') || mine.s || '' }; // スタッフごとのURL
+if (q.get('id') || q.get('openExternalBrowser')) try { // お客様を選んだURLのままホーム画面に置くと、毎回その入力が開いてしまうので外す
+  const u = new URL(location.href); ['id', 'openExternalBrowser'].forEach(k => u.searchParams.delete(k)); history.replaceState({ id: q.get('id') }, '', u.href); // 読み直したときは同じお客様に戻る
+} catch (e) {}
+else if (history.state && history.state.id) q.set('id', history.state.id);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
@@ -171,7 +191,8 @@ let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = fals
 // 前回の一覧（この端末だけに残す）：開いたらすぐ見せ、裏で最新にする
 const CACHE = 'yui-expense-cache:' + auth.u;
 let stale = true, loading = null, loadErr = null; // stale：まだ前回の一覧。直す・送るときは最新になるまで待つ
-function setData(d) { D = d; stale = false; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); } catch (e) {} }
+let gotAt = 0; // 最新の一覧を受け取った時刻
+function setData(d) { D = d; stale = false; gotAt = Date.now(); try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); localStorage.setItem(MINE, JSON.stringify(auth)); } catch (e) {} }
 async function latest() { if (stale && !(await loading) && !(await refresh())) throw loadErr; }
 
 // まだ送っていない写真（受付番号 → 写真）。ページを閉じても残るように、この端末に入れておく
@@ -451,6 +472,11 @@ async function seePhoto(p) {
   $('viewImg').classList.toggle('hidden', pdf); $('viewZoom').classList.toggle('hidden', pdf); $('viewPdf').classList.toggle('hidden', !inline); $('viewOpen').classList.toggle('hidden', !pdf || inline);
   if (pdf) { p.url = p.url || URL.createObjectURL(new Blob([Uint8Array.from(atob(p.src.split(',')[1]), c => c.charCodeAt(0))], { type: 'application/pdf' })); $('viewOpen').href = p.url; if (inline) $('viewPdf').src = p.url; }
   else $('viewImg').src = p.src;
+  $('viewOpen').onclick = null;
+  if (pdf && navigator.standalone && window.File) { // iPhoneのホーム画面から開いたときは別の画面を出せないので、共有の画面で中身を見せる
+    const f = new File([Uint8Array.from(atob(p.src.split(',')[1]), c => c.charCodeAt(0))], (p.name || '領収書').replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) $('viewOpen').onclick = ev => { ev.preventDefault(); navigator.share({ files: [f] }).catch(() => {}); };
+  }
   zoomPhoto(false); $('viewer').showModal();
 }
 function zoomPhoto(on) { $('viewImg').classList.toggle('big', on); $('viewZoom').textContent = on ? '全体を見る' : '拡大'; }
@@ -647,6 +673,26 @@ openKept().then(() => {
   if (c && c.d && Date.now() - c.at < 30 * 864e5) { D = c.d; start(); }
   refresh();
 });
+
+// ホーム画面から開くと、ページは閉じられずに残る。一覧に戻ってきたら最新にする（半日たっていたらページごと新しくする）
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !gotAt || stale || $('home').classList.contains('hidden')) return;
+  const past = Date.now() - gotAt;
+  if (past > 12 * 36e5 && navigator.onLine) location.reload();
+  else if (past > 10 * 6e4) { stale = true; loadErr = null; drawSync(); refresh(); }
+});
+
+// スマホのブラウザで開いているときだけ、ホーム画面への置き方を出す
+(() => {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  if ((!ios && !android) || navigator.standalone || matchMedia('(display-mode: standalone)').matches) return;
+  const share = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M7 10H5v11h14V10h-2"/></svg>';
+  const url = new URL(location.href); url.searchParams.set('openExternalBrowser', '1'); // LINEの中からは置けない。この印を付けると、LINEがSafariやChromeで開く
+  const how = / Line\//i.test(ua) ? `<p>LINEの中では置けません。下のボタンで${ios ? 'Safari' : 'Chrome'}などのブラウザを開いてから、もう一度ここを見てください。</p><a class="ext" href="${esc(url.href)}">ブラウザで開く</a>`
+    : ios ? `<ol><li>共有ボタン ${share} を押す（見えないときは「…」を押すと出ます）</li><li>「ホーム画面に追加」を選ぶ</li><li>右上の「追加」を押す</li></ol>`
+    : '<ol><li>ブラウザの右上の「︙」を押す</li><li>「ホーム画面に追加」を選ぶ</li><li>「インストール」または「追加」を押す</li></ol>';
+  $('addHome').innerHTML = `<details class="addHome"><summary><img src="yui-expense-icon-180.png" alt=""><span>ホーム画面に置く<small>アイコンを押すだけで開けます</small></span></summary>${how}${/ Line\//i.test(ua) ? '' : '<p>このURLはあなた専用です。ほかの人には送らないでください。</p>'}</details>`;
+})();
 </script>
 </body>
 </html>
