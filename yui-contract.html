@@ -114,6 +114,8 @@
   select { background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%); background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%; background-size:5px 5px; background-repeat:no-repeat; }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .row2 input, .row2 select { height:50px; }
+  .subq { display:block; font-size:13px; margin:0 0 6px; }
+  .oldName + .subq { margin-top:14px; }
   .note { padding:12px; margin:0 0 20px; font-size:13px; border:1px solid var(--line); background:var(--white); color:var(--sub); }
   .review { font-size:13px; line-height:1.9; border:1px solid var(--line); background:var(--white); padding:14px 16px; margin:0 0 26px; }
   .review dt { color:var(--sub); font-size:12px; }
@@ -165,15 +167,31 @@
     <section class="step" data-step="1">
       <div class="stepNo">Step 1</div>
       <h2 class="sec">お二人のお名前</h2>
-      <div class="q"><label class="qt" for="groomKanji">新郎様のお名前（漢字）<span class="req">必須</span></label>
-        <p class="help">ご契約書類・請求書の宛名になります。</p>
-        <input type="text" id="groomKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：山田太郎"></div>
-      <div class="q"><label class="qt" for="groomKana">新郎様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="groomKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：ヤマダタロウ"></div>
-      <div class="q"><label class="qt" for="brideKanji">新婦様のお名前（漢字）<span class="req">必須</span></label>
-        <input type="text" id="brideKanji" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：佐藤花子"></div>
-      <div class="q"><label class="qt" for="brideKana">新婦様のお名前（フリガナ）<span class="req">必須</span></label>
-        <input type="text" id="brideKana" enterkeyhint="next" maxlength="40" autocomplete="off" placeholder="例：サトウハナコ"></div>
+      <div class="q"><label class="qt" for="groomSei">新郎様のお名前（漢字）<span class="req">必須</span></label>
+        <p class="help">現在のお名前でご記入ください。ご契約書類・請求書の宛名になります。</p>
+        <div class="row2"><input type="text" id="groomSei" aria-label="新郎様の姓（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="姓（例：山田）">
+          <input type="text" id="groomMei" aria-label="新郎様の名（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="名（例：太郎）"></div></div>
+      <div class="q"><label class="qt" for="groomSeiKana">新郎様のお名前（フリガナ）<span class="req">必須</span></label>
+        <div class="row2"><input type="text" id="groomSeiKana" aria-label="新郎様の姓（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="セイ（例：ヤマダ）">
+          <input type="text" id="groomMeiKana" aria-label="新郎様の名（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="メイ（例：タロウ）"></div></div>
+      <div class="q"><label class="qt" for="brideSei">新婦様のお名前（漢字）<span class="req">必須</span></label>
+        <p class="help">現在のお名前でご記入ください。ご契約書類・請求書の宛名になります。</p>
+        <div class="row2"><input type="text" id="brideSei" aria-label="新婦様の姓（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="姓（例：佐藤）">
+          <input type="text" id="brideMei" aria-label="新婦様の名（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="名（例：花子）"></div></div>
+      <div class="q"><label class="qt" for="brideSeiKana">新婦様のお名前（フリガナ）<span class="req">必須</span></label>
+        <div class="row2"><input type="text" id="brideSeiKana" aria-label="新婦様の姓（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="セイ（例：サトウ）">
+          <input type="text" id="brideMeiKana" aria-label="新婦様の名（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="メイ（例：ハナコ）"></div></div>
+      <div class="q" id="marriedBox"><span class="qt" id="marriedLabel">ご入籍について</span>
+        <label class="opt"><input type="checkbox" id="married"><span>すでに入籍しています</span></label></div>
+      <div class="q hidden" id="oldBox"><span class="qt" id="oldLabel">旧姓<span class="req">必須</span></span>
+        <p class="help">姓が変わった方のみ、ご結婚前の姓をご記入ください（もう一方は空欄で大丈夫です）。楽曲の申請やDVDの両家名の印字に使います。</p>
+        <label class="subq" for="groomOld">新郎様の旧姓</label>
+        <div class="row2 oldName"><input type="text" id="groomOld" aria-label="新郎様の旧姓（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="姓（漢字）">
+          <input type="text" id="groomOldKana" aria-label="新郎様の旧姓（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="フリガナ"></div>
+        <label class="subq" for="brideOld">新婦様の旧姓</label>
+        <div class="row2 oldName"><input type="text" id="brideOld" aria-label="新婦様の旧姓（漢字）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="姓（例：佐藤）">
+          <input type="text" id="brideOldKana" aria-label="新婦様の旧姓（フリガナ）" enterkeyhint="next" maxlength="20" autocomplete="off" placeholder="フリガナ（例：サトウ）"></div>
+      </div>
     </section>
 
     <section class="step hidden" data-step="2">
@@ -489,8 +507,11 @@ function nameNoSpace(id) {
   el.addEventListener('compositionend', () => { if (/[\s\u3000]/.test(el.value)) el.value = noSpace(el.value); });
   el.addEventListener('change', () => { el.value = noSpace(el.value); });
 }
-['groomKanji', 'groomKana', 'brideKanji', 'brideKana'].forEach(nameNoSpace);
-normField('groomKana', kata); normField('brideKana', kata);
+['groomSei', 'groomMei', 'groomSeiKana', 'groomMeiKana', 'brideSei', 'brideMei', 'brideSeiKana', 'brideMeiKana', 'groomOld', 'groomOldKana', 'brideOld', 'brideOldKana'].forEach(nameNoSpace);
+['groomSeiKana', 'groomMeiKana', 'brideSeiKana', 'brideMeiKana', 'groomOldKana', 'brideOldKana'].forEach(k => normField(k, kata));
+// 入籍済みのときだけ旧姓の欄を出す
+function showOld() { $('oldBox').classList.toggle('hidden', !$('married').checked); }
+$('married').addEventListener('change', showOld);
 normField('postal', half); normField('phone', half);
 $('email').addEventListener('change', showMailHint);
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
@@ -522,19 +543,34 @@ function go(n) {
 function answers() {
   const v = id => $(id).value.trim();
   const c = document.querySelector('input[name="contact"]:checked');
-  return { groomKanji: noSpace(v('groomKanji')), groomKana: noSpace(kata(v('groomKana'))), brideKanji: noSpace(v('brideKanji')), brideKana: noSpace(kata(v('brideKana'))),
+  const n = id => noSpace(v(id)), k = id => noSpace(kata(v(id)));
+  const married = $('married').checked;
+  const p = { groomSei: n('groomSei'), groomMei: n('groomMei'), groomSeiKana: k('groomSeiKana'), groomMeiKana: k('groomMeiKana'),
+    brideSei: n('brideSei'), brideMei: n('brideMei'), brideSeiKana: k('brideSeiKana'), brideMeiKana: k('brideMeiKana'),
+    married: married ? '入籍済み' : '', groomOld: married ? n('groomOld') : '', groomOldKana: married ? k('groomOldKana') : '',
+    brideOld: married ? n('brideOld') : '', brideOldKana: married ? k('brideOldKana') : '' };
+  return Object.assign(p, { groomKanji: p.groomSei + p.groomMei, groomKana: p.groomSeiKana + p.groomMeiKana, brideKanji: p.brideSei + p.brideMei, brideKana: p.brideSeiKana + p.brideMeiKana,
     weddingDate: $('weddingDate').value, venue: v('venue'), contact: c ? c.value : '', postal: digits(v('postal')), prefecture: $('prefecture').value,
     address: v('address'), building: v('building'), phone: digits(v('phone')), email: half(v('email')).replace(/\s/g, ''), agree: $('agree').checked,
-    consent: $('consent').checked ? CONSENT_VERSION : '' };
+    consent: $('consent').checked ? CONSENT_VERSION : '' });
 }
 function checkStep(n) {
   errId = '';
   const a = answers();
   if (n === 1) {
-    if (!a.groomKanji) return bad('groomKanji', '新郎様のお名前（漢字）を入れてください');
-    if (!a.groomKana) return bad('groomKana', '新郎様のお名前（フリガナ）を入れてください');
-    if (!a.brideKanji) return bad('brideKanji', '新婦様のお名前（漢字）を入れてください');
-    if (!a.brideKana) return bad('brideKana', '新婦様のお名前（フリガナ）を入れてください');
+    for (const [p, who] of [['groom', '新郎様'], ['bride', '新婦様']]) {
+      if (!a[p + 'Sei']) return bad(p + 'Sei', who + 'の姓（漢字）を入れてください');
+      if (!a[p + 'Mei']) return bad(p + 'Mei', who + 'の名（漢字）を入れてください');
+      if (!a[p + 'SeiKana']) return bad(p + 'SeiKana', who + 'の姓（フリガナ）を入れてください');
+      if (!a[p + 'MeiKana']) return bad(p + 'MeiKana', who + 'の名（フリガナ）を入れてください');
+    }
+    if (a.married) {
+      if (!a.groomOld && !a.brideOld) return bad('groomOld', '姓が変わった方の旧姓を入れてください');
+      for (const [p, who] of [['groom', '新郎様'], ['bride', '新婦様']]) {
+        if (a[p + 'Old'] && !a[p + 'OldKana']) return bad(p + 'OldKana', who + 'の旧姓のフリガナを入れてください');
+        if (!a[p + 'Old'] && a[p + 'OldKana']) return bad(p + 'Old', who + 'の旧姓（漢字）を入れてください');
+      }
+    }
   }
   if (n === 2) {
     if (!a.weddingDate) return bad('weddingDate', '挙式日を入れてください');
@@ -575,7 +611,10 @@ function drawReview() {
   const a = answers();
   const wd = a.weddingDate ? new Date(a.weddingDate + 'T00:00:00') : null;
   const groups = [
-    [1, 'お二人のお名前', [['新郎様', a.groomKanji + '（' + a.groomKana + '）'], ['新婦様', a.brideKanji + '（' + a.brideKana + '）']]],
+    [1, 'お二人のお名前', [['新郎様', a.groomSei + ' ' + a.groomMei + '（' + a.groomSeiKana + ' ' + a.groomMeiKana + '）'], ['新婦様', a.brideSei + ' ' + a.brideMei + '（' + a.brideSeiKana + ' ' + a.brideMeiKana + '）']]
+      .concat(a.married ? [['ご入籍', '入籍済み']] : [])
+      .concat(a.groomOld ? [['新郎様の旧姓', a.groomOld + '（' + a.groomOldKana + '）']] : [])
+      .concat(a.brideOld ? [['新婦様の旧姓', a.brideOld + '（' + a.brideOldKana + '）']] : [])],
     [2, '挙式について', [['挙式日', wd ? wd.getFullYear() + '年' + (wd.getMonth() + 1) + '月' + wd.getDate() + '日（' + '日月火水木金土'[wd.getDay()] + '）' : ''], ['挙式・披露宴 会場名', a.venue]]],
     [3, 'ご連絡先', [['今後の主なご連絡窓口', a.contact], ['ご住所', '〒' + a.postal.replace(/^(\d{3})(\d{4})$/, '$1-$2') + ' ' + a.prefecture + a.address + (a.building ? ' ' + a.building : '')],
       ['携帯電話番号', a.phone], ['メールアドレス', a.email]]],
@@ -616,12 +655,13 @@ function lookupZip() {
 }
 
 // 途中まで入れた内容を、この端末の中だけに残す（送信したら消す。30日たったら使わない）。同意のチェックは残さない
-const DRAFT = ['groomKanji', 'groomKana', 'brideKanji', 'brideKana', 'weddingDate', 'venue', 'postal', 'prefecture', 'address', 'building', 'phone', 'email'];
+const DRAFT = ['groomSei', 'groomMei', 'groomSeiKana', 'groomMeiKana', 'brideSei', 'brideMei', 'brideSeiKana', 'brideMeiKana', 'groomOld', 'groomOldKana', 'brideOld', 'brideOldKana', 'weddingDate', 'venue', 'postal', 'prefecture', 'address', 'building', 'phone', 'email'];
 function saveDraft() {
   try {
     const d = { at: Date.now() };
     DRAFT.forEach(k => { d[k] = $(k).value; });
     const c = document.querySelector('input[name="contact"]:checked'); d.contact = c ? c.value : '';
+    d.married = $('married').checked;
     localStorage.setItem(SAVE_KEY, JSON.stringify(d));
   } catch (e) {}
 }
@@ -631,7 +671,8 @@ function restoreDraft() {
   if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { clearDraft(); return; }
   DRAFT.forEach(k => { if (d[k]) $(k).value = d[k]; });
   document.querySelectorAll('input[name="contact"]').forEach(x => { x.checked = x.value === d.contact; });
-  if (['groomKanji', 'brideKanji', 'venue', 'address', 'phone'].some(k => d[k])) {
+  $('married').checked = !!d.married; showOld();
+  if (['groomSei', 'brideSei', 'venue', 'address', 'phone'].some(k => d[k])) {
     const n = document.createElement('p'); n.className = 'restored'; n.textContent = '前回の入力の途中から再開しています';
     $('steps').after(n);
   }

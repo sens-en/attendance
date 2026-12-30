@@ -146,6 +146,19 @@ check('送信：管理表へ送る仕事（受付番号・管理ID・ハイフ�
   cj[0].payload.data.id === cid && cj[0].payload.data.answers.postal === '0600001' && cj[0].payload.data.answers.phone === '09012345678' && cj[0].payload.data.answers.consent === '2026年12月版', JSON.stringify(cj[0] && cj[0].payload));
 check('建物名・部屋番号を別に送る（任意）', cj[0].payload.data.answers.building === 'ゆい荘 101' && cj[0].payload.data.answers.address === '札幌市中央区1-1');
 check('お名前のスペースは消す（漢字・フリガナ）', cj[0].payload.data.answers.groomKanji === '山田太郎' && cj[0].payload.data.answers.brideKana === 'サトウハナコ', JSON.stringify(cj[0].payload.data.answers));
+// 姓・名を分けた新しいページ：つなげたお名前も送る・入籍済みなら旧姓
+const nmSp = { groomSei: '山田', groomMei: '太郎', groomSeiKana: 'ヤマダ', groomMeiKana: 'タロウ', brideSei: '山田', brideMei: '花子', brideSeiKana: 'ヤマダ', brideMeiKana: 'ハナコ' };
+const nmAns = (x) => cans(Object.assign({}, nmSp, x));
+const nmY2 = outbox('yui').length;
+await callApi('yuiContract', { id: cid, s: csig, answers: nmAns({ married: '入籍済み', brideOld: '佐藤', brideOldKana: 'ｻﾄｳ', groomKanji: 'x' }) });
+const nmA = outbox('yui').slice(nmY2)[0].payload.data.answers;
+check('姓・名を分けたページ：つなげたお名前（今までの欄）と姓・名・旧姓を送る', nmA.groomKanji === '山田太郎' && nmA.brideKana === 'ヤマダハナコ' && nmA.brideSei === '山田' && nmA.married === '入籍済み' && nmA.brideOld === '佐藤' && nmA.brideOldKana === 'サトウ' && nmA.groomOld === '', JSON.stringify(nmA));
+const nmY3 = outbox('yui').length;
+await callApi('yuiContract', { id: cid, s: csig, answers: nmAns({ brideOld: '佐藤', brideOldKana: 'サトウ' }) });
+check('入籍済みでなければ旧姓は送らない', outbox('yui').slice(nmY3)[0].payload.data.answers.brideOld === '');
+check('姓・名・旧姓の入れ忘れは受け付けない', /新郎様の名（漢字）/.test(await cerr('yuiContract', { id: cid, s: csig, answers: nmAns({ groomMei: '' }) })) &&
+  /旧姓を入れて/.test(await cerr('yuiContract', { id: cid, s: csig, answers: nmAns({ married: '入籍済み' }) })) &&
+  /漢字とフリガナの両方/.test(await cerr('yuiContract', { id: cid, s: csig, answers: nmAns({ married: '入籍済み', brideOld: '佐藤' }) })));
 asked.length = 0;
 await jobs.drain(env, 30000);
 check('管理表へ届ける（合言葉つき）', asked.some(b => b.op === 'contract' && b.key === env.YUI_KEY && b.data.answers.venue === 'ホテル結'));

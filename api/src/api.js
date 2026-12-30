@@ -926,8 +926,28 @@ async function yuiContract(c, p) {
   const t = (v, n) => String(v == null ? '' : v).normalize('NFKC').trim().slice(0, n);
   const digits = v => String(v == null ? '' : v).normalize('NFKC').replace(/\D/g, '');
   const nsp = v => String(v == null ? '' : v).replace(/[\s\u3000]+/g, ''); // お名前にスペースは入れない
+  const nm = k => t(nsp(a[k]), 20);
+  // 姓・名を分けて受け取る（前のページからの送信はお名前が1つの欄なので、そのまま使う）
+  const split = !!(a.groomSei || a.brideSei);
+  const names = {
+    groomSei: nm('groomSei'), groomMei: nm('groomMei'), groomSeiKana: nm('groomSeiKana'), groomMeiKana: nm('groomMeiKana'),
+    brideSei: nm('brideSei'), brideMei: nm('brideMei'), brideSeiKana: nm('brideSeiKana'), brideMeiKana: nm('brideMeiKana'),
+  };
+  // 入籍済みのときだけ旧姓（姓が変わった方のみ）
+  const married = split && a.married === '入籍済み';
+  const old = { married: married ? '入籍済み' : '', groomOld: married ? nm('groomOld') : '', groomOldKana: married ? nm('groomOldKana') : '',
+    brideOld: married ? nm('brideOld') : '', brideOldKana: married ? nm('brideOldKana') : '' };
+  if (split) {
+    const need2 = [['groomSei', '新郎様の姓（漢字）'], ['groomMei', '新郎様の名（漢字）'], ['groomSeiKana', '新郎様の姓（フリガナ）'], ['groomMeiKana', '新郎様の名（フリガナ）'],
+      ['brideSei', '新婦様の姓（漢字）'], ['brideMei', '新婦様の名（漢字）'], ['brideSeiKana', '新婦様の姓（フリガナ）'], ['brideMeiKana', '新婦様の名（フリガナ）']];
+    for (const [k, label] of need2) if (!names[k]) throw new AppError(label + 'を入れてください');
+    if (married && !old.groomOld && !old.brideOld) throw new AppError('姓が変わった方の旧姓を入れてください');
+    for (const [p2, who] of [['groom', '新郎様'], ['bride', '新婦様']]) if (!old[p2 + 'Old'] !== !old[p2 + 'OldKana']) throw new AppError(who + 'の旧姓は漢字とフリガナの両方を入れてください');
+  }
   const answers = {
-    groomKanji: t(nsp(a.groomKanji), 40), groomKana: t(nsp(a.groomKana), 40), brideKanji: t(nsp(a.brideKanji), 40), brideKana: t(nsp(a.brideKana), 40),
+    groomKanji: split ? names.groomSei + names.groomMei : t(nsp(a.groomKanji), 40), groomKana: split ? names.groomSeiKana + names.groomMeiKana : t(nsp(a.groomKana), 40),
+    brideKanji: split ? names.brideSei + names.brideMei : t(nsp(a.brideKanji), 40), brideKana: split ? names.brideSeiKana + names.brideMeiKana : t(nsp(a.brideKana), 40),
+    ...(split ? names : {}), ...(split ? old : {}),
     weddingDate: t(a.weddingDate, 10), venue: t(a.venue, 100), contact: t(a.contact, 10),
     postal: digits(a.postal).slice(0, 7), prefecture: t(a.prefecture, 10), address: t(a.address, 200), building: t(a.building, 100),
     phone: digits(a.phone).slice(0, 11), email: t(a.email, 100), agree: a.agree === true, consent: t(a.consent, 20),
