@@ -21,6 +21,7 @@
   .bar { max-width:600px; margin:0 auto; min-height:54px; padding:0 14px; display:flex; align-items:center; gap:6px; }
   h1 { font-size:18px; font-weight:700; margin:0; flex:1; } h2 { font-size:15px; margin:22px 4px 8px; } h2:first-child { margin-top:6px; }
   .who { margin:0; font-size:14px; color:var(--sub); }
+  .back.top { display:flex; align-items:center; text-decoration:none; }
   .back { border:0; background:none; color:var(--main); font-size:16px; min-height:48px; padding:0 12px 0 0; }
   main { max-width:600px; margin:0 auto; padding:12px 12px 40px; }
   .q { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px 14px; margin:0 0 10px; }
@@ -63,7 +64,7 @@
 </style>
 </head>
 <body>
-<header><div class="bar"><button type="button" class="back hidden" id="back">‹ 戻る</button><h1>完成動画の送信</h1><p class="who" id="who"></p></div></header>
+<header><div class="bar"><button type="button" class="back hidden" id="back">‹ 戻る</button><a class="back top hidden" id="toHome">‹ ホーム</a><h1>完成動画の送信</h1><p class="who" id="who"></p></div></header>
 <main>
   <div class="msg" id="msg" role="alert"></div>
   <div id="view"><p class="empty">読み込んでいます…</p></div>
@@ -74,6 +75,7 @@ const q = new URLSearchParams(location.search);
 const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // 経費入力ページと同じ番号・署名
 const only = q.get('id') || ''; if (only) auth.only = only; // 撮影表の「完成動画の送信」から：そのお客様だけのURL（一覧は出さない）
 const $ = id => document.getElementById(id);
+if (!only) { $('toHome').href = 'yui-expense.html?' + new URLSearchParams({ u: auth.u, s: auth.s }); $('toHome').classList.remove('hidden'); } // アプリで開くと、ブラウザの戻るボタンがない。読み込めないときも戻れるように
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.toString(16).padStart(2, '0')).join('');
 // 日付の書き方は、管理表・メール・LINEとそろえる：2026/12/31(木)、時刻つきは 2026/12/31(木) 9:00
@@ -214,6 +216,7 @@ function draw() {
   const f = document.activeElement, id = f && f.id;
   $('who').textContent = D.staff + 'さん';
   $('back').classList.toggle('hidden', step === 'home' || (only && step === 'form'));
+  $('toHome').classList.toggle('hidden', !!only || step !== 'home');
   $('view').innerHTML = { home: drawHome, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
   if (id && $(id) && $(id) !== document.activeElement) $(id).focus();
 }

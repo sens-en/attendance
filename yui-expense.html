@@ -31,7 +31,12 @@
   main { max-width:600px; margin:0 auto; padding:12px 12px 24px; }
   /* 一覧 */
   button.sub { display:block; width:100%; min-height:56px; font-size:18px; font-weight:700; color:#fff; background:var(--main); border:0; border-radius:8px; }
-  .month { display:flex; justify-content:space-between; font-size:15px; font-weight:700; margin:22px 4px 8px; }
+  #mark { width:34px; height:34px; } .who { margin-left:auto; }
+  .tools { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tool { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:96px; padding:10px 6px; font-size:17px; font-weight:700; line-height:1.35; color:var(--main); background:var(--card); border:1px solid var(--main); border-radius:8px; text-decoration:none; } .tool.main { color:#fff; background:var(--main); }
+  .tool svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #list h2 { font-size:16px; margin:26px 4px 0; } #list .empty { padding:20px 0; }
+  .month { display:flex; justify-content:space-between; font-size:15px; font-weight:700; margin:8px 4px; } summary.month { min-height:44px; align-items:center; margin:0 4px; cursor:pointer; list-style:none; } summary.month::-webkit-details-marker { display:none; } summary.month span:first-child:after { content:"▼"; font-size:11px; color:var(--main); margin-left:8px; } details[open] > summary.month span:first-child:after { content:"▲"; }
   .entry { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:0 0 10px; overflow:hidden; }
   .entry .open { display:block; width:100%; text-align:left; color:var(--text); font-size:16px; line-height:1.5; background:none; border:0; padding:12px 14px 10px; }
   .entry .acts { display:grid; grid-template-columns:1fr 1fr; border-top:1px solid var(--line); } .entry .acts button { min-height:46px; font-size:15px; font-weight:700; color:var(--main); background:none; border:0; } .entry .acts button + button { border-left:1px solid var(--line); }
@@ -120,7 +125,6 @@
   .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
   .addHome summary img { width:40px; height:40px; border-radius:9px; box-shadow:0 0 0 1px var(--line); flex:none; } .addHome summary span { flex:1; } .addHome summary small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .addHome summary:after { content:"開く"; font-size:14px; font-weight:400; color:var(--main); } .addHome[open] summary:after { content:"閉じる"; }
   .addHome ol { margin:0; padding:4px 14px 14px 38px; } .addHome li { margin:8px 0 0; } .addHome p { margin:0; padding:0 14px 14px; font-size:14px; color:var(--sub); } .addHome svg { width:20px; height:20px; vertical-align:-4px; }
-  .other { display:block; margin:24px 0 0; padding:14px; text-align:center; font-weight:700; color:var(--main); background:var(--card); border:1px solid var(--line); border-radius:8px; text-decoration:none; }
   .addHome .ext { display:block; margin:0 14px 14px; padding:13px; text-align:center; font-weight:700; color:#fff; background:var(--main); border-radius:8px; text-decoration:none; }
   /* お知らせ・入力漏れ */
   .note { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
@@ -135,7 +139,7 @@
 </style>
 </head>
 <body>
-<header><div class="bar"><button type="button" class="back hidden" id="back" onclick="leave()">‹ 一覧</button><h1 id="title">経費入力</h1><p class="who" id="who"></p></div></header>
+<header><div class="bar"><button type="button" class="back hidden" id="back" onclick="leave()">‹ ホーム</button><h1 id="title" class="hidden"></h1><img id="mark" src="yui-expense-icon-180.png?v=3" alt="Sensツール"><p class="who" id="who"></p></div></header>
 <main>
   <p class="empty" id="loading">読み込んでいます…</p>
   <div class="msg" id="loadMsg" role="alert"></div>
@@ -143,12 +147,14 @@
   <section id="home" class="hidden">
     <div class="toast hidden" id="toast" role="status"></div>
     <p class="sync hidden" id="sync" role="status"></p>
-    <button type="button" class="sub" onclick="openForm(null)">経費を入力する</button>
+    <div class="tools">
+      <button type="button" class="tool main" onclick="openForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.4-1.8L14.300 21 12 19.200 9.700 21l-2.300-1.800L5 21zM9 8h6M9 12h6"/></svg>経費を入力</button>
+      <a class="tool" id="toDelivery" href="yui-delivery.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9v6l5-3z"/></svg>動画を送る</a>
+    </div>
     <div class="msg" id="homeMsg" role="alert"></div>
     <div id="todo"></div>
     <div id="cash"></div>
     <div id="list"></div>
-    <a class="other" id="toDelivery" href="yui-delivery.html">完成した動画をお客様に送る</a>
     <div id="addHome"></div>
   </section>
 
@@ -239,7 +245,7 @@ async function call(fn, arg) {
   if (!j.ok) throw new Error(j.error || 'エラーが起きました');
   return j.data;
 }
-const show = id => { ['home', 'form'].forEach(x => $(x).classList.toggle('hidden', x !== id)); $('back').classList.toggle('hidden', id !== 'form'); $('who').classList.toggle('hidden', id === 'form'); window.scrollTo(0, 0); };
+const show = id => { ['home', 'form'].forEach(x => $(x).classList.toggle('hidden', x !== id)); $('back').classList.toggle('hidden', id !== 'form'); ['who', 'mark'].forEach(x => $(x).classList.toggle('hidden', id === 'form')); $('title').classList.toggle('hidden', id !== 'form'); window.scrollTo(0, 0); };
 const num = v => { const s = String(v).normalize('NFKC').replace(/[,、円¥\s]/g, ''); return s === '' ? 0 : /^\d{1,7}$/.test(s) ? Number(s) : NaN; };
 const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const jpDate = d => d.replace(/-/g, '/') + '(' + '日月火水木金土'[new Date(d + 'T00:00:00').getDay()] + ')'; // 2026/12/31(木)（管理表・メール・LINEと同じ書き方）
@@ -250,33 +256,30 @@ function drawHome(message) {
   $('toast').textContent = message || ''; $('toast').classList.toggle('hidden', !message);
   const by = {};
   D.entries.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => { const k = e.date.slice(0, 7); (by[k] = by[k] || []).push(e); });
-  $('list').innerHTML = Object.keys(by).map(k => `<div class="month"><span>${Number(k.slice(0, 4))}年${Number(k.slice(5))}月</span><span>合計 ${yen(by[k].reduce((s, e) => s + e.total, 0))}</span></div>` +
+  const months = Object.keys(by), was = new Set([...document.querySelectorAll('#list details[open]')].map(x => x.dataset.m)); // 前の月はたたむ。領収書がまだの入力・今送った入力がある月は開いておく
+  const todoIn = e => !isLocked(e) && (e.code === code || !!kept[e.code] || /class="none"/.test(receiptLine(e)));
+  const wrap = (k, i, head, body) => i ? `<details data-m="${k}"${was.has(k) || by[k].some(todoIn) ? ' open' : ''}><summary class="month">${head}</summary>${body}</details>` : `<div class="month">${head}</div>` + body;
+  $('list').innerHTML = '<h2>入力した経費</h2>' + (months.map((k, i) => wrap(k, i, `<span>${Number(k.slice(0, 4))}年${Number(k.slice(5))}月</span><span>合計 ${yen(by[k].reduce((s, e) => s + e.total, 0))}</span>`,
     by[k].map(e => e.none ? `<div class="entry"><div class="body"><span class="top"><span>${esc(e.label)}</span><span>経費なし</span></span><span class="sum">${jpDate(e.date)}</span></div>${isLocked(e) ? '' : `<div class="acts one"><button type="button" data-undo="${esc(e.code)}">「経費なし」を取り消す</button></div>`}</div>` : `<div class="entry"><button type="button" class="open" data-code="${esc(e.code)}"><span class="top"><span>${esc(e.label)}</span><b>${yen(e.total)}</b></span>
       <span class="sum">${jpDate(e.date)}　${itemLine(e)}</span>
       ${payLine(e)}<span class="foot">${receiptLine(e)}${kept[e.code] && !isLocked(e) ? `<span class="none">未送信の写真 ${kept[e.code].length}枚</span>` : ''}<span>${e.state === 'paid' ? '入金済み' : ''}</span></span></button>
-      <div class="acts"><button type="button" data-fix="${esc(e.code)}">${isLocked(e) ? '見る' : '直す'}</button><button type="button" data-copy="${esc(e.code)}">コピーして入力</button></div></div>`).join('')).join('') ||
-    '<p class="empty">まだ入力はありません。</p>';
+      <div class="acts"><button type="button" data-fix="${esc(e.code)}">${isLocked(e) ? '見る' : '直す'}</button><button type="button" data-copy="${esc(e.code)}">コピーして入力</button></div></div>`).join(''))).join('') ||
+    '<p class="empty">まだ入力はありません。</p>');
   const by1 = c => D.entries.find(e => e.code === c);
   document.querySelectorAll('.entry .open, .entry [data-fix]').forEach(b => { b.onclick = () => openEntry(b.dataset.code || b.dataset.fix); });
   document.querySelectorAll('.entry [data-copy]').forEach(b => { b.onclick = () => copyEntry(by1(b.dataset.copy)); });
   document.querySelectorAll('.entry [data-undo]').forEach(b => { b.onclick = () => undoNone(by1(b.dataset.undo), b); });
-  drawTodo(); drawSync(); $('title').textContent = '経費入力'; show('home');
+  drawTodo(); drawSync(); show('home');
 }
-/** 使った項目を、損益表と同じ大枠でまとめて：交通費（新幹線代・在来線代）、宿泊費 */
-function itemLine(e) {
-  const by = {}; D.items.filter(i => e.amounts[i.key]).forEach(i => { const c = i.category || short(i); (by[c] = by[c] || []).push(short(i)); });
-  return Object.keys(by).map(c => esc(c) + (by[c].some(t => t !== c) ? '（' + by[c].map(esc).join('・') + '）' : '')).join('、');
-}
-/** 払い方・立て替えの支払い予定を1行で */
-function payLine(e) {
-  const used = [...new Set(Object.keys(e.amounts).flatMap(k => { const all = (e.pays || {})[k] || e.pay, l = (e.lines || {})[k]; return l && l.length ? l.map(x => x.pay || all) : [all]; }).filter(p => p && p !== '立て替え'))];
-  const adv = !e.advance ? '' : `<span class="sum">立て替え ${yen(e.advance)}：${e.settled ? jpDate(e.settled) + ' 支払い済み' : e.due ? jpDate(e.due) + ' 支払い予定' : '支払日は納品完了後に決定'}</span>`;
-  return (used.length ? `<span class="sum">${esc(used.join('・'))}</span>` : '') + adv;
-}
+/** 使った項目：電車代・駐車場代・衣装代 */
+const itemLine = e => D.items.filter(i => e.amounts[i.key]).map(i => esc(short(i))).join('・');
+/** 立て替えの支払い予定（ほかの払い方は、開くと見える） */
+const payLine = e => !e.advance ? '' : `<span class="sum">立て替え ${yen(e.advance)}：${e.settled ? jpDate(e.settled) + ' 支払い済み' : e.due ? jpDate(e.due) + ' 支払い予定' : '支払日は納品完了後に決定'}</span>`;
+/** 領収書：付いている枚数と、まだのもの。理由のあるもの（電車・バスで出ない など）は、開くと見える */
 function receiptLine(e) {
   if (!e.photos.length && kept[e.code]) return '<span></span>';
-  const why = e.noReceipts || {}, no = Object.keys(why), later = no.filter(k => why[k] === LATER), none = no.filter(k => why[k] !== LATER && why[k] !== IN_OTHER);
-  return [e.photos.length ? '<span>領収書 ' + e.photos.length + '枚</span>' : '', later.length ? `<span class="none">領収書をあとで付ける（${esc(later.join('・'))}）</span>` : '', none.length ? `<span>領収書なし（${esc(none.join('・'))}）</span>` : ''].join('') || '<span class="none">領収書なし</span>';
+  const why = e.noReceipts || {}, no = Object.keys(why), later = no.filter(k => why[k] === LATER), name = k => { const i = D.items.find(x => x.key === k); return i ? short(i) : k; };
+  return [e.photos.length ? '<span>領収書 ' + e.photos.length + '枚</span>' : '', later.length ? `<span class="none">領収書がまだ（${esc(later.map(name).join('・'))}）</span>` : ''].join('') || (no.length ? '<span></span>' : '<span class="none">領収書なし</span>');
 }
 /** 入力がまだの撮影と、手持ちの現金 */
 function drawTodo() {
