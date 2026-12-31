@@ -424,8 +424,8 @@ const words = t => /楽曲/.test(t) ? ['1曲ずつ計算', 'もう1曲足す', '
 /** 入力欄を出す項目：押したものと、もう入っているもの（領収書の読み取り・前の入力） */
 const visible = i => !!shown[i.key] || rows[i.key].some(l => !blank(l)) || photosOf(i.key).length > 0;
 const photosOf = k => photos.filter(p => p.item === k);
-/** ボタンの短い名前 */
-const short = i => i.title === '在来線代' ? '電車' : i.title === '雑費' ? i.title : i.title.replace(/[費代]$/, '');
+/** ボタンの名前：項目名のまま（在来線代だけ、分かりやすく電車代） */
+const short = i => i.title === '在来線代' ? '電車代' : i.title;
 /** 「何に使いましたか？」のボタン。押すと入力欄を出す。もう一度押すと消す（入っていれば確かめる） */
 function drawWhat() {
   const groups = []; D.items.forEach(i => { const g = i.group || (i.category && i.category !== i.title ? i.category : 'その他'); const x = groups.find(y => y.g === g); x ? x.list.push(i) : groups.push({ g, list: [i] }); });
