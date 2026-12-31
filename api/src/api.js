@@ -629,7 +629,9 @@ async function slotsData(c) {
   return { title: String(c.getSetting('予約ページの見出し') || '打ち合わせの予約'), len, days: out, purposes: bookPurposes(c) };
 }
 
-const whenLine = (d, wd, s, e) => Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '） ' + s + '〜' + e;
+// 初回お打合せお申込みフォーム（結）の予約は、管理表_結のメール・LINEとそろえて「2027/01/20(水) 9:00〜10:00」。予約ページの予約は今までどおり
+const yuiWhen = (d, wd, s, e) => d.replace(/-/g, '/') + '(' + wd + ') ' + s.replace(/^0/, '') + '〜' + e.replace(/^0/, '');
+const whenLine = (d, wd, s, e, yui) => yui ? yuiWhen(d, wd, s, e) : Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '） ' + s + '〜' + e;
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 /**
@@ -727,10 +729,10 @@ async function bookMake(c, p, o) {
   const lineId = String(c.getSetting('結のLINE ID') || '').trim();
   const lineFoot = lineUrl ? '【公式LINEのご登録のお願い】\n今後のご案内は、主に結-yui-の公式LINEでお送りします。\n1. 下のURLからLINEを開き、「追加」を押す\n2. トークの入力欄に「LINEでのご案内を希望します（受付番号 …）」が入っています。消さずにそのまま\n3. 入力欄の右の送信ボタン（➤）を押す\n送信すると、すぐに「ご登録ありがとうございます」と返事が届きます。返事が届けば、ご登録は完了です。\n' + lineUrl + '\n' +
     '※うまく開かないときや、メッセージが消えてしまったときは、LINEで「' + lineId + '」を友だち追加し、「受付番号 ' + code + '」と送ってください。\n\n' : '';
-  const m = bookMail(name + ' 様\n\n' + lead + '\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end) + zoomPart +
+  const m = bookMail(name + ' 様\n\n' + lead + '\n\n' + what + '\n' + whenLine(p.date, wd, p.time, end, yui) + zoomPart +
     (yui ? '\n\nご予約の日時の変更・キャンセルは、こちらから手続きできます。' : '\n\nキャンセルする場合は、こちらから手続きできます。'),
     yui ? '予約の変更・キャンセル' : '予約をキャンセルする', cancelUrl, yui ? lineFoot + YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yui ? '#524146' : '#d93025');
-  const when = md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
+  const when = yui ? yuiWhen(p.date, wd, p.time, end) : md(p.date) + '(' + wd + ') ' + p.time + '〜' + end;
   // 件名：初回お打合せお申込みフォーム（結）は【結-yui-】で始める
   const subject = yui ? '【' + YUI_BRAND + '】' + (o.changed && o.changed.from ? 'ご予約の日時変更' : 'ご予約確定') + ' ' + what + ' ' + when
     : '【予約確定】' + what + ' ' + when;
@@ -1204,12 +1206,12 @@ async function bookCancel(c, p) {
   const viaYui = String(f.r.via || '') === 'yui' && yuiMailOn(c);
   const yuiData = { code: String(f.r.code) };
   // 用件を選ぶ前に入った予約には用件がない（そのときは日時だけ）。オンライン／オフラインを選ぶ前の予約は用件だけ
-  const when = md(x.date) + '(' + x.wd + ') ' + x.start + '〜' + x.end, what = bookWhat(x.purpose, x.meet);
+  const when = x.yui ? yuiWhen(x.date, x.wd, x.start, x.end) : md(x.date) + '(' + x.wd + ') ' + x.start + '〜' + x.end, what = bookWhat(x.purpose, x.meet);
   c.line('【予約キャンセル】' + (what ? what + '\n' : '') + when + '\n' + x.guest + '様がキャンセルしました');
   const email = f.r.email || (isEmail(f.r.contact) ? f.r.contact : '');
   if (email) {
     const yuiPage = String(f.r.via || '') === 'yui'; // 初回お打合せお申込みフォームの予約は、アンケートを書き直さずに日時だけ選び直せる
-    const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (what ? what + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end) +
+    const m = bookMail(x.guest + ' 様\n\n以下のご予約をキャンセルしました。\n\n' + (what ? what + '\n' : '') + whenLine(x.date, x.wd, x.start, x.end, x.yui) +
       '\n\n別の日時で予約する場合は、こちらからどうぞ。', '別の日時で予約する',
       yuiPage ? c.env.APP_URL + 'yui.html?t=' + encodeURIComponent(p.token) + '&c=' + String(f.r.code) : c.env.APP_URL + 'book.html?t=' + encodeURIComponent(p.token),
       yuiPage ? YUI_BRAND : String(c.getSetting('予約ページの見出し') || ''), yuiPage ? '#524146' : '#1a73e8');
@@ -1235,7 +1237,7 @@ async function yuiReschedule(c, p) {
   if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('新しい日時を選んでください');
   if (!x.cancelled && x.date === p.date && x.start === p.time) throw new AppError('いまのご予約と同じ日時です。別の日時を選んでください');
   const db = c.db, planId = Number(old.plan_id);
-  const from = x.cancelled ? '' : whenLine(x.date, x.wd, x.start, x.end);
+  const from = x.cancelled ? '' : yuiWhen(x.date, x.wd, x.start, x.end);
   const r = await bookMake(c, { token: p.token, date: p.date, time: p.time }, {
     name: String(old.guest), email: String(old.email || ''), phone: '', note: String(old.note || ''), purpose: String(old.purpose || ''),
     meet: 'オンライン', place: '', zoomLater: true, changed: { from },

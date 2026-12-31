@@ -511,7 +511,8 @@ function nameNoSpace(id) {
 $('email').addEventListener('change', showMailHint);
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => { if (errAt && errAt.contains(e.target)) clearFieldErr(); }));
 
-function fmtDay(d, wd) { return Number(d.slice(5, 7)) + '月' + Number(d.slice(8)) + '日（' + wd + '）'; }
+function fmtDay(d, wd) { return d.replace(/-/g, '/') + '(' + wd + ')'; } // 2026/12/31(木)（管理表・メール・LINEと同じ書き方）
+const hm = t => t.replace(/^0/, ''); // 日付と並べる時刻は 9:00
 function endOf(t) { const m = Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) + data.len; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
 
 // 選択肢（「その他」は自由記入）
@@ -645,7 +646,7 @@ function choose(b) {
   document.querySelectorAll('.slot').forEach(x => x.classList.toggle('on', x === b));
   const x = data.days.find(v => v.date === b.dataset.d);
   pick = { date: b.dataset.d, time: b.dataset.t };
-  const when = fmtDay(x.date, x.wd) + ' ' + pick.time + '〜' + endOf(pick.time);
+  const when = fmtDay(x.date, x.wd) + ' ' + hm(pick.time) + '〜' + hm(endOf(pick.time));
   $('picked').dataset.when = when;
   $('picked').textContent = '選んだ日時：' + when;
   $('picked').classList.remove('hidden');
@@ -660,7 +661,7 @@ function apply() {
     .then(r => {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
-      $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
+      $('done').innerHTML = `お申込みありがとうございます。<br>初回お打合せの予約が確定しました<b>${fmtDay(r.date, r.wd)} ${hm(r.start)}〜${hm(r.end)}</b>
         <p class="muted" style="margin:14px 0 0">確認メールを <span style="color:var(--text)">${esc(email)}</span> にお送りしました。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + lineBox(r.lineUrl, !s.surprise) + calLinks(r) + CLOSE_OK;
       window.scrollTo({ top: 0 });
       clearDraft();
@@ -720,7 +721,7 @@ let booking = null;
 function mErr(t) { $('mmsg').textContent = t; $('mmsg').className = 'msg err'; $('mmsg').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 function showBooking(x) {
   booking = x;
-  const when = fmtDay(x.date, x.wd) + ' ' + x.start + '〜' + x.end;
+  const when = fmtDay(x.date, x.wd) + ' ' + hm(x.start) + '〜' + hm(x.end);
   $('current').innerHTML = `<span class="muted">${esc(x.guest)} 様の初回お打合せのご予約</span><b>${esc(when)}</b>` +
     (x.cancelled ? '<span class="muted">このご予約はキャンセル済みです</span>' : '');
   $('mTitle').textContent = x.cancelled ? 'あらためて日時を選ぶ' : '新しい日時を選ぶ';
@@ -748,7 +749,7 @@ function doChange() {
   b.disabled = true; b.textContent = '変更しています…'; $('mmsg').className = 'msg';
   call('yuiReschedule', { token, code: booking.code, date: pick.date, time: pick.time }).then(r => {
     $('manage').classList.add('hidden'); $('done').classList.remove('hidden');
-    $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${r.start}〜${r.end}</b>
+    $('done').innerHTML = `${booking.cancelled ? '初回お打合せのご予約が確定しました' : '初回お打合せの日時を変更しました'}<b>${fmtDay(r.date, r.wd)} ${hm(r.start)}〜${hm(r.end)}</b>
       <p class="muted" style="margin:14px 0 0">確認メールをお送りします。ZoomのURLは、このあと別のメールでお送りします。<br>数分たっても届かないときは、迷惑メールのフォルダをご確認ください。</p>` + lineBox(r.lineUrl) + calLinks(r, !booking.cancelled) + CLOSE_OK;
     window.scrollTo({ top: 0 });
   }).catch(e => { b.disabled = false; b.textContent = label; mErr(e.message); if (/埋まって/.test(e.message)) { pick = null; $('picked').classList.add('hidden'); load(); } });

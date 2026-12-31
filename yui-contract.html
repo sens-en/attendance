@@ -616,7 +616,7 @@ function drawReview() {
       .concat(a.married ? [['ご入籍', '入籍済み']] : [])
       .concat(a.groomOld ? [['新郎様の旧姓', a.groomOld + '（' + a.groomOldKana + '）']] : [])
       .concat(a.brideOld ? [['新婦様の旧姓', a.brideOld + '（' + a.brideOldKana + '）']] : [])],
-    [2, '挙式について', [['挙式日', wd ? wd.getFullYear() + '年' + (wd.getMonth() + 1) + '月' + wd.getDate() + '日（' + '日月火水木金土'[wd.getDay()] + '）' : ''], ['挙式・披露宴 会場名', a.venue]]],
+    [2, '挙式について', [['挙式日', wd ? a.weddingDate.replace(/-/g, '/') + '(' + '日月火水木金土'[wd.getDay()] + ')' : ''], ['挙式・披露宴 会場名', a.venue]]],
     [3, 'ご連絡先', [['今後の主なご連絡窓口', a.contact], ['ご住所', '〒' + a.postal.replace(/^(\d{3})(\d{4})$/, '$1-$2') + ' ' + a.prefecture + a.address + (a.building ? ' ' + a.building : '')],
       ['携帯電話番号', a.phone], ['メールアドレス', a.email]]],
     [4, 'ご同意', [['撮影同意書・誓約書', '同意します（' + CONSENT_VERSION + '）'], ['プライバシーポリシー', '確認しました']]],
