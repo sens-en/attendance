@@ -274,6 +274,13 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   asked.length = 0; await callApi('yuiDeliveryCancel', sd()); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, name: '生い立ち' })); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, remove: 'X1' }));
   check('納品：取り消し・ムービーを足す・消す', asked.map(a => a.op).join() === 'deliveryCancel,deliveryMovie,deliveryMovie' && asked[1].data.name === '生い立ち' && asked[2].data.remove === 'X1' && /名前/.test(await cerr('yuiDeliveryMovie', Object.assign({}, au, { id: cid }))));
   reply = { ok: true, data: { error: 'このURLは、鈴木様に送ったものと同じです' } }; check('納品：管理表が書いた理由はそのまま見せる', /鈴木様/.test(await cerr('yuiDeliverySend', sd())));
+  { // 撮影表の「完成動画の送信」のURL（そのお客様だけ）
+    const os = nodeCrypto.createHmac('sha256', env.YUI_KEY).update('delivery:' + u + ':' + cid).digest('hex').slice(0, 32), oa = { u, only: cid, s: os }, keep = reply; reply = { ok: true, data: { staff: '片山', customers: [] } }; asked.length = 0;
+    await callApi('yuiDeliveryInfo', oa); await callApi('yuiDeliverySend', sd(oa));
+    check('納品：お客様だけのURLで開く・送る（管理IDも管理表に渡す）', asked.length === 2 && asked.every(a => a.data.only === cid && a.data.u === u)); asked.length = 0;
+    const ng = await Promise.all([cerr('yuiDeliveryInfo', { u, s: os }), cerr('yuiDeliveryInfo', { u, only: 'Y-209901-001', s: os }), cerr('yuiDeliveryInfo', { u, only: cid, s: xs }), cerr('yuiDeliverySend', sd(Object.assign({}, oa, { id: 'Y-209901-001' }))), cerr('yuiExpenseInfo', oa), cerr('yuiExpenseInfo', { u, s: os })]);
+    check('納品：お客様だけのURLは、ほかのお客様・経費入力・一覧には使えない', ng.every(e => /使えません/.test(e)) && asked.length === 0, ng.join('／')); reply = keep;
+  }
   reply = 'down'; check('納品：返事がなければ、送り直しを案内', /二重には届きません/.test(await cerr('yuiDeliverySend', sd())) && /読み込めません/.test(await cerr('yuiDeliveryInfo', au)));
   globalThis.fetch = f0;
 }

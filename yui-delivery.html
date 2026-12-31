@@ -71,13 +71,14 @@
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
 const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // 経費入力ページと同じ番号・署名
+const only = q.get('id') || ''; if (only) auth.only = only; // 撮影表の「完成動画の送信」から：そのお客様だけのURL（一覧は出さない）
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.toString(16).padStart(2, '0')).join('');
 const jp = d => { if (!d) return ''; const x = new Date(d + 'T00:00:00'); return (x.getMonth() + 1) + '/' + x.getDate() + '（' + '日月火水木金土'[x.getDay()] + '）'; };
 const jpFull = d => d ? d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1/$2/$3') : '';
 const GIGA = /^https?:\/\/([\w-]+\.)*(gigafile\.nu|xgf\.nu)(\/|$)/i;
-const DRAFT = 'yui-delivery-draft:' + auth.u;
+const DRAFT = 'yui-delivery-draft:' + auth.u + (only && ':' + only);
 
 let D = null, step = 'home', busy = false, findOpen = false, find = '';
 let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, known（サプライズが内緒でない：true／内緒：false／まだ：null）, sendId, sendKey }
@@ -92,6 +93,7 @@ async function call(fn, arg) {
   if (j.data && j.data.customers) D = j.data;
   return j.data;
 }
+const HOME = only ? 'お客様の画面に戻る' : '一覧に戻る';
 const cust = id => D.customers.find(c => c.id === id);
 const names = (c, keys) => c.movies.filter(m => keys.includes(m.key)).map(m => m.name).join('・');
 const picked = () => cust(F.id).movies.filter(m => F.movies.includes(m.key));
@@ -138,7 +140,7 @@ function drawHome() {
 function drawForm() {
   const c = cust(F.id), giga = GIGA.test(F.url.trim());
   const err = k => bad[k] ? `<p class="fieldErr">${esc(bad[k])}</p>` : '', box = k => 'class="q' + (bad[k] ? ' bad' : '') + '" id="q-' + k + '"';
-  let h = `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jpFull(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>`;
+  let h = (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jpFull(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>`;
   if (c.surprise) h += '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>';
   if (c.lastShoot && c.lastShoot >= D.today) h += `<div class="note">撮影がまだ終わっていません（最後の撮影日 ${esc(jp(c.lastShoot))}）。お客様が合っているか、確かめてください。</div>`;
   c.sends.forEach(s => { h += `<div class="q"><b>${esc(s.movies)}</b><br><span class="sub">${esc(when(s.at))} に${s.staff ? esc(s.staff) + 'さんが' : ''}送りました・お客様の確認待ち</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button></div>`; });
@@ -152,7 +154,7 @@ function drawForm() {
   if (askKnown()) {
     const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
     h += `<div ${box('known')}><span class="qt">お相手に内緒のムービーですか？</span>${opt(false, 'はい、内緒です')}${opt(true, 'いいえ、お二人とも知っています')}${err('known')}</div>`;
-    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。一覧に戻って「ほかのお客様を探す」から、名前で探してください。見つからなければ、管理者に知らせてください。</p></div>`;
+    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。${only ? '撮影表の、その管理IDの行から送ってください' : '一覧に戻って「ほかのお客様を探す」から、名前で探してください'}。見つからなければ、管理者に知らせてください。</p></div>`;
   }
   h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
     : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
@@ -184,11 +186,11 @@ function drawReview() {
 function drawSent() {
   const c = cust(sent.id), s = c && c.sends.find(x => x.sendId === sent.sendId);
   return `<div class="done">✓ ${esc(sent.label)}に送りました</div><div class="q"><b>${esc(sent.movies)}</b><br><span class="sub">${esc(sent.to)}</span><p class="help">お客様が答える前なら、取り消せます。</p>` +
-    (s ? `<button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button>` : '') + '</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
+    (s ? `<button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button>` : '') + '</div><button type="button" class="btn" data-do="home">' + HOME + '</button>';
 }
 function drawCancel() {
   const c = cust(cancel.id), s = c.sends.find(x => x.sendId === cancel.sendId);
-  if (!s) return '<div class="note">この送信は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
+  if (!s) return '<div class="note">この送信は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">' + HOME + '</button>';
   return `<div class="q"><span class="qt">この送信を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・グループLINEに、次のお知らせを送ります</p>` +
     `<p class="say">先ほどお送りした${esc(s.movies)}は、こちらの手違いでした。恐れ入りますが、ご確認はお待ちください。あらためてお送りいたします。</p></div>` +
     '<div class="warn">送ったURLは、お客様のLINEから消えません<p>別の方の動画を送ったときは、ギガファイル便でも削除してください。</p></div>' +
@@ -198,7 +200,7 @@ function draw() {
   if (!D) return;
   const f = document.activeElement, id = f && f.id, pos = id === 'find' ? f.selectionStart : null;
   $('who').textContent = D.staff + 'さん';
-  $('back').classList.toggle('hidden', step === 'home');
+  $('back').classList.toggle('hidden', step === 'home' || (only && step === 'form'));
   $('view').innerHTML = { home: drawHome, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
   if (id && $(id) && $(id) !== document.activeElement) { $(id).focus(); if (pos != null) $(id).setSelectionRange(pos, pos); }
 }
@@ -224,7 +226,7 @@ function validate() {
   return !first;
 }
 const DO = {
-  home: () => { F = R = sent = null; go('home'); },
+  home: () => { F = R = sent = null; only ? openForm(only) : go('home'); },
   find: () => { findOpen = true; draw(); $('find').focus(); },
   addOpen: () => { F.addOpen = true; draw(); $('addName').focus(); },
   addClose: () => { F.addOpen = false; draw(); },
@@ -242,7 +244,7 @@ const DO = {
     await call('yuiDeliverySend', body({ checked: R.checked === true, last: R.last === true, sameOk: R.sameOk === true, secretOk: R.secretOk === true }));
     sent = info; F = R = null; step = 'sent'; scrollTo(0, 0);
   }),
-  cancel: () => work(async () => { const c = cust(cancel.id); await call('yuiDeliveryCancel', { id: cancel.id, sendId: cancel.sendId }); F = R = sent = null; step = 'home'; scrollTo(0, 0); toast = c.label + 'への送信を取り消しました'; }),
+  cancel: () => work(async () => { const c = cust(cancel.id); await call('yuiDeliveryCancel', { id: cancel.id, sendId: cancel.sendId }); F = R = sent = null; step = 'home'; scrollTo(0, 0); if (only) openForm(only); toast = c.label + 'への送信を取り消しました'; }),
   back: () => { step === 'review' ? go('form') : step === 'cancel' ? go(sent ? 'sent' : 'form') : DO.home(); }
 };
 $('view').addEventListener('click', e => {
@@ -267,7 +269,7 @@ $('view').addEventListener('input', e => {
 });
 $('view').addEventListener('compositionend', e => { if (e.target.id === 'find') { find = e.target.value; draw(); } });
 $('back').addEventListener('click', () => { if (!busy) DO.back(); });
-call('yuiDeliveryInfo').then(() => { restore(); draw(); }, e => { $('view').innerHTML = ''; error(e.message); });
+call('yuiDeliveryInfo').then(() => { restore(); if (only && step === 'home') openForm(only); draw(); }, e => { $('view').innerHTML = ''; error(e.message); });
 // 開いたままにして戻ってきたら、一覧を新しくする
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && step === 'home' && !busy) call('yuiDeliveryInfo').then(draw, () => {}); });
 </script>

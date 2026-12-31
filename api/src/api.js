@@ -1024,8 +1024,8 @@ async function yuiExpenseStaff(c, p) {
   await yuiSigMatch(c, p, 'expense:' + u);
   return u;
 }
-async function yuiStaffAsk(c, p, op, data, ms) {
-  const u = await yuiExpenseStaff(c, p);
+async function yuiStaffAsk(c, p, op, data, ms, staff) {
+  const u = await (staff || yuiExpenseStaff)(c, p);
   try {
     const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(ms),
       body: JSON.stringify({ key: c.env.YUI_KEY, op, data: Object.assign({ u }, data), test: c.isTest }) });
@@ -1117,8 +1117,18 @@ async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelet
 
 /* ---------------- 動画の納品（結。スタッフ用。yui-delivery.html。URLの番号・署名は経費入力と同じ） ---------------- */
 // お客様のLINEへ送るのも、記録も、確かめるのも管理表（79_納品ページ.js）。ここは形だけを見て渡す。送信番号はページが決め、送り直しても二重に届かない
+// 撮影表の「完成動画の送信」のURL（only：管理ID）は、そのお客様に送ることだけができる。署名は「delivery:番号:管理ID」なので、経費入力ページやほかのお客様には使えない
+async function yuiDeliveryStaff(c, p) {
+  if (!(p || {}).only) return yuiExpenseStaff(c, p);
+  if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
+  const u = String(p.u || ''), only = String(p.only);
+  if (!/^[0-9a-f]{16}$/.test(u) || !/^[A-Z]-\d{6}-\d{3,}$/.test(only) || (p.id && p.id !== only)) throw new AppError('このURLは使えません。撮影表の「完成動画の送信」から、もう一度開いてください');
+  await yuiSigMatch(c, p, 'delivery:' + u + ':' + only);
+  return u;
+}
 async function yuiDeliveryAsk(c, p, op, data) {
-  const j = await yuiStaffAsk(c, p, op, data, op === 'deliveryInfo' ? 30000 : 90000);
+  if ((p || {}).only) data = Object.assign({ only: String(p.only) }, data);
+  const j = await yuiStaffAsk(c, p, op, data, op === 'deliveryInfo' ? 30000 : 90000, yuiDeliveryStaff);
   if (!j.ok) throw new AppError(op === 'deliveryInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : '終わったか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（お客様に二重には届きません）');
   if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
   return j.data;
