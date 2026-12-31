@@ -157,7 +157,7 @@
     <div class="note hidden" id="copied"></div>
     <div class="note hidden" id="invoiced">このお客様には、実費の請求書を作成済みです。直すと、管理者にお知らせが届きます。</div>
     <div class="note hidden" id="locked"></div>
-    <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select></div>
+    <div class="q" id="q-customer"><label class="qt" for="customer">お客様<span class="req">必須</span></label><select id="customer"></select><p class="help" id="whoHelp" style="margin:8px 0 0"></p></div>
     <div class="q" id="q-date"><label class="qt" for="date">使った日<span class="req">必須</span></label><div class="days"><input type="date" id="date"><button type="button" data-ago="0">今日</button><button type="button" data-ago="1">昨日</button></div><div class="shoots" id="shoots"></div></div>
     <div class="q" id="q-money"><span class="qt">何に使いましたか？<span class="req">必須</span></span><p class="help">使ったものを押すと、下に入力欄が出ます（いくつでも）。</p><div id="what"></div><div id="moneyHelp"><p class="help" id="readHelp">領収書を付けると、金額・内容・使った日を自動で入れます。送る前に、合っているか確かめてください。</p><p class="dropHint">領収書のファイルは、項目の上に置いても付けられます。</p><p class="help">領収書は全部で10枚まで。原本は、送ったあとも保管してください。</p><p class="help">往復や2件以上のときは「＋」で分けると、自動で合計します。</p></div><div class="money" id="money"></div><p class="autoNote hidden" id="autoNote">水色の欄は、領収書から自動で入れたものです。違っていたら直してください。</p></div>
     <div class="q hidden" id="q-pay"><span class="qt">支払い方法ごとの合計</span><div id="paySum"></div><p class="help" id="payNote"></p></div>
@@ -333,6 +333,8 @@ function customerOptions(list) {
   const opt = a => a.map(c => `<option value="${esc(c.id)}">${esc(c.label)}（${esc(c.id)}）</option>`).join('');
   return '<option value="">選んでください</option>' + (mine.length && rest.length ? `<optgroup label="担当のお客様">${opt(mine)}</optgroup><optgroup label="ほかのお客様">${opt(rest)}</optgroup>` : opt(mine.concat(rest)));
 }
+/** 選べるのは、自分の名前が入っているお客様だけ（管理表で決まる） */
+function drawWho() { $('whoHelp').textContent = D.customers.length ? '打合せ・撮影・申請の担当に、あなたの名前があるお客様だけが出ます。' : 'あなたが担当のお客様は、まだいません。管理者に、担当に名前を入れてもらってください。'; }
 /** 選んだお客様の撮影日を、使った日の候補に出す。済んだ撮影日が1つだけなら、空いている日付欄に入れる */
 function drawShoots(fill) {
   const c = D.customers.find(x => x.id === $('customer').value), dates = [...new Set(c && c.dates || [])].slice(0, 6), past = dates.filter(d => d <= dayAgo(0));
@@ -354,6 +356,7 @@ function openForm(e, copy, pre) {
   else if (!e && !copy) v = readDraft() || { id: q.get('id') || '', date: '', amounts: {}, detail: '' };
   code = e ? e.code : /^k[0-9a-f]{15}$/.test(v.code || '') ? v.code : 'k' + hex(16).slice(1); // 受付番号：送り直しても同じ番号なので二重にならない
   $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
+  drawWho();
   $('date').value = v.date; $('detail').value = v.detail;
   lastPay = payOf(v.pay); noRec = Object.fromEntries(Object.entries(v.noReceipts || {}).filter(x => NO_REC.includes(x[1])));
   rows = {}; opened = {}; shown = {}; (v.shown || []).forEach(k => { shown[k] = true; }); // 押しただけの項目も、書きかけに残す
@@ -758,7 +761,8 @@ function refresh() {
     else if (!cur && has(code)) { gen++; drawHome('前回の入力は届いていました'); }
     else if (!cur && items !== JSON.stringify(d.items) + d.read) openForm(null);
     else if (!cur) { const want = $('customer').value || (readDraft() || {}).id || q.get('id') || '', html = customerOptions(d.customers);
-      if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); } }
+      if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); }
+      drawWho(); }
     return true;
   }, e => {
     loadErr = e;
