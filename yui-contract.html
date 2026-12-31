@@ -209,6 +209,7 @@
       <div class="stepNo">Step 3</div>
       <h2 class="sec">ご連絡先</h2>
       <div class="q"><span class="qt" id="contactLabel">今後の主なご連絡窓口（代表者）<span class="req">必須</span></span>
+        <p class="help hidden" id="contactHelp">はじめのお申込みで、ご依頼の方としてお選びいただいた方を選んでいます。違う場合は直してください。</p>
         <div class="opts" role="radiogroup" aria-labelledby="contactLabel">
           <label class="opt"><input type="radio" name="contact" value="新郎様"><span>新郎様</span></label>
           <label class="opt"><input type="radio" name="contact" value="新婦様"><span>新婦様</span></label></div></div>
@@ -670,7 +671,7 @@ function restoreDraft() {
   try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { clearDraft(); return; }
   DRAFT.forEach(k => { if (d[k]) $(k).value = d[k]; });
-  document.querySelectorAll('input[name="contact"]').forEach(x => { x.checked = x.value === d.contact; });
+  if (d.contact) document.querySelectorAll('input[name="contact"]').forEach(x => { x.checked = x.value === d.contact; });
   $('married').checked = !!d.married; showOld();
   if (['groomSei', 'brideSei', 'venue', 'address', 'phone'].some(k => d[k])) {
     const n = document.createElement('p'); n.className = 'restored'; n.textContent = '前回の入力の途中から再開しています';
@@ -684,6 +685,7 @@ function load() {
     $('prefecture').innerHTML = '<option value="">選んでください</option>' + d.prefectures.map(p => `<option>${esc(p)}</option>`).join('');
     if (d.weddingDate) { $('weddingDate').value = d.weddingDate; $('wdHelp').textContent = 'お申込みのときの挙式予定日を入れています。決まった日と違う場合は直してください。'; }
     if (d.email) $('email').value = d.email;
+    if (d.contact) { document.querySelectorAll('input[name="contact"]').forEach(x => { x.checked = x.value === d.contact; }); $('contactHelp').classList.remove('hidden'); }
     $('already').classList.toggle('hidden', !d.submitted);
     restoreDraft(); // 事前入力より、途中まで入れた内容を優先
     $('formArea').classList.remove('hidden');

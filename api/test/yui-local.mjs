@@ -124,12 +124,13 @@ const cid = 'Y-202612-001';
 const csig = nodeCrypto.createHmac('sha256', env.YUI_KEY).update(cid).digest('hex').slice(0, 32); // 管理表と同じ作り方
 const asked = [];
 globalThis.fetch = async (url, o) => { const b = JSON.parse(o.body); asked.push(b);
-  const res = b.op === 'contractInfo' ? (b.data.id === cid ? { ok: true, data: { found: true, weddingDate: '2027-10-10', email: 'g@example.com', submitted: false } } : { ok: true, data: { found: false } }) : { ok: true, data: {} };
+  const res = b.op === 'contractInfo' ? (b.data.id === cid ? { ok: true, data: { found: true, weddingDate: '2027-10-10', email: 'g@example.com', contact: '新婦様', submitted: false } } : { ok: true, data: { found: false } }) : { ok: true, data: {} };
   return { status: 200, text: async () => JSON.stringify(res) }; };
 const cerr = async (fn, p) => { try { await callApi(fn, p); return ''; } catch (e) { return e.message; } };
 check('署名が違うURLは開けない（管理IDを書き換えても使えない）', /使えません/.test(await cerr('yuiContractInfo', { id: cid, s: csig.replace(/^./, csig[0] === 'a' ? 'b' : 'a') })) &&
   /使えません/.test(await cerr('yuiContractInfo', { id: 'Y-202612-002', s: csig })) && asked.length === 0);
 const ci = (await callApi('yuiContractInfo', { id: cid, s: csig })).out;
+check('ご契約フォーム：管理表が返した代表者（サプライズのご依頼の方）を渡す', ci.contact === '新婦様');
 check('開いたとき：管理表から挙式予定日・メールアドレスを読んで返す（都道府県の一覧つき）', ci.weddingDate === '2027-10-10' && ci.email === 'g@example.com' && ci.prefectures.length === 47 &&
   asked.length === 1 && asked[0].op === 'contractInfo' && asked[0].key === env.YUI_KEY && asked[0].data.id === cid, JSON.stringify(ci).slice(0, 200));
 const cans = (x) => Object.assign({ groomKanji: '山田 太郎', groomKana: 'ヤマダ タロウ', brideKanji: '佐藤 花子', brideKana: 'サトウ ハナコ', weddingDate: '2027-10-10', venue: 'ホテル結',
@@ -352,5 +353,10 @@ check('予約ページ（初回お打合せお申込みフォーム以外）の�
   const job = outbox('yui').slice(before).find(j => j.payload.op === 'apply');
   const bk = sqlite.prepare("SELECT note FROM bookings WHERE email = 'sp@example.com'").get();
   check('サプライズ：管理表へ surprise: true・予定のメモに【サプライズ・お相手に内緒】', job && job.payload.data.survey.surprise === true && /^【サプライズ・お相手に内緒】/.test(bk.note), JSON.stringify(bk));
+  const by = async (i, x) => { const n = outbox('yui').length; await callApi('yuiApply', { token: 'TOKEN123', date: sv.days[i].date, time: sv.days[i].slots[0], email: 'sp' + i + '@example.com', survey: Object.assign({}, survey, x) });
+    return outbox('yui').slice(n).find(j => j.payload.op === 'apply').payload.data.survey.surpriseBy; };
+  const got = [job.payload.data.survey.surpriseBy, await by(1, { surprise: true, surpriseBy: '新郎様' }), await by(2, { surprise: true, surpriseBy: '=X' }), await by(3, { surprise: false, surpriseBy: '新郎様' })];
+  check('サプライズ：ご依頼の方を渡す（前のページは空で受け付ける・決まった2つ以外とサプライズでないときは空）', got.join('/') === '/新郎様//', got.join('/'));
+  check('予定のメモにもご依頼の方', /^【サプライズ・お相手に内緒】ご依頼は新郎様 \//.test(sqlite.prepare("SELECT note FROM bookings WHERE email = 'sp1@example.com'").get().note));
 }
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功');

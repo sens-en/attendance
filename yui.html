@@ -190,7 +190,12 @@
         <input type="date" id="weddingDate"></div>
       <div class="q"><span class="qt" id="surpriseLabel">サプライズでのご依頼</span>
         <p class="help">お相手には内緒で準備されたい場合は、チェックしてください。お相手の方には、結からご連絡いたしません。</p>
-        <label class="opt"><input type="checkbox" id="surprise"><span>お相手には内緒のサプライズでのご依頼です</span></label></div>
+        <label class="opt"><input type="checkbox" id="surprise"><span>お相手には内緒のサプライズでのご依頼です</span></label>
+        <div id="surpriseByBox" class="hidden" style="margin-top:16px"><span class="qt" id="surpriseByLabel">ご依頼くださるのはどちらですか？<span class="req">必須</span></span>
+          <p class="help">今後のご連絡は、ご依頼くださる方にだけお送りします。</p>
+          <div class="opts" role="radiogroup" aria-labelledby="surpriseByLabel">
+            <label class="opt"><input type="radio" name="surpriseBy" value="新郎様"><span>新郎様</span></label>
+            <label class="opt"><input type="radio" name="surpriseBy" value="新婦様"><span>新婦様</span></label></div></div></div>
     </section>
 
     <section class="step hidden" data-step="2">
@@ -554,8 +559,11 @@ function go(n) {
 function survey() {
   const v = id => $(id).value.trim();
   return { groom: noSpace(v('groom')), bride: noSpace(v('bride')), account: v('account'), weddingDate: $('weddingDate').value,
-    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked, surprise: $('surprise').checked };
+    menus: picked('menus'), image: picked('image')[0] || '', source: picked('source')[0] || '', consult: $('consult').value.trim(), agree: $('agree').checked, surprise: $('surprise').checked, surpriseBy: surpriseBy() };
 }
+// サプライズのときだけ、ご依頼の方（新郎様・新婦様）を聞く。ご契約お申込みフォームの代表者に最初から選んでおく
+function surpriseBy() { const c = document.querySelector('input[name="surpriseBy"]:checked'); return $('surprise').checked && c ? c.value : ''; }
+function showSurpriseBy() { $('surpriseByBox').classList.toggle('hidden', !$('surprise').checked); }
 function checkStep(n) {
   errId = '';
   const s = survey();
@@ -563,6 +571,7 @@ function checkStep(n) {
     if (!s.groom) return bad('groom', '新郎様のお名前を入れてください');
     if (!s.bride) return bad('bride', '新婦様のお名前を入れてください');
     if (!s.weddingDate) return bad('weddingDate', '挙式予定日を入れてください');
+    if (s.surprise && !s.surpriseBy) return bad('surpriseByBox', 'ご依頼くださる方を選んでください');
   }
   if (n === 2) {
     if (!s.menus.length) return bad('menus', 'ご検討中のメニューを選んでください');
@@ -670,7 +679,7 @@ function drawConfirm() {
   $('confirmBox').innerHTML = '<p class="ct">この内容で申し込みます</p><dl>' +
     '<dt>初回お打合せの日時</dt>' + (when ? `<dd>${esc(when)}</dd>` : '<dd class="none">まだ選ばれていません</dd>') +
     '<dt>メールアドレス</dt>' + (email ? `<dd>${esc(email)}</dd>` : '<dd class="none">まだ入力されていません</dd>') +
-    ($('surprise').checked ? '<dt>ご依頼</dt><dd>サプライズ（お相手には内緒）</dd>' : '') +
+    ($('surprise').checked ? '<dt>ご依頼</dt><dd>サプライズ（お相手には内緒）' + (surpriseBy() ? '<br>ご依頼の方：' + surpriseBy() : '') + '</dd>' : '') +
     '</dl><p class="note2">※ このメールアドレスに、予約確定とZoomのご案内をお送りします。お間違いがないかご確認ください。</p>';
 }
 
@@ -681,7 +690,7 @@ function saveDraft() {
     const v = id => $(id).value;
     const box = name => ({ on: [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(x => x.value), other: $(name + 'Other') ? $(name + 'Other').value : '' });
     localStorage.setItem(SAVE_KEY, JSON.stringify({ at: Date.now(), groom: v('groom'), bride: v('bride'), account: v('account'), weddingDate: v('weddingDate'),
-      menus: box('menus'), image: box('image'), source: box('source'), consult: v('consult'), email: v('email'), surprise: $('surprise').checked }));
+      menus: box('menus'), image: box('image'), source: box('source'), consult: v('consult'), email: v('email'), surprise: $('surprise').checked, surpriseBy: surpriseBy() }));
   } catch (e) {}
 }
 function restoreDraft() {
@@ -690,6 +699,8 @@ function restoreDraft() {
   if (!d || Date.now() - d.at > SAVE_DAYS * 864e5) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} return; }
   ['groom', 'bride', 'account', 'weddingDate', 'consult', 'email'].forEach(k => { if (d[k]) $(k).value = d[k]; });
   $('surprise').checked = d.surprise === true;
+  document.querySelectorAll('input[name="surpriseBy"]').forEach(x => { x.checked = x.value === d.surpriseBy; });
+  showSurpriseBy();
   ['menus', 'image', 'source'].forEach(name => {
     const b = d[name] || {};
     document.querySelectorAll(`input[name="${name}"]`).forEach(x => { x.checked = (b.on || []).indexOf(x.value) >= 0; });
@@ -701,6 +712,7 @@ function restoreDraft() {
     $('steps').after(n);
   }
 }
+$('surprise').addEventListener('change', showSurpriseBy);
 function clearDraft() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
 // 予約の変更・キャンセル（確認メール・キャンセルのメールのURLで開いたとき）。アンケートは書き直さず、日時だけ選び直す

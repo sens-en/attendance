@@ -774,6 +774,8 @@ async function yuiSlots(c, token) {
   return Object.assign(d, { choices: YUI_CHOICES });
 }
 
+const YUI_CONTACTS = ['新郎様', '新婦様'];
+
 /** 申込み: 予約を入れてから、回答を管理表へ送る（埋まっていたら何も保存しない） */
 async function yuiApply(c, p) {
   p = p || {};
@@ -795,10 +797,11 @@ async function yuiApply(c, p) {
   if (!email) throw new AppError('メールアドレスを入れてください（予約の確認とZoomのご案内をお送りします）');
   if (!isEmail(email)) throw new AppError('メールアドレスの形が正しくありません');
   if (!YMD.test(p.date || '') || !/^\d{2}:\d{2}$/.test(p.time || '')) throw new AppError('打ち合わせの日時を選んでください');
-  const survey = { groom, bride, account: t(s.account, 100), weddingDate, menus, image: t(s.image, 60), source, consult: t(s.consult, 1000), agree: true, surprise: s.surprise === true };
+  const survey = { groom, bride, account: t(s.account, 100), weddingDate, menus, image: t(s.image, 60), source, consult: t(s.consult, 1000), agree: true, surprise: s.surprise === true,
+    surpriseBy: s.surprise === true && YUI_CONTACTS.includes(s.surpriseBy) ? s.surpriseBy : '' }; // ご依頼の方。前から開いていたページは送ってこないので、空でも受け付ける
   const purpose = t(c.getSetting('申し込みページの用件'), 40) || '結 無料相談';
   // 予定・LINE・カレンダーに出すメモ（お名前以外の要点）
-  const note = ((survey.surprise ? '【サプライズ・お相手に内緒】' : '') + '挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
+  const note = ((survey.surprise ? '【サプライズ・お相手に内緒】' + (survey.surpriseBy ? 'ご依頼は' + survey.surpriseBy + ' / ' : '') : '') + '挙式 ' + weddingDate + ' / ' + menus.join('・') + (survey.account ? ' / ' + survey.account : '')).slice(0, 300);
   const r = await bookMake(c, p, { name: groom + '・' + bride, email, phone: '', note, purpose, meet: 'オンライン', place: '', zoomLater: true });
   c.job('yui', { op: 'apply', dry: c.isTest, data: { code: r.code, date: p.date, time: p.time, end: r.end, createdAt: c.now, email, survey, mail: r.mail } });
   const { code, ...out } = r;
@@ -915,7 +918,7 @@ async function yuiContractInfo(c, p) {
   const id = await yuiContractCheck(c, p);
   const d = await yuiAsk(c, 'contractInfo', { id });
   if (!d.found) throw new AppError('お申込みの情報が見つかりません。お手数ですが、結までご連絡ください');
-  return { id, weddingDate: YMD.test(d.weddingDate || '') ? d.weddingDate : '', email: isEmail(d.email || '') ? d.email : '', submitted: !!d.submitted, prefectures: YUI_PREFECTURES };
+  return { id, weddingDate: YMD.test(d.weddingDate || '') ? d.weddingDate : '', email: isEmail(d.email || '') ? d.email : '', contact: YUI_CONTACTS.includes(d.contact) ? d.contact : '', submitted: !!d.submitted, prefectures: YUI_PREFECTURES };
 }
 
 /** 送信：中身を確かめて、管理表へ送る仕事を入れる */
