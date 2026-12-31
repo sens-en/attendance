@@ -210,6 +210,11 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   check('経費：ない支払い方法は送らない', /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '' }))) && /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: 'x' } }))) && asked.length === 0);
   await callApi('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: '立て替え', 新幹線代: '会社のカード', ない項目: 'x' }, noReceipt: 'なくした' }));
   check('経費：支払い方法・領収書がない理由も送る', JSON.stringify([asked[0].data.entry.pay, asked[0].data.entry.pays, asked[0].data.entry.noReceipt]) === JSON.stringify(['会社のカード', { 雑費: '立て替え' }, 'なくした']), JSON.stringify(asked[0]));
+  asked.length = 0;
+  const lp = w => pv({ amounts: { 雑費: 300 }, pay: '会社のカード', pays: {}, lines: { 雑費: [{ memo: '電池', amount: 100, pay: '会社のカード' }, { memo: '紙', amount: 200, pay: w }] } });
+  check('経費：1件ごとの支払い方法も、ないものは送らない', /支払い方法/.test(await cerr('yuiExpenseSave', lp('x'))) && asked.length === 0);
+  await callApi('yuiExpenseSave', lp('渡された現金'));
+  check('経費：1件ごとの支払い方法を送る（ふだんと同じなら付けない）', JSON.stringify(asked[0].data.entry.lines) === JSON.stringify({ 雑費: [{ memo: '電池', amount: 100, round: false }, { memo: '紙', amount: 200, round: false, pay: '渡された現金' }] }), JSON.stringify(asked[0]));
   asked.length = 0; await callApi('yuiExpenseSave', sv({ entry: { id: cid, date: '2027-04-10', none: true, amounts: { 雑費: 5 } } }));
   check('経費：「経費なし」は金額を送らない', JSON.stringify(asked[0].data.entry) === JSON.stringify({ id: cid, date: '2027-04-10', none: true }) && /お客様/.test(await cerr('yuiExpenseSave', sv({ entry: { none: true, date: '2027-04-10' } }))));
   asked.length = 1;

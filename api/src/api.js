@@ -1059,6 +1059,7 @@ async function yuiExpenseSave(c, p) {
   for (const [k, v] of Object.entries(e.lines || {}).slice(0, 30)) {
     const l = (Array.isArray(v) ? v : []).slice(0, 30).map(x => ({ memo: String((x || {}).memo || '').replace(/\s+/g, ' ').trim().slice(0, 60), amount: (x || {}).amount, round: (x || {}).round === true }));
     if (!l.length || l.some(x => !Number.isInteger(x.amount) || x.amount <= 0) || l.reduce((a, x) => a + x.amount * (x.round ? 2 : 1), 0) !== amounts[k.slice(0, 40)]) throw new AppError('金額の計算が合いません。ページを読み込み直してから、もう一度お試しください');
+    l.forEach((x, i) => { const w = (v[i] || {}).pay; if (w === undefined || w === '' || w === e.pay) return; if (!YUI_EXPENSE_PAYS.includes(w)) throw new AppError('支払い方法を選んでください'); x.pay = w; }); // ふだんと違う払い方の1件だけ
     lines[k.slice(0, 40)] = l;
   }
   const detail = String(e.detail == null ? '' : e.detail).trim().slice(0, 1000);

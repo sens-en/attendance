@@ -107,7 +107,8 @@
   .choice button[disabled] { opacity:1; } .choice button[disabled]:not(.on) { display:none; }
   #noRec .help { margin:12px 0 8px; } #payNote { margin:10px 0 0; } #payNote:empty { display:none; } #payNote b { color:var(--text); font-variant-numeric:tabular-nums; } #payNote .warn { display:block; color:var(--accent); font-weight:700; }
   .link { font-size:14px; text-decoration:underline; text-underline-offset:4px; color:var(--main); background:none; border:0; padding:0; min-height:44px; }
-  .payRow { display:grid; grid-template-columns:minmax(0,1fr) 172px; gap:8px; align-items:center; margin-top:8px; font-size:15px; font-weight:600; } .payRow small { display:block; font-size:14px; font-weight:400; color:var(--sub); font-variant-numeric:tabular-nums; } .payRow select { font-size:16px; }
+  .payRow { display:grid; grid-template-columns:minmax(0,1fr) 172px; gap:8px; align-items:center; margin-top:8px; font-size:15px; font-weight:600; } .payRow small { display:block; font-size:14px; font-weight:400; color:var(--sub); font-variant-numeric:tabular-nums; } .payRow select { font-size:16px; } .payRow label { min-width:0; overflow-wrap:anywhere; }
+  .payGrp { margin:14px 0 0; font-size:15px; font-weight:700; } .payRow.in { margin-left:4px; padding-left:10px; border-left:3px solid var(--line); } .payRow.diff select { background-color:var(--tint); border-color:var(--main); font-weight:700; }
   .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
   .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
   .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
@@ -187,7 +188,7 @@ const seen = {}; // 見た・送った写真（番号 → 画像）。同じ写�
 let options = ''; // 今出しているお客様の選択肢
 const PAYS = ['会社のカード', '渡された現金', '立て替え']; // 管理表と同じ言葉
 const NO_REC = ['電車・バスで出ない', 'なくした', 'あとで付ける'];
-let pay = '', pays = {}, payOpen = false, noRec = ''; // pays：全体と違う項目だけ
+let pay = '', payOpen = false, noRec = ''; // 全体と違う支払い方法は、rows の1件ごとに持つ（l.pay）
 const isLocked = e => !!e && (e.state === 'paid' || !!e.settled); // お客様の入金・立て替えの支払いが済んだ入力は直せない
 let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = false;
 
@@ -261,7 +262,7 @@ function itemLine(e) {
 }
 /** 払い方・立て替えの支払い予定を1行で */
 function payLine(e) {
-  const used = [...new Set(Object.keys(e.amounts).map(k => (e.pays || {})[k] || e.pay).filter(p => p && p !== '立て替え'))];
+  const used = [...new Set(Object.keys(e.amounts).flatMap(k => { const all = (e.pays || {})[k] || e.pay, l = (e.lines || {})[k]; return l && l.length ? l.map(x => x.pay || all) : [all]; }).filter(p => p && p !== '立て替え'))];
   const adv = !e.advance ? '' : `<span class="sum">立て替え ${yen(e.advance)}：${e.settled ? jpDate(e.settled) + ' 支払い済み' : e.due ? jpDate(e.due) + ' 支払い予定' : '支払日は納品完了後に決定'}</span>`;
   return (used.length ? `<span class="sum">${esc(used.join('・'))}</span>` : '') + adv;
 }
@@ -346,9 +347,10 @@ function openForm(e, copy, pre) {
   code = e ? e.code : /^k[0-9a-f]{15}$/.test(v.code || '') ? v.code : 'k' + hex(16).slice(1); // 受付番号：送り直しても同じ番号なので二重にならない
   $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
   $('date').value = v.date; $('detail').value = v.detail;
-  pay = PAYS.includes(v.pay) ? v.pay : ''; pays = Object.assign({}, v.pays); payOpen = Object.keys(pays).length > 0; noRec = NO_REC.includes(v.noReceipt) ? v.noReceipt : '';
+  pay = PAYS.includes(v.pay) ? v.pay : ''; noRec = NO_REC.includes(v.noReceipt) ? v.noReceipt : '';
   rows = {}; opened = {};
-  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false }]; });
+  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pay: payOf(x.pay || (v.pays || {})[i.key]), pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false, pay: payOf((v.pays || {})[i.key]) }]; });
+  payOpen = Object.values(rows).some(r => r.some(l => l.pay));
   const wait = kept[code] && !locked ? kept[code].slice() : []; // まだ送っていない写真を戻し、読み取った金額とつなぎ直す
   wait.forEach(p => { if (p.read && p.read !== 'wait') p.read.items.forEach((l, n) => { l.done = !!(l.line || l.done); l.line = null; Object.values(rows).forEach(r => r.forEach(x => { if (x.pk === p.key && x.pn === n) { x.p = p; l.line = x; } })); }); });
   photos = (e ? e.photos.map(p => ({ id: p.id, src: seen[p.id] || '' })) : []).concat(wait);
@@ -377,18 +379,19 @@ const split = k => opened[k] || rows[k].length > 1 || rows[k].some(l => l.round 
 /** 分けて入れた区間・読み取った内容 → 内訳の文 */
 const lineText = () => [...new Set(D.items.flatMap(i => rows[i.key]).filter(l => l.memo.trim() && lineSum(l)).map(l => l.memo.trim() + (l.round && !/往復/.test(l.memo) ? ' 往復' : '')))].join('／').slice(0, 1000);
 function values() {
-  const amounts = {}, lines = {}; let bad = '';
+  const amounts = {}, lines = {}, by = {}, pays = {}; let bad = '';
   D.items.forEach(i => {
     const l = rows[i.key], n = itemSum(i.key);
     if (l.some(x => isNaN(num(x.amount)))) bad = bad || i.title + 'は、数字だけで入れてください';
     else if (l.some(x => x.memo.trim() && !num(x.amount))) bad = bad || i.title + 'に、金額が空のところがあります';
     if (!n) return;
     amounts[i.key] = n;
-    const used = l.filter(lineSum).map(x => ({ memo: x.memo.trim(), amount: num(x.amount), round: !!x.round }));
+    const how = [...new Set(l.filter(lineSum).map(x => x.pay || pay))], mixed = how.length > 1; // 項目の中で払い方が分かれているときだけ、1件ごとに送る
+    if (!mixed && how[0] !== pay) pays[i.key] = how[0];
+    const used = l.filter(lineSum).map(x => { by[x.pay || pay] = (by[x.pay || pay] || 0) + lineSum(x); return Object.assign({ memo: x.memo.trim(), amount: num(x.amount), round: !!x.round }, mixed && x.pay && x.pay !== pay ? { pay: x.pay } : null); });
     if (used.length > 1 || used[0].memo || used[0].round) lines[i.key] = used;
   });
-  const by = { }; Object.keys(amounts).forEach(k => { const m = pays[k] || pay; by[m] = (by[m] || 0) + amounts[k]; });
-  return { by, pay, pays: Object.fromEntries(Object.keys(amounts).filter(k => pays[k] && pays[k] !== pay).map(k => [k, pays[k]])), noReceipt: photos.length ? '' : noRec, id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
+  return { by, pay, pays, noReceipt: photos.length ? '' : noRec, id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
 const words = t => /高速|駐車|ガソリン/.test(t) ? ['区間ごと・1件ずつ計算', '次の区間・1件を足す', '区間・内容', '練馬〜軽井沢、駐車場', true]
@@ -412,7 +415,7 @@ function drawMoney() {
       (w[4] || x.round ? `<label class="rt"><input type="checkbox" data-k="${k}" data-n="${n}" data-f="round"${x.round ? ' checked' : ''}>往復</label>` : '<span></span>') + `<span></span><span class="calc" id="c-${k}-${n}"></span></div>`).join('') + more(w[1]) + '</div>';
   }).join('');
   document.querySelectorAll('#money [data-more]').forEach(b => { b.onclick = () => {
-    const k = b.dataset.more; if (split(k)) rows[k].push({ memo: '', amount: '', round: false }); opened[k] = true; // 1回目は今の金額を1つ目にする
+    const k = b.dataset.more; if (split(k)) rows[k].push({ memo: '', amount: '', round: false, pay: rows[k].at(-1).pay }); opened[k] = true; // 1回目は今の金額を1つ目にする
     changed(); $('t-' + k + '-' + (rows[k].length - 1)).focus();
   }; });
   document.querySelectorAll('#money [data-del]').forEach(b => { b.onclick = () => {
@@ -433,14 +436,16 @@ function total() {
   document.querySelectorAll('#money [data-cat]').forEach(b => { b.textContent = yen(D.items.filter(i => i.category === b.dataset.cat).reduce((a, i) => a + itemSum(i.key), 0)); });
   const v = values(); $('total').textContent = yen(v.total); drawPay(v);
 }
-/** 支払い方法。1つ選べば全部に付き、違う項目だけ変えられる */
+/** 支払い方法。1つ選べば全部に付き、違うものだけ1件ごとに変えられる */
+const payOf = p => PAYS.includes(p) ? p : '';
 function drawPay(v) {
-  const locked = isLocked(cur), used = D.items.filter(i => v.amounts[i.key]);
+  const locked = isLocked(cur), used = D.items.flatMap(i => rows[i.key].map((l, n) => ({ i, l, n })).filter(x => lineSum(x.l)));
   $('pay').innerHTML = PAYS.map(p => `<button type="button" data-pay="${p}" class="${pay === p ? 'on' : ''}" aria-pressed="${pay === p}"${locked ? ' disabled' : ''}>${p}</button>`).join('') + (locked && !pay ? '<span>記録なし</span>' : '');
   document.querySelectorAll('#pay button').forEach(b => { b.onclick = () => { pay = b.dataset.pay; if (errAt === $('q-pay')) clearErr(); total(); keepDraft(); document.querySelector(`#pay [data-pay="${pay}"]`).focus(); }; });
   const f = document.activeElement, id = f && $('payEach').contains(f) ? f.id : '', open = payOpen && used.length > 0;
-  $('payEach').innerHTML = !pay || (used.length < 2 && !open) ? '' : !open ? (locked ? '' : '<button type="button" class="link" id="payMore">項目ごとに変える</button>')
-    : used.map(i => { const now = pays[i.key] || pay; return `<div class="payRow"><label for="p-${esc(i.key)}">${esc(i.title)}<small>${yen(v.amounts[i.key])}</small></label><select id="p-${esc(i.key)}" data-payof="${esc(i.key)}"${locked ? ' disabled' : ''}>${PAYS.map(p => `<option value="${p}"${p === now ? ' selected' : ''}>${p}</option>`).join('')}</select></div>`; }).join('');
+  $('payEach').innerHTML = !pay || (used.length < 2 && !open) ? '' : !open ? (locked ? '' : '<button type="button" class="link" id="payMore">1件ごとに変える</button>')
+    : used.map(({ i, l, n }, at) => { const now = l.pay || pay, many = used.filter(x => x.i === i).length > 1, pid = 'p-' + esc(i.key) + (n ? '-' + n : ''), name = many ? l.memo.trim() || (n + 1) + '件目' : i.title;
+      return (many && (used[at - 1] || {}).i !== i ? `<p class="payGrp">${esc(i.title)}</p>` : '') + `<div class="payRow${many ? ' in' : ''}${now !== pay ? ' diff' : ''}"><label for="${pid}">${esc(name)}<small>${yen(lineSum(l))}${l.round ? '（往復）' : ''}</small></label><select id="${pid}"${many ? ` aria-label="${esc(i.title)} ${esc(name)}の支払い方法"` : ''} data-payof="${esc(i.key)}" data-n="${n}"${locked ? ' disabled' : ''}>${PAYS.map(p => `<option value="${p}"${p === now ? ' selected' : ''}>${p}</option>`).join('')}</select></div>`; }).join('');
   if ($('payMore')) $('payMore').onclick = () => { payOpen = true; total(); const x = document.querySelector('#payEach select'); if (x) x.focus(); };
   if (id && $(id)) $(id).focus();
   const cash = v.by['渡された現金'] || 0, adv = v.by['立て替え'] || 0, left = D.cash ? D.cash.left + (cur && cur.cash || 0) - cash : 0;
@@ -623,16 +628,16 @@ async function removeEntry() {
 $('form').addEventListener('input', e => {
   if (errAt && errAt.contains(e.target)) clearErr();
   undup();
-  if (e.target.dataset.payof) { pays[e.target.dataset.payof] = e.target.value; total(); keepDraft(); return; }
+  if (e.target.dataset.payof) { const w = e.target.value; rows[e.target.dataset.payof][e.target.dataset.n].pay = w === pay ? '' : w; total(); keepDraft(); return; }
   const t = e.target, x = t.dataset.f && rows[t.dataset.k][t.dataset.n];
   if (x) { x[t.dataset.f] = t.dataset.f === 'round' ? t.checked : t.value; x.hand = true; fillDetail(); } // 手で直した金額は、もう自動では変えない
   else { auto[t.id] = false; if (t.id === 'customer') drawShoots(!cur); else if (t.id === 'date') drawShoots(); }
   if (e.target.id !== 'file') { drawAuto(); drawReads(); }
   total(); keepDraft();
 });
-const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
+const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pay: l.pay, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
 function keepDraft() {
-  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay, pays, noReceipt: noRec })); } catch (x) {} }
+  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay, pays: v.pays, noReceipt: noRec })); } catch (x) {} }
 }
 document.querySelectorAll('.days button').forEach(b => { b.onclick = () => setDate(dayAgo(b.dataset.ago)); });
 // パソコン：ファイルを画面に置いて付ける（置く場所を外しても、ブラウザがファイルを開いてしまわないように全体で受ける）
