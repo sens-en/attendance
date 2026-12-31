@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
-<title>動画の納品</title>
+<title>完成動画の送信</title>
 <style>
   /* スタッフ用の仕事の画面（経費入力ページと同じ見た目）。間違えて送らないことを優先する */
   :root { --bg:#f1f3f5; --card:#fff; --text:#1c2126; --sub:#4d5761; --line:#d3d8dd; --box:#8b95a0; --main:#1a56c4; --tint:#e8f0fe; --accent:#c4161c; --ok:#1b7a3d; }
@@ -62,7 +62,7 @@
 </style>
 </head>
 <body>
-<header><div class="bar"><button type="button" class="back hidden" id="back">‹ 戻る</button><h1>動画の納品</h1><p class="who" id="who"></p></div></header>
+<header><div class="bar"><button type="button" class="back hidden" id="back">‹ 戻る</button><h1>完成動画の送信</h1><p class="who" id="who"></p></div></header>
 <main>
   <div class="msg" id="msg" role="alert"></div>
   <div id="view"><p class="empty">読み込んでいます…</p></div>
@@ -126,7 +126,7 @@ const dis = ok => ok && !busy ? '' : ' disabled';
 
 function drawHome() {
   const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(jpFull(c.wedding) || '未定')}・${esc(c.id)}</span>` +
-    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">納品するムービーがまだ書かれていません</span><b></b>'}</span></button>`;
+    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">送るムービーがまだ書かれていません</span><b></b>'}</span></button>`;
   const mine = D.customers.filter(c => c.mine), other = D.customers.filter(c => !c.mine);
   const k = find.normalize('NFKC').replace(/\s/g, '').toLowerCase();
   const hit = other.filter(c => (c.label + c.id).normalize('NFKC').replace(/\s/g, '').toLowerCase().includes(k));
@@ -141,10 +141,10 @@ function drawForm() {
   let h = `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jpFull(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>`;
   if (c.surprise) h += '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>';
   if (c.lastShoot && c.lastShoot >= D.today) h += `<div class="note">撮影がまだ終わっていません（最後の撮影日 ${esc(jp(c.lastShoot))}）。お客様が合っているか、確かめてください。</div>`;
-  c.sends.forEach(s => { h += `<div class="q"><b>${esc(s.movies)}</b><br><span class="sub">${esc(when(s.at))} に${s.staff ? esc(s.staff) + 'さんが' : ''}送りました・お客様の確認待ち</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この納品を取り消す</button></div>`; });
+  c.sends.forEach(s => { h += `<div class="q"><b>${esc(s.movies)}</b><br><span class="sub">${esc(when(s.at))} に${s.staff ? esc(s.staff) + 'さんが' : ''}送りました・お客様の確認待ち</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button></div>`; });
   h += `<div ${box('movies')}><span class="qt">どのムービーですか？</span>` + c.movies.map(m => {
     const on = F.movies.includes(m.key), again = m.state !== 'none';
-    return `<div class="row"><button type="button" class="pick" role="checkbox" aria-checked="${on}" data-movie="${esc(m.key)}"><span>${esc(m.name)}<small class="${m.state === 'fix' ? 'r' : ''}">${again ? esc(stateOf(m)) + '・送ると修正版になります' : 'はじめての納品'}</small></span></button>` +
+    return `<div class="row"><button type="button" class="pick" role="checkbox" aria-checked="${on}" data-movie="${esc(m.key)}"><span>${esc(m.name)}<small class="${m.state === 'fix' ? 'r' : ''}">${again ? esc(stateOf(m)) + '・送ると修正版になります' : 'はじめての送信'}</small></span></button>` +
       (m.extra && !again ? `<button type="button" class="x" data-remove="${esc(m.key)}" aria-label="${esc(m.name)}を消す"${dis(true)}>消す</button>` : '') + '</div>'; }).join('') +
     err('movies') + `<p class="help">1つのURLにまとめたときは、いくつでも選べます。</p>` +
     (F.addOpen ? `<div class="addBox"><label class="qt" for="addName">その他のムービーの名前</label><input type="text" id="addName" maxlength="30" placeholder="例）生い立ちムービー" value="${esc(F.addName)}"><div class="two" style="margin-top:10px"><button type="button" class="btn o" style="margin:0" data-do="addClose">やめる</button><button type="button" class="btn" style="margin:0" data-do="add"${dis(true)}>足す</button></div></div>`
@@ -152,7 +152,7 @@ function drawForm() {
   if (askKnown()) {
     const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
     h += `<div ${box('known')}><span class="qt">お相手に内緒のムービーですか？</span>${opt(false, 'はい、内緒です')}${opt(true, 'いいえ、お二人とも知っています')}${err('known')}</div>`;
-    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>で納品します。一覧に戻って「ほかのお客様を探す」から、名前で探してください。見つからなければ、管理者に知らせてください。</p></div>`;
+    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。一覧に戻って「ほかのお客様を探す」から、名前で探してください。見つからなければ、管理者に知らせてください。</p></div>`;
   }
   h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
     : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
@@ -173,23 +173,23 @@ function drawReview() {
   return (c.surprise ? '<div class="note"><b>お相手に内緒のご契約です。</b>送り先のグループに、お相手が入っていないか確かめてください。</div>' : '') +
     (v.same ? `<div class="warn">${esc(v.same)}</div>` : '') +
     `<div class="q"><span class="qt">この内容で送ります</span><p class="big">${esc(c.label)}</p><p class="big">${esc(title)}</p><dl class="dl">` +
-    [['種類', again ? '修正版' : 'はじめての納品'], ['送り先', v.to], ['URL', url], ['動画の期限', F.expire === 'none' ? 'なし' : jp(F.expire)], ['確認の期限', left.length || fixing.length || (c.disc && !c.discArrived) ? '全部そろってから' + D.days + '日' : jp(v.until)], ['一言', F.message.trim() || 'なし'], ['このあと', after || '残りはありません。お客様の確認が終わると、検収済みになります']]
+    [['種類', again ? '修正版' : 'はじめての送信'], ['送り先', v.to], ['URL', url], ['動画の期限', F.expire === 'none' ? 'なし' : jp(F.expire)], ['確認の期限', left.length || fixing.length || (c.disc && !c.discArrived) ? '全部そろってから' + D.days + '日' : jp(v.until)], ['一言', F.message.trim() || 'なし'], ['このあと', after || '残りはありません。お客様の確認が終わると、検収済みになります']]
       .map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('') + '</dl></div>' +
     `<div class="q"><a class="btn o" id="openVideo" style="margin-top:0" href="${esc(url)}" target="_blank" rel="noopener noreferrer">動画を開いて確かめる</a>` +
     chk('checked', `開いて、<b>${esc(c.label)}</b>の<b>${esc(title)}</b>だと確かめました`, !!R.opened) +
-    (v.last ? chk('last', 'データで納品するムービーは、これで全部です') : '') + (v.same ? chk('sameOk', '同じURLで間違いありません') : '') + (c.surprise ? chk('secretOk', '送り先のグループに、<b>お相手がいない</b>と確かめました') : '') + '</div>' +
+    (v.last ? chk('last', 'データで送るムービーは、これで全部です') : '') + (v.same ? chk('sameOk', '同じURLで間違いありません') : '') + (c.surprise ? chk('secretOk', '送り先のグループに、<b>お相手がいない</b>と確かめました') : '') + '</div>' +
     (R.opened ? '' : '<p class="help" style="text-align:center">動画を開くと、チェックを付けられます。</p>') +
     `<button type="button" class="btn" data-do="send"${dis(ready)}>${busy ? '送っています…' : 'お客様に送る'}</button><button type="button" class="btn o" data-do="edit"${dis(true)}>直す</button>`;
 }
 function drawSent() {
   const c = cust(sent.id), s = c && c.sends.find(x => x.sendId === sent.sendId);
   return `<div class="done">✓ ${esc(sent.label)}に送りました</div><div class="q"><b>${esc(sent.movies)}</b><br><span class="sub">${esc(sent.to)}</span><p class="help">お客様が答える前なら、取り消せます。</p>` +
-    (s ? `<button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この納品を取り消す</button>` : '') + '</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
+    (s ? `<button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button>` : '') + '</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
 }
 function drawCancel() {
   const c = cust(cancel.id), s = c.sends.find(x => x.sendId === cancel.sendId);
-  if (!s) return '<div class="note">この納品は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
-  return `<div class="q"><span class="qt">この納品を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・グループLINEに、次のお知らせを送ります</p>` +
+  if (!s) return '<div class="note">この送信は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
+  return `<div class="q"><span class="qt">この送信を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・グループLINEに、次のお知らせを送ります</p>` +
     `<p class="say">先ほどお送りした${esc(s.movies)}は、こちらの手違いでした。恐れ入りますが、ご確認はお待ちください。あらためてお送りいたします。</p></div>` +
     '<div class="warn">送ったURLは、お客様のLINEから消えません<p>別の方の動画を送ったときは、ギガファイル便でも削除してください。</p></div>' +
     `<button type="button" class="btn red" data-do="cancel"${dis(true)}>${busy ? '取り消しています…' : '取り消して、お知らせを送る'}</button><button type="button" class="btn o" data-do="back"${dis(true)}>やめる</button>`;
@@ -242,7 +242,7 @@ const DO = {
     await call('yuiDeliverySend', body({ checked: R.checked === true, last: R.last === true, sameOk: R.sameOk === true, secretOk: R.secretOk === true }));
     sent = info; F = R = null; step = 'sent'; scrollTo(0, 0);
   }),
-  cancel: () => work(async () => { const c = cust(cancel.id); await call('yuiDeliveryCancel', { id: cancel.id, sendId: cancel.sendId }); F = R = sent = null; step = 'home'; scrollTo(0, 0); toast = c.label + 'の納品を取り消しました'; }),
+  cancel: () => work(async () => { const c = cust(cancel.id); await call('yuiDeliveryCancel', { id: cancel.id, sendId: cancel.sendId }); F = R = sent = null; step = 'home'; scrollTo(0, 0); toast = c.label + 'への送信を取り消しました'; }),
   back: () => { step === 'review' ? go('form') : step === 'cancel' ? go(sent ? 'sent' : 'form') : DO.home(); }
 };
 $('view').addEventListener('click', e => {
