@@ -410,6 +410,9 @@ function values() {
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
 const words = t => /楽曲/.test(t) ? ['1曲ずつ計算', 'もう1曲足す', '曲名', '〇〇（曲名）の申請料', false]
   : /DVD/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚・送料込み', false]
+  : /配送/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚 〇〇様へ', false]
+  : /衣装/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'ドレス 1着・送料込み', false]
+  : /ヘアセット|メイク|着付け|フィッティング|同行/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', '〇〇さん（ご新婦様）', false]
   : /高速/.test(t) ? ['区間ごと・往復', '次の区間を足す', '区間', '練馬〜軽井沢', true]
   : /飛行機/.test(t) ? ['乗り継ぎ・往復', '次の区間を足す', '区間', '羽田〜新千歳', true]
   : /線|バス|タクシー/.test(t) ? ['乗り換え・往復', '次の区間を足す', '区間', /バス|タクシー/.test(t) ? '軽井沢駅〜式場' : '渋谷〜新宿', true]
@@ -422,7 +425,7 @@ const words = t => /楽曲/.test(t) ? ['1曲ずつ計算', 'もう1曲足す', '
 const visible = i => !!shown[i.key] || rows[i.key].some(l => !blank(l)) || photosOf(i.key).length > 0;
 const photosOf = k => photos.filter(p => p.item === k);
 /** ボタンの短い名前 */
-const short = i => i.title === '在来線代' ? '電車' : i.group || i.title === '宿泊費' ? i.title.replace(/費$/, '') : i.title.replace(/代$/, '');
+const short = i => i.title === '在来線代' ? '電車' : i.group || i.title === '宿泊費' ? i.title.replace(/[費代]$/, '') : i.title.replace(/代$/, '');
 /** 「何に使いましたか？」のボタン。押すと入力欄を出す。もう一度押すと消す（入っていれば確かめる） */
 function drawWhat() {
   const groups = []; D.items.forEach(i => { const g = i.group || (i.category && i.category !== i.title ? i.category : 'その他'); const x = groups.find(y => y.g === g); x ? x.list.push(i) : groups.push({ g, list: [i] }); });
