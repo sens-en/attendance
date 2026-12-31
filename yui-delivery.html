@@ -80,7 +80,7 @@ const jpFull = d => d ? d.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1/$2/$3') : '';
 const GIGA = /^https?:\/\/([\w-]+\.)*(gigafile\.nu|xgf\.nu)(\/|$)/i;
 const DRAFT = 'yui-delivery-draft:' + auth.u + (only && ':' + only);
 
-let D = null, step = 'home', busy = false, findOpen = false, find = '';
+let D = null, step = 'home', busy = false;
 let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, known（サプライズが内緒でない：true／内緒：false／まだ：null）, sendId, sendKey }
 let R = null;    // 確認中：{ review, opened, checked, last, sameOk, secretOk }
 let bad = {}, sent = null, cancel = null, toast = ''; // toast：取り消したあと、一覧の上に出す
@@ -129,12 +129,7 @@ const dis = ok => ok && !busy ? '' : ' disabled';
 function drawHome() {
   const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(jpFull(c.wedding) || '未定')}・${esc(c.id)}</span>` +
     `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">送るムービーがまだ書かれていません</span><b></b>'}</span></button>`;
-  const mine = D.customers.filter(c => c.mine), other = D.customers.filter(c => !c.mine);
-  const k = find.normalize('NFKC').replace(/\s/g, '').toLowerCase();
-  const hit = other.filter(c => (c.label + c.id).normalize('NFKC').replace(/\s/g, '').toLowerCase().includes(k));
-  return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + (mine.length ? '<h2>あなたの担当</h2>' + mine.map(card).join('') : '<p class="empty">あなたが担当のお客様は、いまいません。</p>') +
-    (!other.length ? '' : findOpen ? `<h2>ほかのお客様</h2><input type="search" id="find" placeholder="お名前・管理IDで探す" aria-label="お名前・管理IDで探す" value="${esc(find)}"><div style="height:10px"></div>` + (hit.map(card).join('') || '<p class="empty">見つかりません</p>')
-      : '<button type="button" class="btn o" data-do="find">ほかのお客様を探す</button>');
+  return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + (D.customers.length ? '<h2>あなたが撮影担当のお客様</h2>' + D.customers.map(card).join('') : '<p class="empty">あなたが撮影担当のお客様は、いまいません。<br>いるはずのときは、撮影表の「撮影担当」を確認してください。</p>');
 }
 
 function drawForm() {
@@ -154,7 +149,7 @@ function drawForm() {
   if (askKnown()) {
     const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
     h += `<div ${box('known')}><span class="qt">お相手に内緒のムービーですか？</span>${opt(false, 'はい、内緒です')}${opt(true, 'いいえ、お二人とも知っています')}${err('known')}</div>`;
-    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。${only ? '撮影表の、その管理IDの行から送ってください' : '一覧に戻って「ほかのお客様を探す」から、名前で探してください'}。見つからなければ、管理者に知らせてください。</p></div>`;
+    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。${only ? '撮影表の、その管理IDの行から送ってください' : '一覧に戻って、その管理IDのお客様を選んでください'}。見つからなければ、管理者に知らせてください。</p></div>`;
   }
   h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
     : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
@@ -198,11 +193,11 @@ function drawCancel() {
 }
 function draw() {
   if (!D) return;
-  const f = document.activeElement, id = f && f.id, pos = id === 'find' ? f.selectionStart : null;
+  const f = document.activeElement, id = f && f.id;
   $('who').textContent = D.staff + 'さん';
   $('back').classList.toggle('hidden', step === 'home' || (only && step === 'form'));
   $('view').innerHTML = { home: drawHome, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
-  if (id && $(id) && $(id) !== document.activeElement) { $(id).focus(); if (pos != null) $(id).setSelectionRange(pos, pos); }
+  if (id && $(id) && $(id) !== document.activeElement) $(id).focus();
 }
 
 function openForm(id) {
@@ -227,7 +222,6 @@ function validate() {
 }
 const DO = {
   home: () => { F = R = sent = null; only ? openForm(only) : go('home'); },
-  find: () => { findOpen = true; draw(); $('find').focus(); },
   addOpen: () => { F.addOpen = true; draw(); $('addName').focus(); },
   addClose: () => { F.addOpen = false; draw(); },
   add: () => work(async () => {
@@ -260,14 +254,12 @@ $('view').addEventListener('click', e => {
 });
 $('view').addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'find') { find = t.value; if (!e.isComposing) draw(); return; }
   if (t.id === 'url') { F.url = t.value; $('noneBox').classList.toggle('hidden', GIGA.test(t.value.trim()) || !t.value.trim()); }
   if (t.id === 'expire' || t.id === 'message' || t.id === 'addName') F[t.id] = t.value;
   if (t.id === 'none') { F.expire = t.checked ? 'none' : ''; draw(); }
   if (t.dataset.chk) { R[t.dataset.chk] = t.checked; draw(); }
   keep();
 });
-$('view').addEventListener('compositionend', e => { if (e.target.id === 'find') { find = e.target.value; draw(); } });
 $('back').addEventListener('click', () => { if (!busy) DO.back(); });
 call('yuiDeliveryInfo').then(() => { restore(); if (only && step === 'home') openForm(only); draw(); }, e => { $('view').innerHTML = ''; error(e.message); });
 // 開いたままにして戻ってきたら、一覧を新しくする
