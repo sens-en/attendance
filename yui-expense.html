@@ -353,7 +353,7 @@ function openForm(e, copy, pre) {
   $('customer').value = v.id; if ($('customer').selectedIndex < 0) $('customer').value = '';
   $('date').value = v.date; $('detail').value = v.detail;
   lastPay = payOf(v.pay); noRec = NO_REC.includes(v.noReceipt) ? v.noReceipt : '';
-  rows = {}; opened = {}; shown = {};
+  rows = {}; opened = {}; shown = {}; (v.shown || []).forEach(k => { shown[k] = true; }); // 押しただけの項目も、書きかけに残す
   D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pay: num(x.amount) ? payOf(x.pay || (v.pays || {})[i.key] || v.pay) : '', pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false, pay: v.amounts[i.key] ? payOf((v.pays || {})[i.key] || v.pay) : '' }]; });
   const wait = kept[code] && !locked ? kept[code].slice() : []; // まだ送っていない写真を戻し、読み取った金額とつなぎ直す
   wait.forEach(p => { if (p.read && p.read !== 'wait') p.read.items.forEach((l, n) => { l.done = !!(l.line || l.done); l.line = null; Object.values(rows).forEach(r => r.forEach(x => { if (x.pk === p.key && x.pn === n) { x.p = p; l.line = x; } })); }); });
@@ -682,7 +682,7 @@ $('form').addEventListener('input', e => {
 });
 const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pay: l.pay, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
 function keepDraft() {
-  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay: lastPay, pays: v.pays, noReceipt: noRec })); } catch (x) {} }
+  if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay: lastPay, pays: v.pays, noReceipt: noRec, shown: Object.keys(shown) })); } catch (x) {} }
 }
 document.querySelectorAll('.days button').forEach(b => { b.onclick = () => setDate(dayAgo(b.dataset.ago)); });
 // パソコン：ファイルを画面に置いて付ける（置く場所を外しても、ブラウザがファイルを開いてしまわないように全体で受ける）
@@ -715,14 +715,16 @@ function askUrl() {
 function refresh() {
   loadErr = null; if (D && !$('home').classList.contains('hidden')) drawSync();
   return loading = (auth.u ? call('yuiExpenseInfo') : Promise.reject(new Error('このURLは使えません'))).then(d => {
-    const first = !D, items = D && JSON.stringify(D.items) + D.read; setData(d);
+    const first = !D, items = D && JSON.stringify(D.items) + D.read;
+    if (!first && !cur && !$('form').classList.contains('hidden')) keepDraft(); // 項目が変わることがあるので、一覧を入れ替える前に今の入力を残す
+    setData(d);
     const has = c => d.entries.find(e => e.code === c), draft = readDraft();
     if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
     Object.keys(kept).forEach(c => { const e = has(c); if (e ? isLocked(e) : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
     if (first) start();
     else if ($('form').classList.contains('hidden')) drawHome();
     else if (!cur && has(code)) { gen++; drawHome('前回の入力は届いていました'); }
-    else if (!cur && items !== JSON.stringify(d.items) + d.read) { keepDraft(); openForm(null); }
+    else if (!cur && items !== JSON.stringify(d.items) + d.read) openForm(null);
     else if (!cur) { const want = $('customer').value || (readDraft() || {}).id || q.get('id') || '', html = customerOptions(d.customers);
       if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); } }
     return true;
