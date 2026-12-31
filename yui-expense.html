@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sensツール">
-<link rel="apple-touch-icon" href="yui-expense-icon-180.png">
+<link rel="apple-touch-icon" href="yui-expense-icon-180.png?v=2">
 <script>if (/Chrome|Android/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'yui-expense.webmanifest'; document.head.append(l); }</script>
 <style>
   /* スタッフ用の仕事の画面：飾りより、早く正確に入れられることを優先する（お客様用のページとは別の見た目） */
@@ -797,7 +797,7 @@ document.addEventListener('visibilitychange', () => {
   const how = / Line\//i.test(ua) ? `<p>LINEの中では置けません。下のボタンで${ios ? 'Safari' : 'Chrome'}などのブラウザを開いてから、もう一度ここを見てください。</p><a class="ext" href="${esc(url.href)}">ブラウザで開く</a>`
     : ios ? `<ol><li>共有ボタン ${share} を押す（見えないときは「…」を押すと出ます）</li><li>「ホーム画面に追加」を選ぶ</li><li>右上の「追加」を押す</li></ol>`
     : '<ol><li>ブラウザの右上の「︙」を押す</li><li>「ホーム画面に追加」を選ぶ</li><li>「インストール」または「追加」を押す</li></ol>';
-  $('addHome').innerHTML = `<details class="addHome"><summary><img src="yui-expense-icon-180.png" alt=""><span>ホーム画面に置く<small>アイコンを押すだけで開けます</small></span></summary>${how}${/ Line\//i.test(ua) ? '' : '<p>このURLはあなた専用です。ほかの人には送らないでください。</p>'}</details>`;
+  $('addHome').innerHTML = `<details class="addHome"><summary><img src="yui-expense-icon-180.png?v=2" alt=""><span>ホーム画面に置く<small>アイコンを押すだけで開けます</small></span></summary>${how}${/ Line\//i.test(ua) ? '' : '<p>このURLはあなた専用です。ほかの人には送らないでください。</p>'}</details>`;
 })();
 </script>
 </body>
