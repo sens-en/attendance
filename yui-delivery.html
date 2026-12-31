@@ -171,7 +171,7 @@ function drawForm() {
   }
   h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
     : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
-  h += `<div ${box('url')}><label class="qt" for="url">動画のURL</label><input type="url" id="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(F.url)}">${err('url')}</div>` +
+  h += `<div ${box('url')}><label class="qt" for="url">動画のURL</label><p class="help" id="urlHelp" style="margin:0 0 10px">ギガファイル便にアップロードする前に、<b>保持期限を30日以上</b>にしてください（最大150日）。短いと、お客様が確認する前に動画が消えます。</p><input type="url" id="url" aria-describedby="urlHelp" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(F.url)}">${err('url')}</div>` +
     `<div ${box('expire')}><label class="qt" for="expire">ダウンロードの期限</label><input type="date" id="expire"${F.expireAuto ? ' class="auto"' : ''} min="${esc(D.today)}" value="${F.expire === 'none' ? '' : esc(F.expire)}"${F.expire === 'none' ? ' disabled' : ''}><p class="help" id="expireHelp" aria-live="polite">${expireHelp()}</p>` +
     `<label class="chk${giga || !F.url.trim() ? ' hidden' : ''}" id="noneBox"><input type="checkbox" id="none"${F.expire === 'none' ? ' checked' : ''}><span>期限はありません</span></label>${err('expire')}</div>` +
     `<div class="q"><label class="qt" for="message">お客様への一言<span class="opt2">なくても送れます</span></label><textarea id="message" maxlength="300">${esc(F.message)}</textarea></div>`;
