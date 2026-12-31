@@ -642,7 +642,7 @@ function drawReads() {
       const twin = all.find(y => y.at < x.at && y.r.readable && y.r.date === x.r.date && y.r.items.some(a => x.r.items.some(b => a.title === b.title && a.amount === b.amount)));
       const left = x.r.items.map((l, n) => ({ l, n })).filter(({ l }) => !placed(l) && rows[l.title] && !rows[l.title].some(z => lineSum(z) === l.amount)); // 手で入れた金額と同じなら、足すボタンは出さない
       const html = left.map(({ l, n }) => `<div class="ln"><span>${no}${esc(short(l))} <b>${yen(l.amount)}</b></span><button type="button" data-p="${x.at}" data-n="${n}">入力に足す</button></div><div class="warn">この金額は、まだ入力に足していません</div>`).join('') +
-        (twin ? warn((twin.p.item === i.key ? '' : esc(twin.p.item) + 'の') + twin.no + '枚目と同じ金額です。同じ領収書なら、どちらかの写真を外してください') : '') +
+        (twin ? warn((twin.p.item === i.key ? '' : esc(short({ title: twin.p.item })) + 'の') + twin.no + '枚目と同じ金額です。同じ領収書なら、どちらかの写真を外してください') : '') +
         (x.r.date && $('date').value && x.r.date !== $('date').value ? warn('領収書の日付は ' + jpDate(x.r.date) + ' です。日が違うものは、分けて入力してください') : !x.r.date ? warn('日付は読み取れませんでした') : '');
       return html ? `<div class="read">${html}</div>` : '';
     }).join('');
