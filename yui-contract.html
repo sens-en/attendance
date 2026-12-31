@@ -701,7 +701,7 @@ function send() {
       $('formArea').classList.add('hidden'); $('hero').classList.add('hidden');
       $('done').classList.remove('hidden');
       $('done').innerHTML = `ご契約のお申込みを<br>受け付けました<b>ありがとうございます</b>
-        <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと担当より、契約金のご請求書をお送りします。<br>数分たってもメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>
+        <p class="muted" style="margin:14px 0 0">受付のメールを <span style="color:var(--text)">${esc(a.email)}</span> にお送りします。<br>このあと、契約金のご請求書をメールでお送りします（夜間は翌朝9時以降）。<br>数分たっても受付のメールが届かないときは、迷惑メールのフォルダをご確認ください。</p>
         <p class="muted closeOk">お手続きはこれで完了です。<br>このページは閉じていただいて大丈夫です。</p>`;
       window.scrollTo({ top: 0 });
       clearDraft();
