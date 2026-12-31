@@ -46,9 +46,9 @@
   /* ムービー・送り先を選ぶ */
   .pick { display:flex; width:100%; align-items:center; gap:12px; min-height:56px; padding:8px 12px; margin:8px 0 0; text-align:left; font-size:16px; line-height:1.4; color:var(--text); background:#fff; border:1px solid var(--box); border-radius:6px; }
   .pick:before { content:""; flex:none; width:24px; height:24px; border:2px solid var(--box); border-radius:5px; font-size:17px; font-weight:700; line-height:20px; text-align:center; color:#fff; }
-  .pick[aria-checked=true] { background:var(--tint); border-color:var(--main); box-shadow:inset 0 0 0 1px var(--main); font-weight:700; } .pick[aria-checked=true]:before { content:"✓"; background:var(--main); border-color:var(--main); }
+  .pick[role=radio]:before { border-radius:50%; } .pick[aria-checked=true] { background:var(--tint); border-color:var(--main); box-shadow:inset 0 0 0 1px var(--main); font-weight:700; } .pick[aria-checked=true]:before { content:"✓"; background:var(--main); border-color:var(--main); }
   .pick span { flex:1; min-width:0; overflow-wrap:anywhere; } .pick small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .pick small.r { color:var(--accent); }
-  .tag { display:inline-block; font-size:12px; font-weight:700; color:#7a4b00; background:#fff1cc; border:1px solid #e3c25c; border-radius:4px; padding:0 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
+  .tag { display:inline-block; font-style:normal; font-size:12px; font-weight:700; color:#7a4b00; background:#fff1cc; border:1px solid #e3c25c; border-radius:4px; padding:0 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
   .row { display:flex; gap:8px; align-items:center; } .row .pick { flex:1; } .row .x { flex:none; min-width:52px; min-height:56px; margin-top:8px; font-size:15px; color:var(--accent); background:none; border:0; text-decoration:underline; text-underline-offset:3px; }
   .addBox { margin:10px 0 0; padding:12px; background:var(--bg); border-radius:6px; }
   .chk { display:flex; gap:12px; align-items:flex-start; min-height:48px; padding:10px 0; font-size:16px; line-height:1.45; } .chk input { flex:none; width:26px; height:26px; margin:0; accent-color:var(--main); } .chk.off { color:var(--sub); }
@@ -58,7 +58,6 @@
   .note, .warn, .msg.err, .done { border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
   .note { background:#fff7e0; border:1px solid #e3c25c; } .warn, .msg.err { background:#fdecec; color:var(--accent); border:1px solid var(--accent); font-weight:700; } .warn p { margin:4px 0 0; color:var(--text); font-weight:400; }
   .done { background:#e6f4ea; color:var(--ok); border:1px solid #9fd3b0; font-weight:700; font-size:16px; } .msg { display:none; } .msg.err { display:block; }
-  .note ol { margin:8px 0 0; padding-left:22px; } .note li { margin:0 0 6px; } .code { display:block; margin:4px 0; padding:8px 10px; background:#fff; border:1px solid var(--box); border-radius:6px; font-weight:700; user-select:all; -webkit-user-select:all; }
   .say { margin:10px 0 0; padding:10px 12px; background:var(--bg); border-radius:6px; font-size:15px; }
 </style>
 </head>
@@ -81,7 +80,7 @@ const GIGA = /^https?:\/\/([\w-]+\.)*(gigafile\.nu|xgf\.nu)(\/|$)/i;
 const DRAFT = 'yui-delivery-draft:' + auth.u;
 
 let D = null, step = 'home', busy = false, findOpen = false, find = '';
-let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, addSecret, sendId, sendKey }
+let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, known（サプライズが内緒でない：true／内緒：false／まだ：null）, sendId, sendKey }
 let R = null;    // 確認中：{ review, opened, checked, last, sameOk, secretOk }
 let bad = {}, sent = null, cancel = null, toast = ''; // toast：取り消したあと、一覧の上に出す
 
@@ -112,7 +111,7 @@ function sendId() {
   if (F.sendKey !== key) { F.sendKey = key; F.sendId = hex(32); }
   return F.sendId;
 }
-const body = more => Object.assign({ id: F.id, movies: F.movies, url: F.url.trim(), expire: F.expire, message: F.message.trim(), sendId: sendId() }, more);
+const body = more => Object.assign({ id: F.id, movies: F.movies, url: F.url.trim(), expire: F.expire, message: F.message.trim(), sendId: sendId(), knownOk: F.known === true }, more);
 
 function go(s) { step = s; bad = {}; error(''); draw(); keep(); scrollTo(0, 0); }
 async function work(fn) {
@@ -122,12 +121,12 @@ async function work(fn) {
 
 const STATE = { none: ['まだ', ''], waiting: ['お客様の確認待ち', ''], fix: ['修正のご希望あり', 'r'], ok: ['確認済み', 'g'] };
 const stateOf = m => STATE[m.state][0] + (m.state === 'waiting' && m.until ? '（' + jp(m.until) + 'まで）' : '');
-const tag = m => m.secret ? '<em class="tag" style="font-style:normal">お相手に内緒</em>' : '';
+const askKnown = () => picked().some(m => m.surprise && m.state === 'none'); // お二人の管理IDのサプライズムービー：お相手に内緒でないか確かめる
 const dis = ok => ok && !busy ? '' : ' disabled';
 
 function drawHome() {
-  const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}</span><i>›</i></span><span class="sub">挙式 ${esc(jpFull(c.wedding) || '未定')}・${esc(c.id)}</span>` +
-    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}${tag(m)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">納品するムービーがまだ書かれていません</span><b></b>'}</span></button>`;
+  const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(jpFull(c.wedding) || '未定')}・${esc(c.id)}</span>` +
+    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">納品するムービーがまだ書かれていません</span><b></b>'}</span></button>`;
   const mine = D.customers.filter(c => c.mine), other = D.customers.filter(c => !c.mine);
   const k = find.normalize('NFKC').replace(/\s/g, '').toLowerCase();
   const hit = other.filter(c => (c.label + c.id).normalize('NFKC').replace(/\s/g, '').toLowerCase().includes(k));
@@ -137,7 +136,7 @@ function drawHome() {
 }
 
 function drawForm() {
-  const c = cust(F.id), p = picked(), secret = p.filter(m => m.secret), mixed = secret.length > 0 && secret.length < p.length, giga = GIGA.test(F.url.trim());
+  const c = cust(F.id), giga = GIGA.test(F.url.trim());
   const err = k => bad[k] ? `<p class="fieldErr">${esc(bad[k])}</p>` : '', box = k => 'class="q' + (bad[k] ? ' bad' : '') + '" id="q-' + k + '"';
   let h = `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jpFull(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>`;
   if (c.surprise) h += '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>';
@@ -145,23 +144,24 @@ function drawForm() {
   c.sends.forEach(s => { h += `<div class="q"><b>${esc(s.movies)}</b><br><span class="sub">${esc(when(s.at))} に${s.staff ? esc(s.staff) + 'さんが' : ''}送りました・お客様の確認待ち</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この納品を取り消す</button></div>`; });
   h += `<div ${box('movies')}><span class="qt">どのムービーですか？</span>` + c.movies.map(m => {
     const on = F.movies.includes(m.key), again = m.state !== 'none';
-    return `<div class="row"><button type="button" class="pick" role="checkbox" aria-checked="${on}" data-movie="${esc(m.key)}"><span>${esc(m.name)}${tag(m)}<small class="${m.state === 'fix' ? 'r' : ''}">${again ? esc(stateOf(m)) + '・送ると修正版になります' : 'はじめての納品'}</small></span></button>` +
+    return `<div class="row"><button type="button" class="pick" role="checkbox" aria-checked="${on}" data-movie="${esc(m.key)}"><span>${esc(m.name)}<small class="${m.state === 'fix' ? 'r' : ''}">${again ? esc(stateOf(m)) + '・送ると修正版になります' : 'はじめての納品'}</small></span></button>` +
       (m.extra && !again ? `<button type="button" class="x" data-remove="${esc(m.key)}" aria-label="${esc(m.name)}を消す"${dis(true)}>消す</button>` : '') + '</div>'; }).join('') +
     err('movies') + `<p class="help">1つのURLにまとめたときは、いくつでも選べます。</p>` +
-    (F.addOpen ? `<div class="addBox"><label class="qt" for="addName">その他のムービーの名前</label><input type="text" id="addName" maxlength="30" placeholder="例）生い立ちムービー" value="${esc(F.addName)}"><label class="chk"><input type="checkbox" id="addSecret"${F.addSecret ? ' checked' : ''}><span>お相手に内緒のムービー</span></label><div class="two"><button type="button" class="btn o" style="margin:0" data-do="addClose">やめる</button><button type="button" class="btn" style="margin:0" data-do="add"${dis(true)}>足す</button></div></div>`
+    (F.addOpen ? `<div class="addBox"><label class="qt" for="addName">その他のムービーの名前</label><input type="text" id="addName" maxlength="30" placeholder="例）生い立ちムービー" value="${esc(F.addName)}"><div class="two" style="margin-top:10px"><button type="button" class="btn o" style="margin:0" data-do="addClose">やめる</button><button type="button" class="btn" style="margin:0" data-do="add"${dis(true)}>足す</button></div></div>`
       : '<button type="button" class="link" data-do="addOpen">＋ その他のムービーを足す</button>') + '</div>';
-  const to = secret.length ? c.secretGroups : c.groups;
-  if (mixed) h += '<div class="warn">分けて送ってください<p>お相手に内緒のムービーは、サプライズ用のグループLINEに送ります。ほかのムービーとは一緒に送れません。</p></div>';
-  else if (to.length === 1) h += `<div class="q"><span class="qt">送り先</span>${esc(kind(secret.length))}「${esc(to[0])}」${secret.length ? '<p class="help">ふだんのグループLINEには、何も出ません。</p>' : ''}</div>`;
-  else if (secret.length && !to.length) h += `<div class="note"><b>サプライズ用のグループLINEが、まだありません</b><ol><li>LINEで新しいグループを作り、結の公式アカウントだけを入れる</li><li>そのグループに、次の文字を送る<span class="code">#サプライズ ${esc(c.id)}</span></li><li>「登録しました」と返事が来たら、ご依頼の方だけを招待する</li></ol><button type="button" class="btn o" data-do="reload"${dis(true)}>登録できたか確かめる</button></div>`;
-  else h += `<div class="warn">${kind(secret.length)}が${to.length ? '2つ以上つながっています' : 'つながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
+  if (askKnown()) {
+    const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
+    h += `<div ${box('known')}><span class="qt">お相手に内緒のムービーですか？</span>${opt(false, 'はい、内緒です')}${opt(true, 'いいえ、お二人とも知っています')}${err('known')}</div>`;
+    if (F.known === false) h += `<div class="warn">ここからは送れません<p>${esc(c.label)}のグループLINEに送ると、お相手に見えてしまいます。</p><p>お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>で納品します。一覧に戻って「ほかのお客様を探す」から、名前で探してください。見つからなければ、管理者に知らせてください。</p></div>`;
+  }
+  h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
+    : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
   h += `<div ${box('url')}><label class="qt" for="url">動画のURL</label><input type="url" id="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(F.url)}">${err('url')}</div>` +
     `<div ${box('expire')}><label class="qt" for="expire">ダウンロードの期限</label><input type="date" id="expire" min="${esc(D.today)}" value="${F.expire === 'none' ? '' : esc(F.expire)}"${F.expire === 'none' ? ' disabled' : ''}><p class="help">ギガファイル便の画面に出る「保存期限」です。</p>` +
     `<label class="chk${giga || !F.url.trim() ? ' hidden' : ''}" id="noneBox"><input type="checkbox" id="none"${F.expire === 'none' ? ' checked' : ''}><span>期限はありません</span></label>${err('expire')}</div>` +
     `<div class="q"><label class="qt" for="message">お客様への一言<span class="opt2">なくても送れます</span></label><textarea id="message" maxlength="300">${esc(F.message)}</textarea></div>`;
   return h + `<button type="button" class="btn" data-do="review"${dis(true)}>${busy ? '確かめています…' : '内容を確認する'}</button>`;
 }
-const kind = secret => secret ? 'サプライズ用のグループLINE' : 'グループLINE';
 const when = iso => { const x = new Date(iso); return (x.getMonth() + 1) + '/' + x.getDate() + ' ' + x.getHours() + ':' + String(x.getMinutes()).padStart(2, '0'); };
 
 function drawReview() {
@@ -189,7 +189,7 @@ function drawSent() {
 function drawCancel() {
   const c = cust(cancel.id), s = c.sends.find(x => x.sendId === cancel.sendId);
   if (!s) return '<div class="note">この納品は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
-  return `<div class="q"><span class="qt">この納品を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・${kind(s.secret)}に、次のお知らせを送ります</p>` +
+  return `<div class="q"><span class="qt">この納品を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・グループLINEに、次のお知らせを送ります</p>` +
     `<p class="say">先ほどお送りした${esc(s.movies)}は、こちらの手違いでした。恐れ入りますが、ご確認はお待ちください。あらためてお送りいたします。</p></div>` +
     '<div class="warn">送ったURLは、お客様のLINEから消えません<p>別の方の動画を送ったときは、ギガファイル便でも削除してください。</p></div>' +
     `<button type="button" class="btn red" data-do="cancel"${dis(true)}>${busy ? '取り消しています…' : '取り消して、お知らせを送る'}</button><button type="button" class="btn o" data-do="back"${dis(true)}>やめる</button>`;
@@ -205,16 +205,18 @@ function draw() {
 
 function openForm(id) {
   const c = cust(id);
-  F = { id, movies: [], url: '', expire: '', message: '', addOpen: false, addName: '', addSecret: false };
+  F = { id, movies: [], url: '', expire: '', message: '', addOpen: false, addName: '', known: null };
   const none = c.movies.filter(m => m.state === 'none'); if (none.length === 1 && c.movies.length === 1) toggle(none[0].key);
   R = null; toast = ''; go('form');
 }
 function toggle(key) {
   F.movies = F.movies.includes(key) ? F.movies.filter(k => k !== key) : F.movies.concat(key);
+  if (!askKnown()) F.known = null;
 }
 function validate() {
   bad = {}; const url = F.url.trim();
   if (!F.movies.length) bad.movies = 'ムービーを選んでください';
+  if (askKnown() && F.known !== true) bad.known = F.known === false ? 'お相手に内緒のムービーは、ここからは送れません' : 'どちらかを選んでください';
   if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(url)) bad.url = url ? 'URLだけを貼ってください（https:// から始まるもの）' : '動画のURLを貼ってください';
   if (!F.expire) bad.expire = 'ダウンロードの期限を入れてください';
   else if (F.expire === 'none' && GIGA.test(url)) { F.expire = ''; bad.expire = 'ギガファイル便は、期限を入れてください'; }
@@ -229,12 +231,11 @@ const DO = {
   add: () => work(async () => {
     if (!F.addName.trim()) throw new Error('その他のムービーの名前を入れてください');
     const had = cust(F.id).movies.map(m => m.key);
-    await call('yuiDeliveryMovie', { id: F.id, name: F.addName, secret: F.addSecret });
-    Object.assign(F, { addOpen: false, addName: '', addSecret: false });
+    await call('yuiDeliveryMovie', { id: F.id, name: F.addName });
+    Object.assign(F, { addOpen: false, addName: '' });
     const m = cust(F.id).movies.find(x => !had.includes(x.key)); if (m) toggle(m.key);
   }),
   review: () => { if (validate()) work(async () => { const r = await call('yuiDeliverySend', body({ check: true })); R = { review: r.review }; step = 'review'; scrollTo(0, 0); }); },
-  reload: () => work(() => call('yuiDeliveryInfo')),
   edit: () => go('form'),
   send: () => work(async () => {
     const c = cust(F.id), info = { id: F.id, label: c.label, movies: names(c, F.movies), to: R.review.to, sendId: F.sendId };
@@ -249,6 +250,7 @@ $('view').addEventListener('click', e => {
   const s = b.dataset;
   if (s.open) openForm(s.open);
   else if (s.movie) { toggle(s.movie); delete bad.movies; error(''); draw(); keep(); }
+  else if (s.known) { F.known = s.known === 'true'; delete bad.known; error(''); draw(); keep(); }
   else if (s.remove) { F.movies = F.movies.filter(k => k !== s.remove); work(() => call('yuiDeliveryMovie', { id: F.id, remove: s.remove })); }
   else if (s.cancel) { cancel = { id: sent ? sent.id : F.id, sendId: s.cancel }; go('cancel'); }
   else if (b.id === 'openVideo') { R.opened = true; keep(); setTimeout(draw, 300); }
@@ -259,7 +261,6 @@ $('view').addEventListener('input', e => {
   if (t.id === 'find') { find = t.value; if (!e.isComposing) draw(); return; }
   if (t.id === 'url') { F.url = t.value; $('noneBox').classList.toggle('hidden', GIGA.test(t.value.trim()) || !t.value.trim()); }
   if (t.id === 'expire' || t.id === 'message' || t.id === 'addName') F[t.id] = t.value;
-  if (t.id === 'addSecret') F.addSecret = t.checked;
   if (t.id === 'none') { F.expire = t.checked ? 'none' : ''; draw(); }
   if (t.dataset.chk) { R[t.dataset.chk] = t.checked; draw(); }
   keep();

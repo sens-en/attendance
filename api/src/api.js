@@ -1141,7 +1141,7 @@ async function yuiDeliverySend(c, p) {
   if (!/^https:\/\//.test(url)) throw new AppError('動画のURLを貼ってください（https:// から）');
   if (p.expire !== 'none' && !YMD.test(p.expire || '')) throw new AppError('ダウンロードの期限を入れてください');
   const flags = {};
-  for (const k of ['check', 'checked', 'last', 'sameOk', 'secretOk']) flags[k] = p[k] === true;
+  for (const k of ['check', 'checked', 'last', 'sameOk', 'secretOk', 'knownOk']) flags[k] = p[k] === true;
   return yuiDeliveryAsk(c, p, 'deliverySend', Object.assign({ id, sendId, movies, url, expire: p.expire, message: deliveryText(p.message, 300) }, flags));
 }
 async function yuiDeliveryCancel(c, p) { return yuiDeliveryAsk(c, p, 'deliveryCancel', { id: deliveryId(p), sendId: deliverySendId(p) }); }
@@ -1152,7 +1152,7 @@ async function yuiDeliveryMovie(c, p) {
   if (p.remove) return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, remove: deliveryText(p.remove, 5) });
   const name = deliveryText(p.name, 30);
   if (!name) throw new AppError('ムービーの名前を入れてください');
-  return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, name, secret: p.secret === true });
+  return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, name });
 }
 
 async function bookFind(c, p) {

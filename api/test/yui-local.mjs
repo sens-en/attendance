@@ -269,9 +269,9 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   let okBad = true; for (const [x, re] of badSend) okBad = okBad && re.test(await cerr('yuiDeliverySend', sd(x)));
   check('納品：足りない・おかしい入力は管理表へ送らない', okBad && asked.length === 0);
   await callApi('yuiDeliverySend', sd());
-  check('納品：決めた項目だけを渡す（確かめていないものは false）', JSON.stringify(asked[0].data) === JSON.stringify({ u, id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: 'https://84.gigafile.nu/a', expire: '2027-04-10', message: 'お待たせ', check: true, checked: false, last: false, sameOk: false, secretOk: false }), JSON.stringify(asked[0].data));
-  asked.length = 0; await callApi('yuiDeliveryCancel', sd()); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, name: '生い立ち', secret: true })); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, remove: 'X1' }));
-  check('納品：取り消し・ムービーを足す・消す', asked.map(a => a.op).join() === 'deliveryCancel,deliveryMovie,deliveryMovie' && asked[1].data.secret === true && asked[2].data.remove === 'X1' && /名前/.test(await cerr('yuiDeliveryMovie', Object.assign({}, au, { id: cid }))));
+  check('納品：決めた項目だけを渡す（確かめていないものは false）', JSON.stringify(asked[0].data) === JSON.stringify({ u, id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: 'https://84.gigafile.nu/a', expire: '2027-04-10', message: 'お待たせ', check: true, checked: false, last: false, sameOk: false, secretOk: false, knownOk: false }), JSON.stringify(asked[0].data));
+  asked.length = 0; await callApi('yuiDeliveryCancel', sd()); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, name: '生い立ち' })); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, remove: 'X1' }));
+  check('納品：取り消し・ムービーを足す・消す', asked.map(a => a.op).join() === 'deliveryCancel,deliveryMovie,deliveryMovie' && asked[1].data.name === '生い立ち' && asked[2].data.remove === 'X1' && /名前/.test(await cerr('yuiDeliveryMovie', Object.assign({}, au, { id: cid }))));
   reply = { ok: true, data: { error: 'このURLは、鈴木様に送ったものと同じです' } }; check('納品：管理表が書いた理由はそのまま見せる', /鈴木様/.test(await cerr('yuiDeliverySend', sd())));
   reply = 'down'; check('納品：返事がなければ、送り直しを案内', /二重には届きません/.test(await cerr('yuiDeliverySend', sd())) && /読み込めません/.test(await cerr('yuiDeliveryInfo', au)));
   globalThis.fetch = f0;
