@@ -6,14 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Sens 経費入力</title>
-<!-- ホーム画面に置いたとき：専用のアイコンで、アプリのように開く。URLは1人ずつ違うので、iPhone・Safari は置いたときのURLをそのまま使い（設定ファイルを外す）、
-     Android・Chrome はこの端末で前に開けたURLを使う（yui-expense.html だけで開く → 下の MINE） -->
+<!-- ホーム画面に置いたとき：専用のアイコンで、アプリのように開く。URLは1人ずつ違うので、iPhone・Safari は置いたときのURLをそのまま使う（設定ファイルを読ませない。
+     HTMLに書いておくと、あとで外しても iPhone が先に読み、番号のないURLでアイコンができることがある → 使うブラウザにだけ足す）。Android・Chrome はこの端末で前に開けたURLを使う（yui-expense.html だけで開く → 下の MINE） -->
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="経費入力">
 <link rel="apple-touch-icon" href="yui-expense-icon-180.png">
-<link rel="manifest" href="yui-expense.webmanifest">
-<script>if (!/Chrome|Android/.test(navigator.userAgent)) document.querySelector('link[rel=manifest]').remove();</script>
+<script>if (/Chrome|Android/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'yui-expense.webmanifest'; document.head.append(l); }</script>
 <style>
   /* スタッフ用の仕事の画面：飾りより、早く正確に入れられることを優先する（お客様用のページとは別の見た目） */
   :root { --bg:#f1f3f5; --card:#fff; --text:#1c2126; --sub:#4d5761; --line:#d3d8dd; --box:#8b95a0; --main:#1a56c4; --tint:#e8f0fe; --accent:#c4161c; --ok:#1b7a3d; }
@@ -120,7 +119,7 @@
   .addHome .ext { display:block; margin:0 14px 14px; padding:13px; text-align:center; font-weight:700; color:#fff; background:var(--main); border-radius:8px; text-decoration:none; }
   /* お知らせ・入力漏れ */
   .note { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
-  .msg { display:none; } .msg.err { display:block; background:#fdecec; color:var(--accent); border:1px solid var(--accent); border-radius:8px; padding:12px 14px; margin:0 0 10px; font-weight:700; }
+  .msg { display:none; } .msg.tell { display:block; margin:0 0 12px; font-weight:700; } #urlForm textarea { font-size:16px; word-break:break-all; } #urlErr.err { color:var(--accent); font-weight:700; } .msg.err { display:block; background:#fdecec; color:var(--accent); border:1px solid var(--accent); border-radius:8px; padding:12px 14px; margin:0 0 10px; font-weight:700; }
   .q.bad { border:2px solid var(--accent); }
   .fieldErr { color:var(--accent); font-size:15px; font-weight:700; margin:10px 0 0; } #q-money .fieldErr { margin-top:26px; }
   .del { display:block; margin:6px auto; min-height:48px; padding:0 20px; font-size:16px; color:var(--accent); background:none; border:0; text-decoration:underline; text-underline-offset:3px; }
@@ -654,10 +653,22 @@ $('money').addEventListener('keydown', e => {
 });
 $('money').addEventListener('focusout', e => { const t = e.target; if (t.dataset.f === 'amount' && rows[t.dataset.k][t.dataset.n]) rows[t.dataset.k][t.dataset.n].amount = t.value = comma(t.value); });
 const start = () => { if ($('loading')) $('loading').remove(); q.get('id') ? openForm(null) : drawHome(); };
+/** 番号のないURLで開いたとき（アイコンに番号が入らなかったなど）：自分のURLを貼ってもらう。1回貼れば、次からこの端末で覚えている */
+function askUrl() {
+  $('loadMsg').textContent = auth.u ? 'このURLは使えなくなっています。新しいURLを貼り付けてください' : 'あなたのURLを1回だけ貼り付けてください。次からは、そのまま開けます';
+  $('loadMsg').className = auth.u ? 'msg err' : 'msg tell';
+  if (!$('myUrl')) $('loadMsg').insertAdjacentHTML('afterend', '<form class="q" id="urlForm"><label class="qt" for="myUrl">あなたのURL</label><textarea id="myUrl" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://sens-en.github.io/attendance/yui-expense.html?u=…"></textarea><p class="help" id="urlErr" role="alert">管理者から届いた、自分専用のURLです</p><button class="sub">開く</button></form>');
+  $('urlForm').onsubmit = ev => {
+    ev.preventDefault();
+    const t = $('myUrl').value, u = (t.match(/[?&]u=([0-9a-f]{16})(?![0-9a-f])/) || [])[1], s = (t.match(/[?&]s=([0-9a-f]{32})(?![0-9a-f])/) || [])[1];
+    if (!u || !s) { $('urlErr').textContent = 'URLの全部が入っていません。最初の https から最後まで、もう一度コピーしてください'; $('urlErr').className = 'help err'; return; }
+    location.replace('yui-expense.html?' + new URLSearchParams({ u, s }));
+  };
+}
 /** 最新の一覧を読み込む。入力の途中なら、入れた内容はそのままで選択肢だけ新しくする */
 function refresh() {
   loadErr = null; if (D && !$('home').classList.contains('hidden')) drawSync();
-  return loading = call('yuiExpenseInfo').then(d => {
+  return loading = (auth.u ? call('yuiExpenseInfo') : Promise.reject(new Error('このURLは使えません'))).then(d => {
     const first = !D, items = D && JSON.stringify(D.items) + D.read; setData(d);
     const has = c => d.entries.find(e => e.code === c), draft = readDraft();
     if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
@@ -671,7 +682,7 @@ function refresh() {
     return true;
   }, e => {
     loadErr = e;
-    if (!D || /使えません/.test(e.message)) { try { localStorage.removeItem(CACHE); } catch (x) {} if ($('loading')) $('loading').remove(); ['home', 'form', 'back'].forEach(x => $(x).classList.add('hidden')); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; }
+    if (!D || /使えません/.test(e.message)) { try { localStorage.removeItem(CACHE); } catch (x) {} if ($('loading')) $('loading').remove(); ['home', 'form', 'back'].forEach(x => $(x).classList.add('hidden')); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; if (!auth.u || /使えません/.test(e.message)) askUrl(); }
     else if (!$('home').classList.contains('hidden')) drawSync();
     return false;
   });
