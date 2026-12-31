@@ -408,7 +408,7 @@ function values() {
   return { by, pay, pays, noReceipts: Object.fromEntries(D.items.filter(i => amounts[i.key] && noRec[i.key] && !photosOf(i.key).length).map(i => [i.key, noRec[i.key]])), id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
-const words = t => /楽曲/.test(t) ? ['1曲ずつ計算', 'もう1曲足す', '曲名', '〇〇（曲名）の申請料', false]
+const words = t => /楽曲/.test(t) ? ['申請を分けて入力', 'もう1件の申請を足す', '申請先と曲数', 'レコード協会 3曲分', false]
   : /DVD/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚・送料込み', false]
   : /配送/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚 〇〇様へ', false]
   : /衣装/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'ドレス 1着・送料込み', false]
