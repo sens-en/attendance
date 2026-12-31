@@ -1073,7 +1073,8 @@ async function yuiExpenseSave(c, p) {
     pay.pay = e.pay; pay.pays = {};
     for (const k of Object.keys(amounts)) { const v = (e.pays || {})[k]; if (v !== undefined && v !== e.pay) { if (!okPay(v)) throw new AppError('支払い方法を選んでください'); pay.pays[k] = v; } }
   }
-  if (e.noReceipt !== undefined) pay.noReceipt = String(e.noReceipt || '').slice(0, 40);
+  if (e.noReceipt !== undefined) pay.noReceipt = String(e.noReceipt || '').slice(0, 40); // 前のページ
+  if (e.noReceipts !== undefined) pay.noReceipts = Object.fromEntries(Object.keys(amounts).filter(k => (e.noReceipts || {})[k]).map(k => [k, String(e.noReceipts[k]).slice(0, 40)])); // 項目ごと
   const keep = (Array.isArray(p.keep) ? p.keep : []).map(String).filter(x => /^[\w-]{1,100}$/.test(x)).slice(0, 10);
   return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null, pay), keep });
 }
@@ -1083,7 +1084,7 @@ async function yuiExpensePhoto(c, p) {
   const code = expenseCode(p.code);
   const { data } = expenseFile(p.data);
   if (!data || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('この領収書は送れません。撮り直すか、別のファイルを選んでください');
-  return yuiExpenseAsk(c, p, 'expensePhoto', { code, photoId: p.photoId, data });
+  return yuiExpenseAsk(c, p, 'expensePhoto', Object.assign({ code, photoId: p.photoId, data }, p.item ? { item: String(p.item).slice(0, 40) } : null));
 }
 /** 送った領収書の写真を1枚見る（自分の入力の写真かは管理表が確かめる） */
 async function yuiExpenseView(c, p) {

@@ -210,6 +210,10 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   check('経費：ない支払い方法は送らない', /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '' }))) && /支払い方法/.test(await cerr('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: 'x' } }))) && asked.length === 0);
   await callApi('yuiExpenseSave', pv({ pay: '会社のカード', pays: { 雑費: '立て替え', 新幹線代: '会社のカード', ない項目: 'x' }, noReceipt: 'なくした' }));
   check('経費：支払い方法・領収書がない理由も送る', JSON.stringify([asked[0].data.entry.pay, asked[0].data.entry.pays, asked[0].data.entry.noReceipt]) === JSON.stringify(['会社のカード', { 雑費: '立て替え' }, 'なくした']), JSON.stringify(asked[0]));
+  asked.length = 0; await callApi('yuiExpenseSave', pv({ pay: '会社のカード', noReceipts: { 雑費: 'なくした', ない項目: 'x', 新幹線代: '' } }));
+  check('経費：領収書がない理由は、使った項目の分だけ送る', JSON.stringify(asked[0].data.entry.noReceipts) === JSON.stringify({ 雑費: 'なくした' }), JSON.stringify(asked[0]));
+  asked.length = 0; await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'a'.repeat(16), data: 'data:image/jpeg;base64,/9j/AAAA', item: '駐車場代' }));
+  check('経費：写真に項目名を付けて送る', asked[0].data.item === '駐車場代', JSON.stringify(asked[0]));
   asked.length = 0;
   const lp = w => pv({ amounts: { 雑費: 300 }, pay: '会社のカード', pays: {}, lines: { 雑費: [{ memo: '電池', amount: 100, pay: '会社のカード' }, { memo: '紙', amount: 200, pay: w }] } });
   check('経費：1件ごとの支払い方法も、ないものは送らない', /支払い方法/.test(await cerr('yuiExpenseSave', lp('x'))) && asked.length === 0);
