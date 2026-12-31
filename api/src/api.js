@@ -1041,7 +1041,7 @@ async function yuiExpenseAsk(c, p, op, data) {
   if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
   return Object.assign({}, j.data, { read: !!c.env.ANTHROPIC_API_KEY }); // read：領収書の読み取りが使えるか
 }
-const YUI_EXPENSE_PAYS = ['会社のカード', '渡された現金', '立て替え']; // 管理表の EXPENSE_PAY と同じ言葉
+const YUI_EXPENSE_PAYS = ['会社のカード', '会社の振込', '渡された現金', '立て替え']; // 管理表の EXPENSE_PAY と同じ言葉
 const expenseCode = v => { if (!/^k[0-9a-f]{15}$/.test(String(v || ''))) throw new AppError('ページを読み込み直してから、もう一度お試しください'); return String(v); };
 async function yuiExpenseInfo(c, p) { return yuiExpenseAsk(c, p, 'expenseInfo', {}); }
 async function yuiExpenseSave(c, p) {

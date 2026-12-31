@@ -109,6 +109,7 @@
   .link { font-size:14px; text-decoration:underline; text-underline-offset:4px; color:var(--main); background:none; border:0; padding:0; min-height:44px; }
   .whatRow { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; } .whatRow span { flex-basis:100%; font-size:14px; font-weight:700; margin-bottom:-2px; } .whatRow button { min-height:46px; padding:0 14px; font-size:16px; color:var(--main); background:#fff; border:1px solid var(--main); border-radius:6px; } .whatRow button.on { color:#fff; background:var(--main); font-weight:700; } .whatRow button.on:before { content:"✓ "; } #form.locked #what { display:none; }
   .det { grid-column:1 / -1; min-width:0; } .det input { width:100%; } .det.bad input { border:2px solid var(--accent); } .det .fieldErr { margin:6px 0 0 !important; }
+  .pick { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; } .pick button { padding:4px 0; } @media (max-width:359px) { .pick { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .pick:empty { display:none; } .pick { grid-column:1 / -1; } .money .it > .pick, .money .part .pick { margin-top:2px; } .money .part .pick { padding-right:8px; } .pick button { min-height:46px; font-size:14px; line-height:1.3; }
   .pick.bad { outline:2px solid var(--accent); outline-offset:4px; border-radius:6px; } .pick .fieldErr { grid-column:1 / -1; margin:0 !important; }
   .paySum { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:8px 0; border-top:1px solid var(--line); } .paySum:first-child { border-top:0; } .paySum b { font-size:18px; font-variant-numeric:tabular-nums; } .paySum.none { color:var(--accent); font-weight:700; }
@@ -189,7 +190,7 @@ let auto = {}, gen = 0; // auto：自動で入れた日付（手で直したら�
 let rows = {}, opened = {}; // rows：項目 → [{ memo, amount, round（往復）, p（読み取った写真）, hand（手で直した） }]
 const seen = {}; // 見た・送った写真（番号 → 画像）。同じ写真を何度も読み込まない
 let options = ''; // 今出しているお客様の選択肢
-const PAYS = ['会社のカード', '渡された現金', '立て替え']; // 管理表と同じ言葉
+const PAYS = ['会社のカード', '会社の振込', '渡された現金', '立て替え']; // 管理表と同じ言葉
 const IN_OTHER = 'ほかの項目の領収書に含まれる', LATER = 'あとで付ける', NO_REC = ['電車・バスで出ない', 'なくした', LATER, IN_OTHER];
 let drawing = false; // 欄を作り直している間。消した欄の金額が書き戻されないように
 let shown = {}; // 「何に使いましたか？」で押した項目
@@ -298,7 +299,7 @@ async function homeCall(f, done) {
 }
 const same = (a, b) => a.id === b.id && a.date === b.date;
 function sendNone(p) {
-  if (!confirm(p.label + '　撮影日 ' + jpDate(p.date) + '\n会社のカードも、渡された現金も、立て替えもありませんか？')) return;
+  if (!confirm(p.label + '　撮影日 ' + jpDate(p.date) + '\n会社のカードも、会社の振込も、渡された現金も、立て替えもありませんか？')) return;
   homeCall(async () => { if ((D.pending || []).some(x => same(x, p))) setData(await call('yuiExpenseSave', { code: 'k' + hex(16).slice(1), isNew: true, entry: { id: p.id, date: p.date, none: true } })); }, '「経費なし」を受け付けました');
 }
 function undoNone(e) { if (confirm(e.label + '　' + jpDate(e.date) + '\n「経費なし」を取り消しますか？')) homeCall(async () => setData(await call('yuiExpenseDelete', { code: e.code })), '「経費なし」を取り消しました'); }
@@ -404,7 +405,9 @@ function values() {
   return { by, pay, pays, noReceipts: Object.fromEntries(D.items.filter(i => amounts[i.key] && noRec[i.key] && !photosOf(i.key).length).map(i => [i.key, noRec[i.key]])), id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
-const words = t => /高速/.test(t) ? ['区間ごと・往復', '次の区間を足す', '区間', '練馬〜軽井沢', true]
+const words = t => /楽曲/.test(t) ? ['1曲ずつ計算', 'もう1曲足す', '曲名', '〇〇（曲名）の申請料', false]
+  : /DVD/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚・送料込み', false]
+  : /高速/.test(t) ? ['区間ごと・往復', '次の区間を足す', '区間', '練馬〜軽井沢', true]
   : /飛行機/.test(t) ? ['乗り継ぎ・往復', '次の区間を足す', '区間', '羽田〜新千歳', true]
   : /線|バス|タクシー/.test(t) ? ['乗り換え・往復', '次の区間を足す', '区間', /バス|タクシー/.test(t) ? '軽井沢駅〜式場' : '渋谷〜新宿', true]
   : /駐車/.test(t) ? ['1件ずつ計算', 'もう1件足す', '場所', '〇〇駐車場', false]
@@ -416,10 +419,10 @@ const words = t => /高速/.test(t) ? ['区間ごと・往復', '次の区間を
 const visible = i => !!shown[i.key] || rows[i.key].some(l => !blank(l)) || photosOf(i.key).length > 0;
 const photosOf = k => photos.filter(p => p.item === k);
 /** ボタンの短い名前 */
-const short = i => i.title === '在来線代' ? '電車' : i.title === '宿泊費' ? '宿泊' : i.title.replace(/代$/, '');
+const short = i => i.title === '在来線代' ? '電車' : i.group || i.title === '宿泊費' ? i.title.replace(/費$/, '') : i.title.replace(/代$/, '');
 /** 「何に使いましたか？」のボタン。押すと入力欄を出す。もう一度押すと消す（入っていれば確かめる） */
 function drawWhat() {
-  const groups = []; D.items.forEach(i => { const g = i.category && i.category !== i.title ? i.category : 'その他'; const x = groups.find(y => y.g === g); x ? x.list.push(i) : groups.push({ g, list: [i] }); });
+  const groups = []; D.items.forEach(i => { const g = i.group || (i.category && i.category !== i.title ? i.category : 'その他'); const x = groups.find(y => y.g === g); x ? x.list.push(i) : groups.push({ g, list: [i] }); });
   $('what').innerHTML = groups.map(x => `<div class="whatRow"><span>${esc(x.g)}</span>${x.list.map(i => `<button type="button" data-what="${esc(i.key)}" class="${visible(i) ? 'on' : ''}" aria-pressed="${visible(i)}">${esc(short(i))}</button>`).join('')}</div>`).join('');
   $('moneyHelp').classList.toggle('hidden', !D.items.some(visible));
 }
