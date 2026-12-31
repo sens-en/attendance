@@ -639,7 +639,7 @@ function chooseDay(d) { day = d; drawCal(); const r = $('list').getBoundingClien
 function drawSlots() {
   const x = data.days.find(v => v.date === day);
   $('list').innerHTML = x ? `<div class="day"><h3 class="dayTitle">${fmtDay(x.date, x.wd)}の空き時間</h3><div class="slots">${
-    x.slots.map(t => `<button type="button" class="slot${pick && pick.date === x.date && pick.time === t ? ' on' : ''}" data-d="${x.date}" data-t="${t}" onclick="choose(this)">${t}〜</button>`).join('')}</div></div>` : '';
+    x.slots.map(t => `<button type="button" class="slot${pick && pick.date === x.date && pick.time === t ? ' on' : ''}" data-d="${x.date}" data-t="${t}" onclick="choose(this)">${hm(t)}〜</button>`).join('')}</div></div>` : '';
 }
 function choose(b) {
   if (errAt === $('calBox')) clearFieldErr();

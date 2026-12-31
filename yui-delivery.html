@@ -41,7 +41,7 @@
   .cust .top { display:flex; justify-content:space-between; gap:12px; font-weight:700; } .cust .top i { font-style:normal; color:var(--main); font-size:20px; line-height:1.2; }
   .sub { font-size:14px; color:var(--sub); }
   .st { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; margin:8px 0 0; padding:8px 0 0; border-top:1px solid var(--line); font-size:15px; }
-  .st b { font-weight:400; text-align:right; white-space:nowrap; } .g { color:var(--ok); } .r { color:var(--accent); font-weight:700 !important; }
+  .st b { font-weight:400; text-align:right; white-space:nowrap; } .st .until { grid-column:1 / -1; margin-top:-4px; } .g { color:var(--ok); } .r { color:var(--accent); font-weight:700 !important; }
   .empty { text-align:center; color:var(--sub); padding:24px 0; margin:0; }
   /* ムービー・送り先を選ぶ */
   .pick { display:flex; width:100%; align-items:center; gap:12px; min-height:56px; padding:8px 12px; margin:8px 0 0; text-align:left; font-size:16px; line-height:1.4; color:var(--text); background:#fff; border:1px solid var(--box); border-radius:6px; }
@@ -128,7 +128,7 @@ const dis = ok => ok && !busy ? '' : ' disabled';
 
 function drawHome() {
   const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(jp(c.wedding) || '未定')}・${esc(c.id)}</span>` +
-    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '').replace(/（.）/, ''))}</b>`).join('') || '<span class="sub">送るムービーがまだ書かれていません</span><b></b>'}</span></button>`;
+    `<span class="st">${c.movies.map(m => `<span>${esc(m.name)}</span><b class="${STATE[m.state][1]}">${esc(stateOf(m).replace('お客様の', '')).replace('（', '</b><b class="until">（')}</b>`).join('') || '<span class="sub">送るムービーがまだ書かれていません</span><b></b>'}</span></button>`;
   return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + (D.customers.length ? '<h2>あなたが撮影担当のお客様</h2>' + D.customers.map(card).join('') : '<p class="empty">あなたが撮影担当のお客様は、いまいません。<br>いるはずのときは、撮影表の「撮影担当」を確認してください。</p>');
 }
 
