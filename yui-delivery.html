@@ -248,7 +248,7 @@ $('view').addEventListener('click', e => {
   const b = e.target.closest('button, a'); if (!b || b.disabled || busy) return;
   const s = b.dataset;
   if (s.open) openForm(s.open);
-  else if (s.movie) { toggle(s.movie); delete bad.movies; draw(); keep(); }
+  else if (s.movie) { toggle(s.movie); delete bad.movies; error(''); draw(); keep(); }
   else if (s.remove) { F.movies = F.movies.filter(k => k !== s.remove); work(() => call('yuiDeliveryMovie', { id: F.id, remove: s.remove })); }
   else if (s.cancel) { cancel = { id: sent ? sent.id : F.id, sendId: s.cancel }; go('cancel'); }
   else if (b.id === 'openVideo') { R.opened = true; keep(); setTimeout(draw, 300); }
