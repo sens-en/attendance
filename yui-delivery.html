@@ -27,6 +27,7 @@
   .q.bad { border:2px solid var(--accent); }
   .qt { display:block; font-size:16px; font-weight:700; margin:0 0 6px; }
   .opt2 { font-size:13px; font-weight:400; color:var(--sub); margin-left:8px; }
+  .auto { background-color:var(--tint) !important; border-color:var(--main) !important; }
   .help { font-size:14px; color:var(--sub); margin:8px 0 0; }
   .big { font-size:19px; font-weight:700; line-height:1.4; margin:0; }
   .fieldErr { color:var(--accent); font-size:15px; font-weight:700; margin:10px 0 0; }
@@ -78,6 +79,23 @@ const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.t
 // 日付の書き方は、管理表・メール・LINEとそろえる：2026/12/31(木)、時刻つきは 2026/12/31(木) 9:00
 const jp = d => d ? d.replace(/-/g, '/') + '(' + '日月火水木金土'[new Date(d + 'T00:00:00').getDay()] + ')' : '';
 const GIGA = /^https?:\/\/([\w-]+\.)*(gigafile\.nu|xgf\.nu)(\/|$)/i;
+/** ギガファイル便のURL（gigafile.nu/0110-…）の4桁を期限の日付に。今日から先で一番近い年にする。保存できるのは150日までなので、それより先は古いURL・日付ではないとみて入れない */
+function gigaExpire(url) {
+  const m = url.trim().match(/^https?:\/\/(?:[\w-]+\.)*gigafile\.nu\/(\d\d)(\d\d)-/i); if (!m || !D) return '';
+  const y = Number(D.today.slice(0, 4)), days = d => (new Date(d + 'T00:00:00Z') - new Date(D.today + 'T00:00:00Z')) / 864e5;
+  for (const x of [y, y + 1]) { const d = x + '-' + m[1] + '-' + m[2], t = new Date(d + 'T00:00:00Z'); if (!isNaN(t) && t.toISOString().slice(0, 10) === d && days(d) >= 0) return days(d) <= 150 ? d : ''; }
+  return '';
+}
+const expireHelp = () => F.expireAuto ? 'URLから自動で入れました。ギガファイル便の画面に出る「ダウンロード期限」と同じか、確かめてください。' : 'ギガファイル便の画面に出る「ダウンロード期限」です。';
+/** URLを貼ったとき：期限を入れる。違うURLに貼り直したら入れ直し、読み取れないURLになったら、自動で入れた期限は消す */
+function autoExpire() {
+  const d = gigaExpire(F.url);
+  if (d ? d === F.expireFrom : !F.expireAuto) { if (!d) F.expireFrom = ''; return; }
+  F.expire = d; F.expireFrom = d; F.expireAuto = !!d; if (d) delete bad.expire;
+  $('expire').value = d; $('expire').disabled = false; $('none').checked = false; if (d && $('q-expire').classList.contains('bad')) return draw();
+  showAuto();
+}
+function showAuto() { $('expire').classList.toggle('auto', !!F.expireAuto); $('expireHelp').textContent = expireHelp(); }
 const DRAFT = 'yui-delivery-draft:' + auth.u + (only && ':' + only);
 
 let D = null, step = 'home', busy = false;
@@ -154,7 +172,7 @@ function drawForm() {
   h += c.groups.length === 1 ? `<div class="q"><span class="qt">送り先</span>グループLINE「${esc(c.groups[0])}」</div>`
     : `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
   h += `<div ${box('url')}><label class="qt" for="url">動画のURL</label><input type="url" id="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(F.url)}">${err('url')}</div>` +
-    `<div ${box('expire')}><label class="qt" for="expire">ダウンロードの期限</label><input type="date" id="expire" min="${esc(D.today)}" value="${F.expire === 'none' ? '' : esc(F.expire)}"${F.expire === 'none' ? ' disabled' : ''}><p class="help">ギガファイル便の画面に出る「保存期限」です。</p>` +
+    `<div ${box('expire')}><label class="qt" for="expire">ダウンロードの期限</label><input type="date" id="expire"${F.expireAuto ? ' class="auto"' : ''} min="${esc(D.today)}" value="${F.expire === 'none' ? '' : esc(F.expire)}"${F.expire === 'none' ? ' disabled' : ''}><p class="help" id="expireHelp" aria-live="polite">${expireHelp()}</p>` +
     `<label class="chk${giga || !F.url.trim() ? ' hidden' : ''}" id="noneBox"><input type="checkbox" id="none"${F.expire === 'none' ? ' checked' : ''}><span>期限はありません</span></label>${err('expire')}</div>` +
     `<div class="q"><label class="qt" for="message">お客様への一言<span class="opt2">なくても送れます</span></label><textarea id="message" maxlength="300">${esc(F.message)}</textarea></div>`;
   return h + `<button type="button" class="btn" data-do="review"${dis(true)}>${busy ? '確かめています…' : '内容を確認する'}</button>`;
@@ -254,9 +272,10 @@ $('view').addEventListener('click', e => {
 });
 $('view').addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'url') { F.url = t.value; $('noneBox').classList.toggle('hidden', GIGA.test(t.value.trim()) || !t.value.trim()); }
+  if (t.id === 'url') { F.url = t.value; $('noneBox').classList.toggle('hidden', GIGA.test(t.value.trim()) || !t.value.trim()); autoExpire(); }
   if (t.id === 'expire' || t.id === 'message' || t.id === 'addName') F[t.id] = t.value;
-  if (t.id === 'none') { F.expire = t.checked ? 'none' : ''; draw(); }
+  if (t.id === 'expire') { F.expireAuto = false; showAuto(); }
+  if (t.id === 'none') { F.expireAuto = false; F.expire = t.checked ? 'none' : ''; draw(); }
   if (t.dataset.chk) { R[t.dataset.chk] = t.checked; draw(); }
   keep();
 });
