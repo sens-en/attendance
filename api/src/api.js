@@ -1140,11 +1140,9 @@ async function yuiDeliverySend(c, p) {
   const url = deliveryText(p.url, 1001);
   if (!/^https:\/\//.test(url)) throw new AppError('動画のURLを貼ってください（https:// から）');
   if (p.expire !== 'none' && !YMD.test(p.expire || '')) throw new AppError('ダウンロードの期限を入れてください');
-  const to = String(p.to || '');
-  if (to !== 'group' && !/^[0-9a-f]{16}$/.test(to)) throw new AppError('送り先を選んでください');
   const flags = {};
   for (const k of ['check', 'checked', 'last', 'sameOk', 'secretOk']) flags[k] = p[k] === true;
-  return yuiDeliveryAsk(c, p, 'deliverySend', Object.assign({ id, sendId, movies, url, expire: p.expire, message: deliveryText(p.message, 300), to }, flags));
+  return yuiDeliveryAsk(c, p, 'deliverySend', Object.assign({ id, sendId, movies, url, expire: p.expire, message: deliveryText(p.message, 300) }, flags));
 }
 async function yuiDeliveryCancel(c, p) { return yuiDeliveryAsk(c, p, 'deliveryCancel', { id: deliveryId(p), sendId: deliverySendId(p) }); }
 /** 撮影表にないムービーを足す（name）・消す（remove） */

@@ -261,15 +261,15 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   const u = 'cd'.repeat(8), xs = nodeCrypto.createHmac('sha256', env.YUI_KEY).update('expense:' + u).digest('hex').slice(0, 32), au = { u, s: xs }, f0 = globalThis.fetch;
   let reply = { ok: true, data: { staff: '片山', customers: [] } }; asked.length = 0;
   globalThis.fetch = async (url, o) => { asked.push(JSON.parse(o.body)); if (reply === 'down') throw new Error('timeout'); return { status: 200, text: async () => JSON.stringify(reply) }; };
-  const sd = x => Object.assign({}, au, { id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: ' https://84.gigafile.nu/a ', expire: '2027-04-10', to: 'group', message: ' お待たせ ', check: true, x: 1 }, x);
+  const sd = x => Object.assign({}, au, { id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: ' https://84.gigafile.nu/a ', expire: '2027-04-10', to: 'x', message: ' お待たせ ', check: true, x: 1 }, x);
   check('納品：署名が違えば何もできない（管理表にも聞かない）', (await Promise.all(['yuiDeliveryInfo', 'yuiDeliverySend', 'yuiDeliveryCancel', 'yuiDeliveryMovie'].map(fn => cerr(fn, sd({ s: csig, name: 'x' }))))).every(e => /使えません/.test(e)) && asked.length === 0);
   check('納品：開いたとき', (await callApi('yuiDeliveryInfo', au)).out.staff === '片山' && asked[0].op === 'deliveryInfo' && asked[0].data.u === u && asked[0].key === env.YUI_KEY);
   asked.length = 0;
-  const badSend = [[{ id: '' }, /お客様/], [{ sendId: '1' }, /読み込み直して/], [{ movies: ['../x'] }, /ムービー/], [{ url: 'http://x.jp' }, /URL/], [{ expire: '' }, /期限/], [{ to: 'U123' }, /送り先/]];
+  const badSend = [[{ id: '' }, /お客様/], [{ sendId: '1' }, /読み込み直して/], [{ movies: ['../x'] }, /ムービー/], [{ url: 'http://x.jp' }, /URL/], [{ expire: '' }, /期限/]];
   let okBad = true; for (const [x, re] of badSend) okBad = okBad && re.test(await cerr('yuiDeliverySend', sd(x)));
   check('納品：足りない・おかしい入力は管理表へ送らない', okBad && asked.length === 0);
   await callApi('yuiDeliverySend', sd());
-  check('納品：決めた項目だけを渡す（確かめていないものは false）', JSON.stringify(asked[0].data) === JSON.stringify({ u, id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: 'https://84.gigafile.nu/a', expire: '2027-04-10', message: 'お待たせ', to: 'group', check: true, checked: false, last: false, sameOk: false, secretOk: false }), JSON.stringify(asked[0].data));
+  check('納品：決めた項目だけを渡す（確かめていないものは false）', JSON.stringify(asked[0].data) === JSON.stringify({ u, id: cid, sendId: '1'.repeat(32), movies: ['OP', 'X1'], url: 'https://84.gigafile.nu/a', expire: '2027-04-10', message: 'お待たせ', check: true, checked: false, last: false, sameOk: false, secretOk: false }), JSON.stringify(asked[0].data));
   asked.length = 0; await callApi('yuiDeliveryCancel', sd()); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, name: '生い立ち', secret: true })); await callApi('yuiDeliveryMovie', Object.assign({}, au, { id: cid, remove: 'X1' }));
   check('納品：取り消し・ムービーを足す・消す', asked.map(a => a.op).join() === 'deliveryCancel,deliveryMovie,deliveryMovie' && asked[1].data.secret === true && asked[2].data.remove === 'X1' && /名前/.test(await cerr('yuiDeliveryMovie', Object.assign({}, au, { id: cid }))));
   reply = { ok: true, data: { error: 'このURLは、鈴木様に送ったものと同じです' } }; check('納品：管理表が書いた理由はそのまま見せる', /鈴木様/.test(await cerr('yuiDeliverySend', sd())));

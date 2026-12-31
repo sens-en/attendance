@@ -45,7 +45,7 @@
   .empty { text-align:center; color:var(--sub); padding:24px 0; margin:0; }
   /* ムービー・送り先を選ぶ */
   .pick { display:flex; width:100%; align-items:center; gap:12px; min-height:56px; padding:8px 12px; margin:8px 0 0; text-align:left; font-size:16px; line-height:1.4; color:var(--text); background:#fff; border:1px solid var(--box); border-radius:6px; }
-  .pick:before { content:""; flex:none; width:24px; height:24px; border:2px solid var(--box); border-radius:5px; font-size:17px; font-weight:700; line-height:20px; text-align:center; color:#fff; } .pick[role=radio]:before { border-radius:50%; }
+  .pick:before { content:""; flex:none; width:24px; height:24px; border:2px solid var(--box); border-radius:5px; font-size:17px; font-weight:700; line-height:20px; text-align:center; color:#fff; }
   .pick[aria-checked=true] { background:var(--tint); border-color:var(--main); box-shadow:inset 0 0 0 1px var(--main); font-weight:700; } .pick[aria-checked=true]:before { content:"✓"; background:var(--main); border-color:var(--main); }
   .pick span { flex:1; min-width:0; overflow-wrap:anywhere; } .pick small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .pick small.r { color:var(--accent); }
   .tag { display:inline-block; font-size:12px; font-weight:700; color:#7a4b00; background:#fff1cc; border:1px solid #e3c25c; border-radius:4px; padding:0 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
@@ -58,6 +58,7 @@
   .note, .warn, .msg.err, .done { border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
   .note { background:#fff7e0; border:1px solid #e3c25c; } .warn, .msg.err { background:#fdecec; color:var(--accent); border:1px solid var(--accent); font-weight:700; } .warn p { margin:4px 0 0; color:var(--text); font-weight:400; }
   .done { background:#e6f4ea; color:var(--ok); border:1px solid #9fd3b0; font-weight:700; font-size:16px; } .msg { display:none; } .msg.err { display:block; }
+  .note ol { margin:8px 0 0; padding-left:22px; } .note li { margin:0 0 6px; } .code { display:block; margin:4px 0; padding:8px 10px; background:#fff; border:1px solid var(--box); border-radius:6px; font-weight:700; user-select:all; -webkit-user-select:all; }
   .say { margin:10px 0 0; padding:10px 12px; background:var(--bg); border-radius:6px; font-size:15px; }
 </style>
 </head>
@@ -80,7 +81,7 @@ const GIGA = /^https?:\/\/([\w-]+\.)*(gigafile\.nu|xgf\.nu)(\/|$)/i;
 const DRAFT = 'yui-delivery-draft:' + auth.u;
 
 let D = null, step = 'home', busy = false, findOpen = false, find = '';
-let F = null;    // 入力中：{ id, movies, url, expire, message, to, addOpen, addName, addSecret, sendId, sendKey }
+let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, addSecret, sendId, sendKey }
 let R = null;    // 確認中：{ review, opened, checked, last, sameOk, secretOk }
 let bad = {}, sent = null, cancel = null, toast = ''; // toast：取り消したあと、一覧の上に出す
 
@@ -107,11 +108,11 @@ function restore() {
 }
 /** 中身が同じ間は同じ送信番号（送り直しても、お客様に二重に届かない）。1つでも直したら新しい番号 */
 function sendId() {
-  const key = JSON.stringify([F.id, F.movies, F.url, F.expire, F.message, F.to]);
+  const key = JSON.stringify([F.id, F.movies, F.url, F.expire, F.message]);
   if (F.sendKey !== key) { F.sendKey = key; F.sendId = hex(32); }
   return F.sendId;
 }
-const body = more => Object.assign({ id: F.id, movies: F.movies, url: F.url.trim(), expire: F.expire, message: F.message.trim(), to: F.to, sendId: sendId() }, more);
+const body = more => Object.assign({ id: F.id, movies: F.movies, url: F.url.trim(), expire: F.expire, message: F.message.trim(), sendId: sendId() }, more);
 
 function go(s) { step = s; bad = {}; error(''); draw(); keep(); scrollTo(0, 0); }
 async function work(fn) {
@@ -139,7 +140,7 @@ function drawForm() {
   const c = cust(F.id), p = picked(), secret = p.filter(m => m.secret), mixed = secret.length > 0 && secret.length < p.length, giga = GIGA.test(F.url.trim());
   const err = k => bad[k] ? `<p class="fieldErr">${esc(bad[k])}</p>` : '', box = k => 'class="q' + (bad[k] ? ' bad' : '') + '" id="q-' + k + '"';
   let h = `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jpFull(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>`;
-  if (c.surprise) h += '<div class="note"><b>お相手に内緒のご契約です。</b>送り先を、よく確かめてください。</div>';
+  if (c.surprise) h += '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>';
   if (c.lastShoot && c.lastShoot >= D.today) h += `<div class="note">撮影がまだ終わっていません（最後の撮影日 ${esc(jp(c.lastShoot))}）。お客様が合っているか、確かめてください。</div>`;
   c.sends.forEach(s => { h += `<div class="q"><b>${esc(s.movies)}</b><br><span class="sub">${esc(when(s.at))} に${s.staff ? esc(s.staff) + 'さんが' : ''}送りました・お客様の確認待ち</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この納品を取り消す</button></div>`; });
   h += `<div ${box('movies')}><span class="qt">どのムービーですか？</span>` + c.movies.map(m => {
@@ -149,36 +150,34 @@ function drawForm() {
     err('movies') + `<p class="help">1つのURLにまとめたときは、いくつでも選べます。</p>` +
     (F.addOpen ? `<div class="addBox"><label class="qt" for="addName">その他のムービーの名前</label><input type="text" id="addName" maxlength="30" placeholder="例）生い立ちムービー" value="${esc(F.addName)}"><label class="chk"><input type="checkbox" id="addSecret"${F.addSecret ? ' checked' : ''}><span>お相手に内緒のムービー</span></label><div class="two"><button type="button" class="btn o" style="margin:0" data-do="addClose">やめる</button><button type="button" class="btn" style="margin:0" data-do="add"${dis(true)}>足す</button></div></div>`
       : '<button type="button" class="link" data-do="addOpen">＋ その他のムービーを足す</button>') + '</div>';
-  if (secret.length) {
-    const opt = (v, t, s) => `<button type="button" class="pick" role="radio" aria-checked="${F.to === v}" data-to="${esc(v)}"><span>${t}<small>${s}</small></span></button>`;
-    h += `<div ${box('to')}><span class="qt">どこに送りますか？</span><p class="help" style="margin-top:0">${esc(secret.map(m => m.name).join('・'))}は、お相手に内緒です。</p>` +
-      (mixed ? '<p class="fieldErr">1対1のLINEに送るときは、ほかのムービーと分けて送ってください。</p>' : c.users.length ? c.users.map(u => opt(u.key, esc(u.name) + 'さん', '1対1のLINE。グループには何も出ません')).join('')
-        : '<div class="note" style="margin:10px 0 0">1対1のLINEが、まだつながっていません。依頼した方に公式LINEとつないでもらう必要があるので、管理者に知らせてください。</div>') +
-      opt('group', 'グループLINE', '<span class="r">お相手にも見えます</span>') + err('to') + '</div>';
-  } else if (c.groups.length !== 1) h += `<div class="warn">${c.groups.length ? 'グループLINEが2つ以上つながっています' : 'グループLINEがつながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
+  const to = secret.length ? c.secretGroups : c.groups;
+  if (mixed) h += '<div class="warn">分けて送ってください<p>お相手に内緒のムービーは、サプライズ用のグループLINEに送ります。ほかのムービーとは一緒に送れません。</p></div>';
+  else if (to.length === 1) h += `<div class="q"><span class="qt">送り先</span>${esc(kind(secret.length))}「${esc(to[0])}」${secret.length ? '<p class="help">ふだんのグループLINEには、何も出ません。</p>' : ''}</div>`;
+  else if (secret.length && !to.length) h += `<div class="note"><b>サプライズ用のグループLINEが、まだありません</b><ol><li>LINEで新しいグループを作り、結の公式アカウントだけを入れる</li><li>そのグループに、次の文字を送る<span class="code">#サプライズ ${esc(c.id)}</span></li><li>「登録しました」と返事が来たら、ご依頼の方だけを招待する</li></ol><button type="button" class="btn o" data-do="reload"${dis(true)}>登録できたか確かめる</button></div>`;
+  else h += `<div class="warn">${kind(secret.length)}が${to.length ? '2つ以上つながっています' : 'つながっていません'}<p>このままでは送れません。管理者に知らせてください。</p></div>`;
   h += `<div ${box('url')}><label class="qt" for="url">動画のURL</label><input type="url" id="url" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(F.url)}">${err('url')}</div>` +
     `<div ${box('expire')}><label class="qt" for="expire">ダウンロードの期限</label><input type="date" id="expire" min="${esc(D.today)}" value="${F.expire === 'none' ? '' : esc(F.expire)}"${F.expire === 'none' ? ' disabled' : ''}><p class="help">ギガファイル便の画面に出る「保存期限」です。</p>` +
     `<label class="chk${giga || !F.url.trim() ? ' hidden' : ''}" id="noneBox"><input type="checkbox" id="none"${F.expire === 'none' ? ' checked' : ''}><span>期限はありません</span></label>${err('expire')}</div>` +
     `<div class="q"><label class="qt" for="message">お客様への一言<span class="opt2">なくても送れます</span></label><textarea id="message" maxlength="300">${esc(F.message)}</textarea></div>`;
   return h + `<button type="button" class="btn" data-do="review"${dis(true)}>${busy ? '確かめています…' : '内容を確認する'}</button>`;
 }
+const kind = secret => secret ? 'サプライズ用のグループLINE' : 'グループLINE';
 const when = iso => { const x = new Date(iso); return (x.getMonth() + 1) + '/' + x.getDate() + ' ' + x.getHours() + ':' + String(x.getMinutes()).padStart(2, '0'); };
 
 function drawReview() {
   const c = cust(F.id), p = picked(), again = p.some(m => m.state !== 'none'), v = R.review, title = p.map(m => m.name).join('・'), url = F.url.trim();
   const left = c.movies.filter(m => m.state === 'none' && !F.movies.includes(m.key)), fixing = c.movies.filter(m => m.state === 'fix' && !F.movies.includes(m.key));
   const after = [left.length ? '残り：' + left.map(m => m.name).join('・') : '', fixing.length ? '修正中：' + fixing.map(m => m.name).join('・') : '', c.disc && !c.discArrived ? c.disc + 'は、届いたあとに確認ボタンを自動で送ります' : ''].filter(Boolean).join('\n');
-  const secretGroup = F.to === 'group' && p.some(m => m.secret);
-  const ready = R.opened && R.checked && (!v.last || R.last) && (!v.same || R.sameOk) && (!secretGroup || R.secretOk);
+  const ready = R.opened && R.checked && (!v.last || R.last) && (!v.same || R.sameOk) && (!c.surprise || R.secretOk);
   const chk = (k, text, on) => `<label class="chk${on === false ? ' off' : ''}"><input type="checkbox" data-chk="${k}"${R[k] ? ' checked' : ''}${on === false ? ' disabled' : ''}><span>${text}</span></label>`;
-  return (secretGroup ? '<div class="warn">お相手に内緒のムービーを、グループLINEに送ろうとしています<p>お相手にも見えます。内緒のまま渡すときは「直す」を押して、1対1のLINEを選んでください。</p></div>' : '') +
+  return (c.surprise ? '<div class="note"><b>お相手に内緒のご契約です。</b>送り先のグループに、お相手が入っていないか確かめてください。</div>' : '') +
     (v.same ? `<div class="warn">${esc(v.same)}</div>` : '') +
     `<div class="q"><span class="qt">この内容で送ります</span><p class="big">${esc(c.label)}</p><p class="big">${esc(title)}</p><dl class="dl">` +
     [['種類', again ? '修正版' : 'はじめての納品'], ['送り先', v.to], ['URL', url], ['動画の期限', F.expire === 'none' ? 'なし' : jp(F.expire)], ['確認の期限', left.length || fixing.length || (c.disc && !c.discArrived) ? '全部そろってから' + D.days + '日' : jp(v.until)], ['一言', F.message.trim() || 'なし'], ['このあと', after || '残りはありません。お客様の確認が終わると、検収済みになります']]
       .map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('') + '</dl></div>' +
     `<div class="q"><a class="btn o" id="openVideo" style="margin-top:0" href="${esc(url)}" target="_blank" rel="noopener noreferrer">動画を開いて確かめる</a>` +
     chk('checked', `開いて、<b>${esc(c.label)}</b>の<b>${esc(title)}</b>だと確かめました`, !!R.opened) +
-    (v.last ? chk('last', 'データで納品するムービーは、これで全部です') : '') + (v.same ? chk('sameOk', '同じURLで間違いありません') : '') + (secretGroup ? chk('secretOk', '<b>お相手に見えてもよい</b>と確かめました') : '') + '</div>' +
+    (v.last ? chk('last', 'データで納品するムービーは、これで全部です') : '') + (v.same ? chk('sameOk', '同じURLで間違いありません') : '') + (c.surprise ? chk('secretOk', '送り先のグループに、<b>お相手がいない</b>と確かめました') : '') + '</div>' +
     (R.opened ? '' : '<p class="help" style="text-align:center">動画を開くと、チェックを付けられます。</p>') +
     `<button type="button" class="btn" data-do="send"${dis(ready)}>${busy ? '送っています…' : 'お客様に送る'}</button><button type="button" class="btn o" data-do="edit"${dis(true)}>直す</button>`;
 }
@@ -190,7 +189,7 @@ function drawSent() {
 function drawCancel() {
   const c = cust(cancel.id), s = c.sends.find(x => x.sendId === cancel.sendId);
   if (!s) return '<div class="note">この納品は、もう取り消せません（お客様が答えたか、新しい動画を送っています）。</div><button type="button" class="btn" data-do="home">一覧に戻る</button>';
-  return `<div class="q"><span class="qt">この納品を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・${s.secret ? '1対1のLINE' : 'グループLINE'}に、次のお知らせを送ります</p>` +
+  return `<div class="q"><span class="qt">この納品を取り消しますか？</span><p class="big">${esc(c.label)}</p><p class="big">${esc(s.movies)}</p><p class="help">・お客様の確認ボタンは使えなくなります<br>・送る前の状態に戻ります<br>・${kind(s.secret)}に、次のお知らせを送ります</p>` +
     `<p class="say">先ほどお送りした${esc(s.movies)}は、こちらの手違いでした。恐れ入りますが、ご確認はお待ちください。あらためてお送りいたします。</p></div>` +
     '<div class="warn">送ったURLは、お客様のLINEから消えません<p>別の方の動画を送ったときは、ギガファイル便でも削除してください。</p></div>' +
     `<button type="button" class="btn red" data-do="cancel"${dis(true)}>${busy ? '取り消しています…' : '取り消して、お知らせを送る'}</button><button type="button" class="btn o" data-do="back"${dis(true)}>やめる</button>`;
@@ -206,20 +205,16 @@ function draw() {
 
 function openForm(id) {
   const c = cust(id);
-  F = { id, movies: [], url: '', expire: '', message: '', to: 'group', addOpen: false, addName: '', addSecret: false };
+  F = { id, movies: [], url: '', expire: '', message: '', addOpen: false, addName: '', addSecret: false };
   const none = c.movies.filter(m => m.state === 'none'); if (none.length === 1 && c.movies.length === 1) toggle(none[0].key);
   R = null; toast = ''; go('form');
 }
 function toggle(key) {
   F.movies = F.movies.includes(key) ? F.movies.filter(k => k !== key) : F.movies.concat(key);
-  const p = picked(), secret = p.filter(m => m.secret).length;
-  F.to = !secret ? 'group' : F.wasSecret && !(secret < p.length && F.to !== 'group') ? F.to : ''; // 内緒のムービーを選んだら、送り先は必ず選び直してもらう
-  F.wasSecret = secret > 0;
 }
 function validate() {
   bad = {}; const url = F.url.trim();
   if (!F.movies.length) bad.movies = 'ムービーを選んでください';
-  if (!F.to) bad.to = '送り先を選んでください';
   if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(url)) bad.url = url ? 'URLだけを貼ってください（https:// から始まるもの）' : '動画のURLを貼ってください';
   if (!F.expire) bad.expire = 'ダウンロードの期限を入れてください';
   else if (F.expire === 'none' && GIGA.test(url)) { F.expire = ''; bad.expire = 'ギガファイル便は、期限を入れてください'; }
@@ -239,6 +234,7 @@ const DO = {
     const m = cust(F.id).movies.find(x => !had.includes(x.key)); if (m) toggle(m.key);
   }),
   review: () => { if (validate()) work(async () => { const r = await call('yuiDeliverySend', body({ check: true })); R = { review: r.review }; step = 'review'; scrollTo(0, 0); }); },
+  reload: () => work(() => call('yuiDeliveryInfo')),
   edit: () => go('form'),
   send: () => work(async () => {
     const c = cust(F.id), info = { id: F.id, label: c.label, movies: names(c, F.movies), to: R.review.to, sendId: F.sendId };
@@ -252,8 +248,7 @@ $('view').addEventListener('click', e => {
   const b = e.target.closest('button, a'); if (!b || b.disabled || busy) return;
   const s = b.dataset;
   if (s.open) openForm(s.open);
-  else if (s.movie) { toggle(s.movie); delete bad.movies; delete bad.to; draw(); keep(); }
-  else if (s.to) { F.to = s.to; delete bad.to; draw(); keep(); }
+  else if (s.movie) { toggle(s.movie); delete bad.movies; draw(); keep(); }
   else if (s.remove) { F.movies = F.movies.filter(k => k !== s.remove); work(() => call('yuiDeliveryMovie', { id: F.id, remove: s.remove })); }
   else if (s.cancel) { cancel = { id: sent ? sent.id : F.id, sendId: s.cancel }; go('cancel'); }
   else if (b.id === 'openVideo') { R.opened = true; keep(); setTimeout(draw, 300); }
