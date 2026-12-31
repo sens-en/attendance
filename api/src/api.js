@@ -1021,14 +1021,16 @@ async function yuiExpenseStaff(c, p) {
   await yuiSigMatch(c, p, 'expense:' + u);
   return u;
 }
-async function yuiExpenseAsk(c, p, op, data) {
+async function yuiStaffAsk(c, p, op, data, ms) {
   const u = await yuiExpenseStaff(c, p);
-  let j;
   try {
-    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(op === 'expenseInfo' || op === 'expenseView' ? 30000 : 90000),
+    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(ms),
       body: JSON.stringify({ key: c.env.YUI_KEY, op, data: Object.assign({ u }, data), test: c.isTest }) });
-    j = JSON.parse(await res.text());
-  } catch (e) { j = {}; }
+    return JSON.parse(await res.text());
+  } catch (e) { return {}; }
+}
+async function yuiExpenseAsk(c, p, op, data) {
+  const j = await yuiStaffAsk(c, p, op, data, op === 'expenseInfo' || op === 'expenseView' ? 30000 : 90000);
   if (!j.ok && op === 'expenseView') throw new AppError('写真を読み込めませんでした。もう一度押してください');
   if (!j.ok) throw new AppError(op === 'expenseInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : YUI_EXPENSE_RETRY);
   if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
@@ -1109,6 +1111,51 @@ async function yuiExpenseRead(c, p) {
   catch (e) { console.error('receipt', e && e.status || '', e && e.name, String(e && e.message || '').slice(0, 200)); throw new AppError(manual); }
 }
 async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelete', { code: expenseCode((p || {}).code) }); }
+
+/* ---------------- 動画の納品（結。スタッフ用。yui-delivery.html。URLの番号・署名は経費入力と同じ） ---------------- */
+// お客様のLINEへ送るのも、記録も、確かめるのも管理表（79_納品ページ.js）。ここは形だけを見て渡す。送信番号はページが決め、送り直しても二重に届かない
+async function yuiDeliveryAsk(c, p, op, data) {
+  const j = await yuiStaffAsk(c, p, op, data, op === 'deliveryInfo' ? 30000 : 90000);
+  if (!j.ok) throw new AppError(op === 'deliveryInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : '終わったか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（お客様に二重には届きません）');
+  if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
+  return j.data;
+}
+const deliveryText = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+function deliveryId(p) {
+  const id = String((p || {}).id || '');
+  if (!/^[A-Z]-\d{6}-\d{3,}$/.test(id)) throw new AppError('お客様を選んでください');
+  return id;
+}
+function deliverySendId(p) {
+  const v = String((p || {}).sendId || '');
+  if (!/^[0-9a-f]{32}$/.test(v)) throw new AppError('ページを読み込み直してから、もう一度お試しください');
+  return v;
+}
+async function yuiDeliveryInfo(c, p) { return yuiDeliveryAsk(c, p, 'deliveryInfo', {}); }
+async function yuiDeliverySend(c, p) {
+  p = p || {};
+  const id = deliveryId(p), sendId = deliverySendId(p);
+  const movies = (Array.isArray(p.movies) ? p.movies : []).map(String).filter(k => /^[A-Z]{1,2}\d{0,3}$/.test(k)).slice(0, 20);
+  if (!movies.length) throw new AppError('ムービーを選んでください');
+  const url = deliveryText(p.url, 1001);
+  if (!/^https:\/\//.test(url)) throw new AppError('動画のURLを貼ってください（https:// から）');
+  if (p.expire !== 'none' && !YMD.test(p.expire || '')) throw new AppError('ダウンロードの期限を入れてください');
+  const to = String(p.to || '');
+  if (to !== 'group' && !/^[0-9a-f]{16}$/.test(to)) throw new AppError('送り先を選んでください');
+  const flags = {};
+  for (const k of ['check', 'checked', 'last', 'sameOk', 'secretOk']) flags[k] = p[k] === true;
+  return yuiDeliveryAsk(c, p, 'deliverySend', Object.assign({ id, sendId, movies, url, expire: p.expire, message: deliveryText(p.message, 300), to }, flags));
+}
+async function yuiDeliveryCancel(c, p) { return yuiDeliveryAsk(c, p, 'deliveryCancel', { id: deliveryId(p), sendId: deliverySendId(p) }); }
+/** 撮影表にないムービーを足す（name）・消す（remove） */
+async function yuiDeliveryMovie(c, p) {
+  p = p || {};
+  const id = deliveryId(p);
+  if (p.remove) return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, remove: deliveryText(p.remove, 5) });
+  const name = deliveryText(p.name, 30);
+  if (!name) throw new AppError('ムービーの名前を入れてください');
+  return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, name, secret: p.secret === true });
+}
 
 async function bookFind(c, p) {
   p = p || {};
@@ -1223,4 +1270,5 @@ export async function checkMissedClockOut(c) {
 
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
   todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
-  yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead };
+  yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead,
+  yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie };

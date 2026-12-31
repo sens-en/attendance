@@ -115,6 +115,7 @@
   .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
   .addHome summary img { width:40px; height:40px; border-radius:9px; flex:none; } .addHome summary span { flex:1; } .addHome summary small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .addHome summary:after { content:"開く"; font-size:14px; font-weight:400; color:var(--main); } .addHome[open] summary:after { content:"閉じる"; }
   .addHome ol { margin:0; padding:4px 14px 14px 38px; } .addHome li { margin:8px 0 0; } .addHome p { margin:0; padding:0 14px 14px; font-size:14px; color:var(--sub); } .addHome svg { width:20px; height:20px; vertical-align:-4px; }
+  .other { display:block; margin:24px 0 0; padding:14px; text-align:center; font-weight:700; color:var(--main); background:var(--card); border:1px solid var(--line); border-radius:8px; text-decoration:none; }
   .addHome .ext { display:block; margin:0 14px 14px; padding:13px; text-align:center; font-weight:700; color:#fff; background:var(--main); border-radius:8px; text-decoration:none; }
   /* お知らせ・入力漏れ */
   .note { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
@@ -142,6 +143,7 @@
     <div id="todo"></div>
     <div id="cash"></div>
     <div id="list"></div>
+    <a class="other" id="toDelivery" href="yui-delivery.html">動画の納品ページを開く</a>
     <div id="addHome"></div>
   </section>
 
@@ -173,6 +175,7 @@ if (q.get('id') || q.get('openExternalBrowser')) try { // お客様を選んだU
 } catch (e) {}
 else if (history.state && history.state.id) q.set('id', history.state.id);
 const $ = id => document.getElementById(id);
+$('toDelivery').href = 'yui-delivery.html?' + new URLSearchParams(auth); // 番号・署名は同じ
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
 const MAX_PHOTOS = 10, DRAFT = 'yui-expense-draft:' + auth.u;
