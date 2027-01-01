@@ -13,7 +13,15 @@ async function askHealth(env) {
   let r;
   try { r = JSON.parse(text); } catch (e) { throw new Error('返事が読めません（http ' + res.status + '）'); }
   if (!r.ok || !r.data || !Array.isArray(r.data.late)) throw new Error(String(r.error || '返事の形が違います').slice(0, 200));
-  return r.data.late;
+  return r.data;
+}
+
+/** 知らせる相手: 管理表の「通知先（管理者）」（見張りのたびに覚え直す）。まだ分からなければ、アプリの管理者 */
+export async function adminTo(db) {
+  const row = await db.prepare("SELECT value FROM meta WHERE key = 'yui_watch'").first();
+  const to = row ? JSON.parse(row.value).to || [] : [];
+  if (to.length) return to;
+  return (await db.prepare("SELECT email FROM staff WHERE admin = 'はい' AND active <> 'いいえ' AND email <> ''").all()).results.map(r => r.email);
 }
 
 export async function watchYui(env, now = Date.now()) {
@@ -24,7 +32,9 @@ export async function watchYui(env, now = Date.now()) {
   const s = row ? JSON.parse(row.value) : { down: 0, told: [], at: 0, seq: top }; // はじめは、前からある失敗を数えない
   const found = []; // [印, 文]
   try {
-    for (const x of await askHealth(env)) found.push(['late:' + x.job, '・' + x.label + '\n　最後に動いたのは ' + x.last + ' です']);
+    const h = await askHealth(env);
+    if (Array.isArray(h.to) && h.to.length) s.to = h.to.map(String);
+    for (const x of h.late) found.push(['late:' + x.job, '・' + x.label + '\n　最後に動いたのは ' + x.last + ' です']);
     s.down = 0;
   } catch (e) {
     s.down++;
@@ -56,9 +66,10 @@ export async function watchYui(env, now = Date.now()) {
 
   const st = [db.prepare("INSERT INTO meta (key, value) VALUES ('yui_watch', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1").bind(JSON.stringify(s))];
   if (mails.length) {
-    const to = (await db.prepare("SELECT email FROM staff WHERE admin = 'はい' AND active <> 'いいえ' AND email <> ''").all()).results;
+    const to = s.to && s.to.length ? s.to : await adminTo(db);
+    if (!to.length) console.error('watchYui: 知らせる相手がいません');
     for (const m of mails) for (const p of to) st.push(db.prepare("INSERT INTO outbox (id, kind, payload, created_at) VALUES (?, 'mail', ?, ?)")
-      .bind(crypto.randomUUID(), JSON.stringify({ to: p.email, subject: '【結-yui-】' + m[0], body: m[1] }), now));
+      .bind(crypto.randomUUID(), JSON.stringify({ to: p, subject: '【結-yui-】' + m[0], body: m[1] }), now));
   }
   await db.batch(st); // 記録とメールをいっしょに（片方だけにならないように）
   return { found: keys, lost, mails: mails.length };

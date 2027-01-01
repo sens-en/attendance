@@ -1,7 +1,7 @@
 // 管理表_結の見張り（src/watch.js）を node:sqlite で確かめる: node test/watch-local.mjs
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-import { watchYui } from '../src/watch.js';
+import { watchYui, adminTo } from '../src/watch.js';
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec(fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
 const wrap = (sql, args = []) => ({ sql, args, bind: (...a) => wrap(sql, a), async first() { return sqlite.prepare(sql).get(...args) || null; }, async all() { return { results: sqlite.prepare(sql).all(...args) }; } });
@@ -13,9 +13,9 @@ const check = (l, ok, d) => { console.log((ok ? '✅ ' : '❌ ') + l + (ok || d 
 const add = (kind, status, at) => sqlite.prepare('INSERT INTO outbox (id, kind, payload, status, created_at) VALUES (?, ?, ?, ?, ?)').run(crypto.randomUUID(), kind, '{}', status, at);
 const mails = () => sqlite.prepare("SELECT payload FROM outbox WHERE kind = 'mail' ORDER BY seq").all().map(r => JSON.parse(r.payload));
 sqlite.prepare("INSERT INTO staff (pos, name, email, admin, active) VALUES (1, '片山', 'boss@example.com', 'はい', 'はい'), (2, '岸本', 'st@example.com', '', 'はい')").run();
-let mode = 'ok', late = [];
+let mode = 'ok', late = [], to = [];
 globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); if (b.op !== 'health' || b.key !== env.YUI_KEY) throw new Error('bad');
-  if (mode === 'down') throw new Error('timeout'); return new Response(mode === 'html' ? '<html>' : JSON.stringify({ ok: true, data: { late } })); };
+  if (mode === 'down') throw new Error('timeout'); return new Response(mode === 'html' ? '<html>' : JSON.stringify({ ok: true, data: { late, to } })); };
 let t = Date.parse('2027-01-05T10:00:00+09:00'); const M = 60e3, run = (min = 10) => watchYui(env, t += min * M);
 
 add('yui', 'failed', t - 864e5);
@@ -35,5 +35,7 @@ add('yui', 'failed', t); await run(); check('お申込みなどが管理表に�
 await run(); check('同じ失敗は、くり返し知らせない（「戻りました」も出さない）', mails().length === 7);
 add('yui', 'pending', t - 30 * M); await run(); check('待っているだけ（1時間まで）なら送らない', mails().length === 7);
 await run(30); check('1時間を過ぎても入らなければ知らせる', mails().length === 8 && /待っています/.test(mails()[7].body), mails()[7]);
+to = ['office@example.com', 'two@example.com']; await run(); mode = 'down'; await run(24 * 60);
+check('管理表の「通知先（管理者）」へ送る（返事がなくなっても覚えている）', mails().slice(-2).map(x => x.to).join() === to.join() && (await adminTo(DB)).join() === to.join(), mails().slice(-2));
 check('メールにお客様の情報や鍵を入れない', !JSON.stringify(mails()).includes(env.YUI_KEY));
 console.log(failed ? '\n❌ ' + failed + '件失敗' : '\nすべて成功'); process.exit(failed ? 1 : 0);

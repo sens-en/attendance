@@ -4,6 +4,7 @@
 //   送信  … ここで確かめて受け付け、管理表へは返事のあとで1件ずつ順番に入れる。入るまで何度でもやり直す（受付番号・写真の番号が同じなので二重にならない）
 //   領収書 … 選んだときに先に預かり（yui_exp_files）、送信では番号だけを受け取る
 // 最後に決めるのは管理表。管理表が断ったもの（入金済みになっていたなど）は、ページの一番上と管理者へのメールで知らせる
+import { adminTo } from './watch.js';
 import { AppError } from './lib.js';
 
 const QUICK = 864e5;         // これより古い一覧は出さない（使えなくなったURLで、前の一覧が見え続けないように）
@@ -250,8 +251,8 @@ async function tellAdmin(env, j, why, now) {
     const what = { expenseSave: '経費の入力', expensePhoto: '領収書', expenseDelete: '入力の取り消し' }[j.op];
     const body = ['Sensツールで送られた' + what + 'が、管理表に入っていません。', '', 'スタッフ：' + (d.staff || ''), 'お客様：' + (c.label || e.label || e.id || ''), '使った日：' + (e.date || ''),
       '金額：¥' + Object.values(e.amounts || {}).reduce((a, b) => a + b, 0).toLocaleString('ja-JP'), '理由：' + why].join('\n');
-    const to = (await env.DB.prepare("SELECT email FROM staff WHERE admin = 'はい' AND active <> 'いいえ' AND email <> ''").all()).results;
-    for (const s of to) await env.DB.prepare("INSERT INTO outbox (id, kind, payload, created_at) VALUES (?, 'mail', ?, ?)").bind(crypto.randomUUID(), JSON.stringify({ to: s.email, subject: '【Sensツール】' + what + 'が管理表に入っていません', body }), now).run();
+    const to = await adminTo(env.DB);
+    for (const s of to) await env.DB.prepare("INSERT INTO outbox (id, kind, payload, created_at) VALUES (?, 'mail', ?, ?)").bind(crypto.randomUUID(), JSON.stringify({ to: s, subject: '【Sensツール】' + what + 'が管理表に入っていません', body }), now).run();
   } catch (e) { console.error('tellAdmin', e && e.message); }
 }
 
