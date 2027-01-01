@@ -8,7 +8,7 @@ import { AppError } from './lib.js';
 
 const QUICK = 864e5;         // これより古い一覧は出さない（使えなくなったURLで、前の一覧が見え続けないように）
 const ACCEPT = 12 * 36e5;    // 送信を確かめるのに使ってよい一覧の古さ
-const STALE = 120e3;         // これ以上「実行中」なら、途中で止まったとみなしてやり直す
+const STALE = 150e3;         // これ以上「実行中」なら、途中で止まったとみなしてやり直す
 const GIVE_UP = 7 * 864e5;   // 管理表につながらないまま、これだけたったらあきらめて知らせる
 const CHUNK = 900000;        // D1 は1つの値が2MBまでなので、写真は分けて入れる
 const FILES_PER_DAY = 200;   // 1人が1日に預けられる枚数
@@ -191,7 +191,7 @@ export async function drainExpense(env, budget = 27000) {
   const db = env.DB, deadline = Date.now() + budget, sum = { done: 0, retry: 0, failed: 0 };
   if (!env.YUI_URL || !env.YUI_KEY) return sum;
   await db.prepare("UPDATE yui_exp_jobs SET status = 'pending' WHERE status = 'running' AND claimed_at < ?").bind(Date.now() - STALE).run();
-  while (deadline - Date.now() > 12000) {
+  while (deadline - Date.now() > 15000) { // 途中で時間切れになると、入っているのにやり直しになる。足りなければ、毎分の片づけに任せる
     const j = (await db.prepare(`UPDATE yui_exp_jobs SET status = 'running', claimed_at = ?1, attempts = attempts + 1
       WHERE status = 'pending' AND seq = (SELECT MIN(a.seq) FROM yui_exp_jobs a WHERE a.status = 'pending' AND a.next_at <= ?1
         AND NOT EXISTS (SELECT 1 FROM yui_exp_jobs b WHERE b.u = a.u AND b.seq < a.seq AND b.status IN ('pending', 'running')))
@@ -201,7 +201,7 @@ export async function drainExpense(env, budget = 27000) {
     let data = p, r;
     if (j.op === 'expensePhoto') { data = Object.assign({}, p, { data: await getFile(db, j.u, p.photoId) }); if (!data.data) r = { ok: true, data: { error: '領収書の中身が見つかりません。もう一度付けてください' } }; }
     if (j.op === 'expenseSave') { const ids = await photoIds(db, j.u); data = Object.assign({}, p, { keep: p.keep.map(x => ids[x] || x).filter(x => !/^q[0-9a-f]{16}$/.test(x)) }); }
-    r = r || await askYui(env, j.u, j.op, data, Math.max(8000, deadline - Date.now() - 1500), env.TEST === '1' || p.test);
+    r = r || await askYui(env, j.u, j.op, data, Math.min(75000, deadline - Date.now() - 1500), env.TEST === '1' || p.test);
     const now = Date.now(), why = r.ok && r.data && r.data.error ? String(r.data.error).slice(0, 200) : '';
     if (r.ok && !why) {
       sum.done++;
@@ -218,7 +218,7 @@ export async function drainExpense(env, budget = 27000) {
     } else {
       sum.retry++;
       console.warn('expense retry', j.op, j.seq, j.attempts);
-      await db.prepare("UPDATE yui_exp_jobs SET status = 'pending', next_at = ? WHERE seq = ?").bind(now + Math.min(15e3 * 2 ** (j.attempts - 1), 1800e3), j.seq).run();
+      await db.prepare("UPDATE yui_exp_jobs SET status = 'pending', next_at = ? WHERE seq = ?").bind(now + (j.attempts === 1 ? 5e3 : Math.min(15e3 * 2 ** (j.attempts - 1), 1800e3)), j.seq).run();
       if (j.attempts === 7) await tellAdmin(env, j, '管理表につながらず、まだ入っていません（自動でやり直しています）', now); // 15分あまりたっても入らない
     }
   }

@@ -82,7 +82,7 @@ export default {
       if (live && c.meta.google === 'on' && new Date(c.now).getUTCMinutes() % 10 === 3) await pullConfig(env).catch(e => console.error('config', e.message));
     }
     await c.flushJobs();
-    await Promise.all([drain(env, 50000, 8), drainExpense(env, 50000).catch(e => console.error('drainExpense', e && e.message))]);
+    await Promise.all([drain(env, 50000, 8), drainExpense(env, 90000).catch(e => console.error('drainExpense', e && e.message))]);
   },
 };
 
