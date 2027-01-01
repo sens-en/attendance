@@ -217,7 +217,7 @@ function drawCancel() {
 function draw() {
   if (!D) return;
   const f = document.activeElement, id = f && f.id;
-  $('who').textContent = D.staff + 'さん';
+  $('who').textContent = only ? D.staff + 'さん' : ''; // Sensツールの中では、名前はホームにだけ出す（経費の入力と同じ）
   $('back').classList.toggle('hidden', step === 'home' || (only && step === 'form'));
   $('toHome').classList.toggle('hidden', !!only || step !== 'home');
   $('view').innerHTML = { home: drawHome, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
