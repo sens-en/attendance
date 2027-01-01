@@ -1150,12 +1150,12 @@ async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelet
 
 /* ---------------- 動画の納品（結。スタッフ用。yui-delivery.html。URLの番号・署名は経費入力と同じ） ---------------- */
 // お客様のLINEへ送るのも、記録も、確かめるのも管理表（79_納品ページ.js）。ここは形だけを見て渡す。送信番号はページが決め、送り直しても二重に届かない
-// 撮影表の「完成動画の送信」のURL（only：管理ID）は、そのお客様に送ることだけができる。署名は「delivery:番号:管理ID」なので、経費入力ページやほかのお客様には使えない
+// 撮影表の「動画を送信」のURL（only：管理ID）は、そのお客様に送ることだけができる。署名は「delivery:番号:管理ID」なので、経費入力ページやほかのお客様には使えない
 async function yuiDeliveryStaff(c, p) {
   if (!(p || {}).only) return yuiExpenseStaff(c, p);
   if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
   const u = String(p.u || ''), only = String(p.only);
-  if (!/^[0-9a-f]{16}$/.test(u) || !/^[A-Z]-\d{6}-\d{3,}$/.test(only) || (p.id && p.id !== only)) throw new AppError('このURLは使えません。撮影表の「完成動画の送信」から、もう一度開いてください');
+  if (!/^[0-9a-f]{16}$/.test(u) || !/^[A-Z]-\d{6}-\d{3,}$/.test(only) || (p.id && p.id !== only)) throw new AppError('このURLは使えません。撮影表の「動画を送信」から、もう一度開いてください');
   await yuiSigMatch(c, p, 'delivery:' + u + ':' + only);
   return u;
 }

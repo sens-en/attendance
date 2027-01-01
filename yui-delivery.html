@@ -73,7 +73,7 @@
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
 const q = new URLSearchParams(location.search);
 const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // 経費入力ページと同じ番号・署名
-const only = q.get('id') || ''; if (only) auth.only = only; // 撮影表の「完成動画の送信」から：そのお客様だけのURL（一覧は出さない）
+const only = q.get('id') || ''; if (only) auth.only = only; // 撮影表の「動画を送信」から：そのお客様だけのURL（一覧は出さない）
 const $ = id => document.getElementById(id);
 if (!only) { $('toHome').href = 'yui-expense.html?' + new URLSearchParams({ u: auth.u, s: auth.s }); $('toHome').classList.remove('hidden'); } // アプリで開くと、ブラウザの戻るボタンがない。読み込めないときも戻れるように
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
