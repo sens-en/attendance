@@ -89,3 +89,15 @@ CREATE INDEX IF NOT EXISTS yui_steps_day ON yui_steps (day);
 
 -- 経費入力：領収書の読み取りの枚数（1日の上限のため。u はスタッフの番号）
 CREATE TABLE IF NOT EXISTS yui_reads (day TEXT NOT NULL, u TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, u));
+
+-- 経費入力を速くする（src/expense.js）：管理表から受け取った一覧・これから管理表へ入れる入力・預かった領収書（base64。分けて入れる）
+CREATE TABLE IF NOT EXISTS yui_exp_info (u TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS yui_exp_jobs (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, u TEXT NOT NULL, code TEXT NOT NULL, op TEXT NOT NULL, payload TEXT NOT NULL, rid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',  -- pending / running / done / failed（管理表が断った） / seen（断られたことを本人が見た） / skipped
+  attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL DEFAULT 0, claimed_at INTEGER, created_at INTEGER NOT NULL, done_at INTEGER, result TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS yui_exp_jobs_u ON yui_exp_jobs (u, status);
+CREATE INDEX IF NOT EXISTS yui_exp_jobs_status ON yui_exp_jobs (status, next_at);
+CREATE UNIQUE INDEX IF NOT EXISTS yui_exp_jobs_rid ON yui_exp_jobs (u, rid) WHERE rid <> '';
+CREATE TABLE IF NOT EXISTS yui_exp_files (u TEXT NOT NULL, pid TEXT NOT NULL, n INTEGER NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (u, pid, n));

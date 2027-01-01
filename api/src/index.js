@@ -4,6 +4,7 @@ import { AppError, fmt } from './lib.js';
 import { Ctx } from './ctx.js';
 import { API, checkBirthdays, checkMissedClockOut, yuiStepsSend, yuiIcs } from './api.js';
 import { drain, gas, getMeta, resyncOps, refreshHolidays } from './jobs.js';
+import { drainExpense, cleanExpense } from './expense.js';
 import { importAll, importConfig, verify, TAB_NAME } from './import.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Test-Key, X-Test-Now, X-Test-Mail', 'Access-Control-Max-Age': '86400' };
@@ -73,6 +74,7 @@ export default {
       if (live) await yuiStepsSend(c).catch(e => console.error('yuiSteps', e.message)); // 初回お打合せお申込みフォームの「どこまで進んだか」を管理表_結へ
       await refreshHolidays(env.DB).catch(e => console.error('holidays', e.message));
       await cleanup(env.DB, c.now);
+      await cleanExpense(env.DB, c.now).catch(e => console.error('cleanExpense', e.message));
     } else if (event.cron === '0 * * * *') {    // 毎時
       if (live) await checkMissedClockOut(c);
     } else {                                    // 毎分
@@ -80,7 +82,7 @@ export default {
       if (live && c.meta.google === 'on' && new Date(c.now).getUTCMinutes() % 10 === 3) await pullConfig(env).catch(e => console.error('config', e.message));
     }
     await c.flushJobs();
-    await drain(env, 50000, 8);
+    await Promise.all([drain(env, 50000, 8), drainExpense(env, 50000).catch(e => console.error('drainExpense', e && e.message))]);
   },
 };
 

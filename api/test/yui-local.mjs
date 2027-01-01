@@ -14,7 +14,8 @@ const wrap = (sql, args = []) => ({
 });
 const runOne = s => { if (/\bRETURNING\b/i.test(s.sql) || /^\s*SELECT/i.test(s.sql)) return { results: s._st().all(...s.args), meta: {} };
   const r = s._st().run(...s.args); return { results: [], meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; };
-const DB = { prepare: sql => wrap(sql), async batch(list) { sqlite.exec('BEGIN'); try { const o = list.map(runOne); sqlite.exec('COMMIT'); return o; } catch (e) { sqlite.exec('ROLLBACK'); throw e; } } };
+const hold = { on: false }; // 経費入力：返事のあとの片づけを、テストで決めたときだけ動かす
+const DB = { prepare: sql => wrap(hold.on && /SET status = 'running'/.test(sql) && /yui_exp_jobs/.test(sql) ? sql.replace('RETURNING', 'AND 0 RETURNING') : sql), async batch(list) { sqlite.exec('BEGIN'); try { const o = list.map(runOne); sqlite.exec('COMMIT'); return o; } catch (e) { sqlite.exec('ROLLBACK'); throw e; } } };
 
 const { Ctx } = await import('../src/ctx.js');
 const { API } = await import('../src/api.js');
@@ -230,11 +231,11 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   reply = { ok: true, data: { data: '/9j/AAAA' } };
   check('経費：送った写真を見る', (await callApi('yuiExpenseView', vw())).out.data === 'data:image/jpeg;base64,/9j/AAAA' && JSON.stringify(asked[0].data) === JSON.stringify({ u, photo: 'F-1_a' }) && asked[0].op === 'expenseView');
   check('経費：おかしい番号・署名違いは管理表に聞かない', /見られません/.test(await cerr('yuiExpenseView', vw({ photo: '../x' }))) && /使えません/.test(await cerr('yuiExpenseView', vw({ s: 'x' }))) && asked.length === 1);
-  reply = { ok: true, data: { data: 'JVBERi0xLjc=' } }; check('経費：PDFはPDFとして見せる', (await callApi('yuiExpenseView', vw())).out.data === 'data:application/pdf;base64,JVBERi0xLjc=');
+  reply = { ok: true, data: { data: 'JVBERi0xLjc=' } }; check('経費：PDFはPDFとして見せる', (await callApi('yuiExpenseView', vw({ photo: 'F-2' }))).out.data === 'data:application/pdf;base64,JVBERi0xLjc=');
   asked.length = 0; await callApi('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'b'.repeat(16), data: 'data:application/pdf;base64,JVBERi0xLjc=' }));
   check('経費：PDFも送れる・PDFのふりは送らない', asked[0].data.data === 'JVBERi0xLjc=' && /送れません/.test(await cerr('yuiExpensePhoto', Object.assign({}, au, { code, photoId: 'b'.repeat(16), data: 'data:application/pdf;base64,PHNjcmlwdD4=' }))) && asked.length === 1);
-  reply = { ok: true, data: { data: 'PHNjcmlwdD4=' } }; check('経費：JPEG以外は見せない', /表示できません/.test(await cerr('yuiExpenseView', vw())));
-  reply = { ok: false }; check('経費：写真を読み込めないとき', /もう一度押して/.test(await cerr('yuiExpenseView', vw())));
+  reply = { ok: true, data: { data: 'PHNjcmlwdD4=' } }; check('経費：JPEG以外は見せない', /表示できません/.test(await cerr('yuiExpenseView', vw({ photo: 'F-3' }))));
+  reply = { ok: false }; check('経費：写真を読み込めないとき', /もう一度押して/.test(await cerr('yuiExpenseView', vw({ photo: 'F-4' }))));
   reply = { ok: true, data: { error: '実費のご入金が済んでいるため、直せません' } };
   check('経費：管理表が書いた理由はそのまま見せる', /ご入金/.test(await cerr('yuiExpenseSave', sv())));
   reply = { ok: false, error: '内部のエラー' };
@@ -265,6 +266,106 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   check('読み取り：1日の上限で止まる', /上限/.test(await cerr('yuiExpenseRead', rd())) && seen.length === before);
   delete env.ANTHROPIC_API_KEY; globalThis.fetch = f0; reply = 'down';
   check('経費：返事がなければ、送り直しを案内', /二重にはなりません/.test(await cerr('yuiExpenseSave', sv())));
+}
+
+// ───── 経費入力（管理表の返事を待たない形。src/expense.js） ─────
+{
+  const ex = await import('../src/expense.js');
+  const u = 'ef'.repeat(8), xs = nodeCrypto.createHmac('sha256', env.YUI_KEY).update('expense:' + u).digest('hex').slice(0, 32), au = { u, s: xs };
+  const q = (sql, ...a) => sqlite.prepare(sql).all(...a), K = n => 'k' + String(n).repeat(15), P = n => String(n).repeat(16), img = 'data:image/jpeg;base64,/9j/AAAA';
+  // 管理表の模型：本物と同じく、受付番号・写真の番号が同じなら二重にしない
+  const G = { entries: [], n: 0, log: [], mode: 'ok', files: {}, customers: [{ id: cid, label: '山田様', dates: [] }], pending: [{ id: cid, label: '山田様', date: '2027-04-10' }] };
+  const gInfo = () => JSON.parse(JSON.stringify({ staff: '片山', items: [{ key: '雑費', group: 'その他' }, { key: '在来線代', group: '交通' }, { key: '配送料', group: '配送' }], customers: G.customers, entries: G.entries, cash: { given: 10000, used: 0, left: 10000, low: false }, pending: G.pending }));
+  globalThis.fetch = async (url, o) => {
+    const b = JSON.parse(o.body), d = b.data; G.log.push(b);
+    const re = x => ({ status: 200, text: async () => JSON.stringify(x) });
+    if (G.mode === 'down') throw new Error('timeout');
+    if (G.mode === 'revoked') return re({ ok: true, data: { error: 'このURLは使えません。管理者に新しいURLを聞いてください' } });
+    if (b.op === 'expenseInfo') return re({ ok: true, data: gInfo() });
+    if (b.op === 'expenseView') return re({ ok: true, data: { data: '/9j/BBBB' } });
+    const at = G.entries.findIndex(e => e.code === d.code), old = G.entries[at];
+    if (old && old.state === 'paid') return re({ ok: true, data: { error: '実費のご入金が済んでいるため、直せません。管理者へ連絡してください' } });
+    if (b.op === 'expenseDelete') { if (old) G.entries.splice(at, 1); return re({ ok: true, data: gInfo() }); }
+    if (b.op === 'expenseSave') {
+      const e = Object.assign({ code: d.code, label: '山田様', photos: [], pays: {}, lines: {}, noReceipts: {}, state: 'open', settled: '', cash: 0 }, old, d.entry, { total: Object.values(d.entry.amounts || {}).reduce((x, y) => x + y, 0) });
+      e.photos = e.photos.filter(x => d.keep.includes(x.id)); if (old) G.entries[at] = e; else G.entries.push(e);
+      if (G.mode === 'lost') { G.mode = 'ok'; throw new Error('timeout'); } // 入ったのに返事が届かない
+      return re({ ok: true, data: gInfo() });
+    }
+    if (!old) return re({ ok: true, data: { error: 'この入力は、すでに取り消されています' } });
+    const id = G.files[d.photoId] || (G.files[d.photoId] = 'DRIVE' + (++G.n)); if (!old.photos.some(x => x.id === id)) old.photos.push({ id, item: d.item || '' });
+    return re({ ok: true, data: Object.assign(gInfo(), { photo: id }) });
+  };
+  const drainNow = async () => { hold.on = false; const r = await ex.drainExpense(env, 27000); hold.on = true; return r; };
+  const go = () => { sqlite.exec('UPDATE yui_exp_jobs SET next_at = 0'); return drainNow(); }; hold.on = true;
+  const ent = x => Object.assign({ id: cid, date: '2027-04-10', amounts: { 雑費: 300 }, detail: '電池', pay: '渡された現金' }, x);
+  const put = (n, rid, x) => Object.assign({}, au, { code: K(n), isNew: true, entry: ent(), keep: [], photos: [], rid: P(rid) }, x);
+  const home = async x => (await callApi('yuiExpenseHome', Object.assign({}, au, x))).out;
+  const ops = () => G.log.map(b => b.op).join();
+
+  check('速い経費：署名が違えば何もできない', (await Promise.all(['yuiExpenseHome', 'yuiExpenseFile', 'yuiExpensePut', 'yuiExpenseDrop', 'yuiExpenseAck'].map(f => cerr(f, Object.assign(put(1, 1), { s: csig }))))).every(m => /使えません/.test(m)) && G.log.length === 0);
+  check('速い経費：はじめは「なし」。取り直すと、次からは管理表に聞かずに出る', (await home()).none === true && (await home({ fresh: true })).staff === '片山' && (await home()).customers.length === 1 && G.log.length === 1);
+  G.log.length = 0;
+  await callApi('yuiExpenseFile', Object.assign({}, au, { photoId: P('a'), data: img }));
+  check('速い経費：預けていない写真は、送り直してもらう（受け付けない）', JSON.stringify((await callApi('yuiExpensePut', put(1, 1, { photos: [{ id: P('a'), item: '雑費' }, { id: P('b') }] }))).out) === JSON.stringify({ missing: [P('b')] }) && q('SELECT * FROM yui_exp_jobs').length === 0);
+  const one = put(1, 1, { photos: [{ id: P('a'), item: '雑費' }] });
+  let d = (await callApi('yuiExpensePut', one)).out;
+  check('速い経費：送ると、管理表を待たずに一覧に出る（写真・現金の残り・「まだの撮影」も）', G.log.length === 0 && d.entries.length === 1 && d.entries[0].label === '山田様' && d.entries[0].total === 300 && d.entries[0].photos[0].id === 'q' + P('a') && d.cash.left === 9700 && d.pending.length === 0 && d.wait === 2, JSON.stringify(d));
+  await callApi('yuiExpensePut', one);
+  check('速い経費：返事が届かず送り直しても、受け付けは1回', q('SELECT * FROM yui_exp_jobs').length === 2);
+  check('速い経費：送ったばかりの写真は管理表に聞かずに見られる', (await callApi('yuiExpenseView', Object.assign({}, au, { photo: 'q' + P('a') }))).out.data === img && G.log.length === 0);
+  await go(); d = await home();
+  check('速い経費：裏で順に管理表へ（入力 → 写真）・写真の番号はドライブのものに', ops() === 'expenseSave,expensePhoto' && G.log[1].data.data === '/9j/AAAA' && G.log[1].data.item === '雑費' && d.wait === 0 && d.entries.length === 1 && d.entries[0].photos.length === 1 && d.entries[0].photos[0].id === 'DRIVE1', ops() + JSON.stringify(d.entries));
+  G.log.length = 0;
+  check('速い経費：ドライブの番号でも、預かっている写真をすぐ見せる', (await callApi('yuiExpenseView', Object.assign({}, au, { photo: 'DRIVE1' }))).out.data === img && G.log.length === 0);
+  // 前の番号（q…）のまま直しても写真が残る
+  d = (await callApi('yuiExpensePut', put(1, 2, { isNew: false, entry: ent({ amounts: { 雑費: 500 } }), keep: ['q' + P('a')] }))).out;
+  check('速い経費：直した内容がすぐ出て、写真は残る', d.entries[0].total === 500 && d.entries[0].photos.length === 1 && d.entries[0].photos[0].id === 'DRIVE1', JSON.stringify(d.entries));
+  await go(); check('速い経費：管理表へは本当の写真の番号で', JSON.stringify(G.log[0].data.keep) === '["DRIVE1"]' && G.entries[0].photos.length === 1 && G.entries[0].amounts.雑費 === 500, JSON.stringify(G.log[0].data));
+  // 管理表が止まっている間に続けて送る → 順番を守り、写真だけ先に行かない
+  G.log.length = 0; G.mode = 'down';
+  await callApi('yuiExpenseFile', Object.assign({}, au, { photoId: P('c'), data: img }));
+  await callApi('yuiExpensePut', put(2, 3, { photos: [{ id: P('c'), item: '雑費' }] })); await callApi('yuiExpensePut', put(3, 4, { entry: ent({ date: '2027-05-01' }) }));
+  let s1 = await drainNow(); check('速い経費：つながらないときは、後ろを先に送らずにやり直しを待つ', s1.retry === 1 && G.log.length === 1 && q("SELECT * FROM yui_exp_jobs WHERE status = 'pending'").length === 3 && (await home()).entries.length === 3, JSON.stringify(s1));
+  await drainNow(); check('速い経費：間をあけてやり直す', G.log.length === 1);
+  G.mode = 'lost'; await go(); await go();
+  check('速い経費：返事が届かなかった入力をやり直しても二重にならない', G.entries.length === 3 && G.entries[1].photos.length === 1 && (await home()).wait === 0, JSON.stringify(G.entries));
+  // 取り消し
+  G.log.length = 0; d = (await callApi('yuiExpenseDrop', Object.assign({}, au, { code: K(3) }))).out;
+  check('速い経費：取り消しもすぐ', d.entries.length === 2 && G.log.length === 0); await go(); check('速い経費：取り消しを管理表へ', G.entries.length === 2 && ops() === 'expenseDelete');
+  // 確かめて断る
+  check('速い経費：取り消された入力・担当でないお客様・ない項目・多すぎる写真は受け付けない', /取り消され/.test(await cerr('yuiExpensePut', put(7, 5, { isNew: false }))) && /担当/.test(await cerr('yuiExpensePut', put(7, 5, { entry: ent({ id: 'Y-209901-009' }) }))) && /新しくなって/.test(await cerr('yuiExpensePut', put(7, 5, { entry: ent({ amounts: { 昔の項目: 5 } }) }))) &&
+    /10枚/.test(await cerr('yuiExpensePut', put(7, 5, { keep: 'abcdefghij'.split(''), photos: [{ id: P('a') }] }))) && /使った日/.test(await cerr('yuiExpensePut', put(7, 5, { entry: ent({ date: '' }) }))) && q("SELECT * FROM yui_exp_jobs WHERE status = 'pending'").length === 0);
+  sqlite.exec('UPDATE yui_exp_info SET at = at - 60000'); G.customers.push({ id: 'Y-202705-001', label: '佐藤様', dates: [] });
+  check('速い経費：さっき担当になったお客様にも送れる（一覧を取り直して確かめる）', (await callApi('yuiExpensePut', put(4, 6, { entry: ent({ id: 'Y-202705-001' }) }))).out.entries.some(e => e.label === '佐藤様')); await go();
+  // 手元の一覧が古く、管理表では入金済みになっていた
+  G.entries[0].state = 'paid'; G.log.length = 0; const mails = outbox('mail').length;
+  await callApi('yuiExpenseFile', Object.assign({}, au, { photoId: P('d'), data: img }));
+  await callApi('yuiExpensePut', put(1, 7, { isNew: false, entry: ent({ amounts: { 雑費: 999 } }), keep: ['DRIVE1'], photos: [{ id: P('d') }] })); await go(); d = await home({ fresh: true });
+  check('速い経費：管理表が断ったら、続きの写真は送らず、元の内容に戻してお知らせ', ops().startsWith('expenseSave') && !/expensePhoto/.test(ops()) && d.entries[0].total === 500 && d.problems.length === 1 && /ご入金/.test(d.problems[0].why) && d.problems[0].label === '山田様' && d.problems[0].total === 999, JSON.stringify(d.problems));
+  const m1 = outbox('mail').slice(mails);
+  sqlite.exec("UPDATE staff SET email = 'a@example.com' WHERE name = '片山'");
+  check('速い経費：一覧で入金済みと分かっていれば、その場で断る', /ご入金/.test(await cerr('yuiExpensePut', put(1, 8, { isNew: false }))) && /ご入金/.test(await cerr('yuiExpenseDrop', Object.assign({}, au, { code: K(1) }))));
+  check('速い経費：お知らせを消せる', (await callApi('yuiExpenseAck', Object.assign({}, au, { seq: d.problems[0].seq }))).out.problems.length === 0);
+  // 管理者へのメール
+  sqlite.exec("UPDATE yui_exp_info SET data = replace(data, '\"state\":\"paid\"', '\"state\":\"open\"')"); await callApi('yuiExpensePut', put(1, 9, { isNew: false, entry: ent({ amounts: { 雑費: 999 } }) })); await go();
+  const m2 = outbox('mail').slice(mails); check('速い経費：断られたら管理者へメール（宛先がなければ送らない）', m1.length === 0 && m2.length === 1 && m2[0].payload.to === 'a@example.com' && /山田様/.test(m2[0].payload.body) && /¥999/.test(m2[0].payload.body) && /ご入金/.test(m2[0].payload.body), JSON.stringify(m2));
+  // 聞いている間に管理表へ入った入力が、古い返事で消えない
+  G.customers[0].label = '山田様'; const f0 = globalThis.fetch, before = gInfo(); let open; const wait = new Promise(r => { open = r; });
+  globalThis.fetch = async (a, o) => { if (JSON.parse(o.body).op !== 'expenseInfo') return f0(a, o); await wait; return { text: async () => JSON.stringify({ ok: true, data: before }) }; };
+  const slow = home({ fresh: true }); await new Promise(r => setTimeout(r, 20));
+  await callApi('yuiExpensePut', put(5, 'e')); await new Promise(r => setTimeout(r, 5)); await go(); open(); d = await slow; globalThis.fetch = f0;
+  check('速い経費：取り直しと送信が重なっても、送った入力は消えない', d.entries.filter(e => e.code === K(5)).length === 1 && d.wait === 0, JSON.stringify(d.entries.map(e => e.code)));
+  // 大きいPDFは分けて預かる
+  const big = 'JVBERi0' + 'A'.repeat(2400001); await ex.putFile(env.DB, u, P('f'), big, Date.now());
+  check('速い経費：大きいPDFも元のまま戻る', (await ex.getFile(env.DB, u, P('f'))) === big && q('SELECT * FROM yui_exp_files WHERE pid = ?', P('f')).length === 3);
+  check('速い経費：ほかの人の預かった写真は見えない', (await ex.getFile(env.DB, 'ab'.repeat(8), P('f'))) === '');
+  // 古くなった一覧・使えなくなったURL
+  sqlite.exec('UPDATE yui_exp_info SET at = at - 90000000'); check('速い経費：1日より古い一覧は出さない', (await home()).none === true);
+  await home({ fresh: true }); G.mode = 'revoked'; check('速い経費：URLが使えなくなったら、手元の一覧も消す', /使えません/.test(await cerr('yuiExpenseHome', Object.assign({}, au, { fresh: true }))) && q('SELECT * FROM yui_exp_info WHERE u = ?', u).length === 0);
+  G.mode = 'down'; check('速い経費：確かめられないときは受け付けない（送り直しを案内）', /もう一度ボタン/.test(await cerr('yuiExpensePut', put(6, 'd'))) && q("SELECT * FROM yui_exp_jobs WHERE status = 'pending'").length === 0);
+  await ex.cleanExpense(env.DB, Date.now() + 8 * 864e5); check('速い経費：預かった写真は1週間で消す', q('SELECT * FROM yui_exp_files').length === 0);
+  sqlite.exec("UPDATE staff SET email = '' WHERE name = '片山'"); hold.on = false;
 }
 
 // ───── 動画の納品（yui-delivery.html。URLの番号・署名は経費入力と同じ） ─────

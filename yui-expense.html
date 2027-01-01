@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sensツール">
+<link rel="preconnect" href="https://attendance-api.shiny-smoke-8cd0.workers.dev" crossorigin>
 <link rel="apple-touch-icon" href="yui-expense-icon-180.png?v=3">
 <script>if (/Chrome|Android/.test(navigator.userAgent)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'yui-expense.webmanifest'; document.head.append(l); }</script>
 <style>
@@ -152,6 +153,7 @@
       <a class="tool" id="toDelivery" href="yui-delivery.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9v6l5-3z"/></svg>動画を送る</a>
     </div>
     <div class="msg" id="homeMsg" role="alert"></div>
+    <div id="problems"></div>
     <div id="todo"></div>
     <div id="cash"></div>
     <div id="list"></div>
@@ -207,9 +209,12 @@ let D = null, cur = null, code = '', photos = [], dupOk = false, delArmed = fals
 
 // 前回の一覧（この端末だけに残す）：開いたらすぐ見せ、裏で最新にする
 const CACHE = 'yui-expense-cache:' + auth.u;
-let stale = true, loading = null, loadErr = null; // stale：まだ前回の一覧。直す・送るときは最新になるまで待つ
-let gotAt = 0; // 最新の一覧を受け取った時刻
-function setData(d) { D = d; stale = false; gotAt = Date.now(); try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); localStorage.setItem(MINE, JSON.stringify(auth)); } catch (e) {} }
+let stale = true, loading = null, loadErr = null; // stale：まだこの端末の前回の一覧。送るときだけ、サーバーの一覧が届くまで待つ
+let gotAt = 0; // サーバーから一覧を受け取った時刻
+let epoch = 0, following = 0; // epoch：送信・取り消しのたびに増やす（その前に頼んだ一覧が遅れて届いても、今送った入力を消さない）
+/** 送った入力は裏で管理表へ入る。入り終わるころに一覧を受け取り直す（立て替えの支払日などが付く） */
+function follow(ms) { clearTimeout(following); if (D && D.wait) following = setTimeout(() => { const n = epoch; (document.hidden ? Promise.reject() : call('yuiExpenseHome')).then(d => { if (n === epoch && !d.none) apply(d); }).catch(() => {}).finally(() => follow(30e3)); }, ms); }
+function setData(d) { D = d; stale = false; gotAt = Date.now(); follow(10e3); try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); localStorage.setItem(MINE, JSON.stringify(auth)); } catch (e) {} }
 async function latest() { if (stale && !(await loading) && !(await refresh())) throw loadErr; }
 
 // まだ送っていない写真（受付番号 → 写真）。ページを閉じても残るように、この端末に入れておく
@@ -232,9 +237,11 @@ function keepPhotos(c, list) {
   if (!db) return;
   try {
     if (!list.length) store('readwrite').delete(auth.u + ':' + c);
-    else store('readwrite').put(list.map(p => ({ key: p.key, src: p.src, name: p.name, item: p.item, read: p.read && p.read !== 'wait' ? { readable: p.read.readable, date: p.read.date, error: p.read.error, items: p.read.items.map(l => ({ title: l.title, amount: l.amount, detail: l.detail, done: !!(l.line || l.done) })) } : p.read })), auth.u + ':' + c);
+    else store('readwrite').put(list.map(p => ({ key: p.key, src: p.src, name: p.name, item: p.item, sent: !!p.sent, read: p.read && p.read !== 'wait' ? { readable: p.read.readable, date: p.read.date, error: p.read.error, items: p.read.items.map(l => ({ title: l.title, amount: l.amount, detail: l.detail, done: !!(l.line || l.done) })) } : p.read })), auth.u + ':' + c);
   } catch (e) {}
 }
+/** 領収書を先に送っておく（送信ボタンを押したときに待たないように）。もう送ってあれば何もしない */
+function upload(p) { return p.up = p.up || call('yuiExpenseFile', { photoId: p.key, data: p.src }).then(() => { p.sent = true; syncPhotos(); }, e => { p.up = null; throw e; }); }
 const unsent = () => photos.filter(p => !p.id);
 const syncPhotos = () => { if (!cur || kept[code]) keepPhotos(code, unsent()); };
 
@@ -250,6 +257,8 @@ const num = v => { const s = String(v).normalize('NFKC').replace(/[,、円¥\s]/
 const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const jpDate = d => d.replace(/-/g, '/') + '(' + '日月火水木金土'[new Date(d + 'T00:00:00').getDay()] + ')'; // 2026/12/31(木)（管理表・メール・LINEと同じ書き方）
 
+/** 裏で一覧が新しくなったとき：出ているお知らせと、見ている位置はそのまま */
+function redraw() { const y = scrollY; drawHome($('toast').textContent); scrollTo(0, y); }
 // 一覧
 function drawHome(message) {
   $('who').textContent = D.staff + ' さん';
@@ -283,7 +292,13 @@ function receiptLine(e) {
 }
 /** 入力がまだの撮影と、手持ちの現金 */
 function drawTodo() {
-  const list = D.pending || [], c = D.cash; $('homeMsg').className = 'msg';
+  const list = D.pending || [], c = D.cash, ng = D.problems || []; $('homeMsg').className = 'msg';
+  const what = { expenseSave: '入力', expensePhoto: '領収書', expenseDelete: '取り消し' }, again = p => p.op === 'expenseSave' && p.entry && !p.entry.none && !D.entries.some(e => e.code === p.code);
+  $('problems').innerHTML = !ng.length ? '' : '<div class="todo"><h2>受け付けられなかったものがあります</h2>' + ng.map((p, i) => `<div class="t">${esc(p.label)}　${what[p.op]}${p.total ? ' ' + yen(p.total) : ''}<br><span>${p.date ? jpDate(p.date) + '　' : ''}${esc(p.why)}</span><div class="acts">${again(p) ? `<button type="button" data-again="${i}">入力し直す</button>` : ''}<button type="button" data-ack="${i}">閉じる</button></div></div>`).join('') + '</div>';
+  document.querySelectorAll('[data-ack]').forEach(b => { b.onclick = () => homeCall(async () => write('yuiExpenseAck', { seq: ng[b.dataset.ack].seq })); });
+  document.querySelectorAll('[data-again]').forEach(b => { b.onclick = () => { const p = ng[b.dataset.again], e = p.entry;
+    if (hasDraft() && !confirm('書きかけの入力があります。入力し直すと、書きかけの内容は消えます。よろしいですか？')) return;
+    homeCall(async () => { await write('yuiExpenseAck', { seq: p.seq }); dropDraft(); localStorage.setItem(DRAFT, JSON.stringify({ code: 'k' + hex(16).slice(1), id: e.id, date: e.date, detail: e.detail, amounts: e.amounts, lines: e.lines, pay: e.pay, pays: e.pays, noReceipts: e.noReceipts })); }).then(ok => { if (ok) openForm(null); }); }; });
   $('todo').innerHTML = !list.length ? '' : `<div class="todo"><h2>経費の入力がまだの撮影</h2>` + list.map((p, i) => `<div class="t">${esc(p.label)}<br><span>撮影日 ${jpDate(p.date)}</span><div class="acts"><button type="button" data-todo="${i}">入力する</button><button type="button" data-none="${i}">経費なし</button></div></div>`).join('') + '</div>';
   $('cash').innerHTML = !c ? '' : `<div class="cash"><p class="left"><span>渡された現金の残り</span><b>${yen(c.left)}</b></p><p>渡された合計 ${yen(c.given)} − 使った合計 ${yen(c.used)}</p>${c.low ? '<p class="low">残りが少なくなっています（管理者にも知らせます）</p>' : ''}</div>`;
   document.querySelectorAll('[data-todo]').forEach(b => { b.onclick = () => startFor(list[b.dataset.todo]); });
@@ -296,16 +311,22 @@ function startFor(p) {
 }
 async function homeCall(f, done) {
   const all = document.querySelectorAll('#home button'); all.forEach(b => { b.disabled = true; });
-  try { await latest(); await f(); drawHome(done); }
+  let ok = false;
+  try { await f(); ok = true; drawHome(done); }
   catch (e) { $('homeMsg').textContent = e.message; $('homeMsg').className = 'msg err'; $('homeMsg').scrollIntoView({ block: 'center' }); }
   all.forEach(b => { b.disabled = false; });
+  return ok;
 }
+/** 送信・取り消し。返事は、今送ったものが入った一覧 */
+async function write(fn, arg) { epoch++; const d = await call(fn, arg); epoch++; if (!d.missing) { sendKey = ''; setData(d); } return d; }
+let sendKey = '', rid = ''; // 同じ中身の送り直しは同じ番号（返事が届かなかっただけなら、受け付けは1回）
+const ridOf = x => { const k = JSON.stringify(x); if (k !== sendKey) { sendKey = k; rid = hex(16); } return rid; };
 const same = (a, b) => a.id === b.id && a.date === b.date;
 function sendNone(p) {
   if (!confirm(p.label + '　撮影日 ' + jpDate(p.date) + '\n会社のカードも、会社の振込も、渡された現金も、立て替えもありませんか？')) return;
-  homeCall(async () => { if ((D.pending || []).some(x => same(x, p))) setData(await call('yuiExpenseSave', { code: 'k' + hex(16).slice(1), isNew: true, entry: { id: p.id, date: p.date, none: true } })); }, '「経費なし」を受け付けました');
+  homeCall(async () => { const x = { entry: { id: p.id, date: p.date, none: true } }, n = ridOf(x); await write('yuiExpensePut', Object.assign(x, { code: 'k' + n.slice(1), isNew: true, rid: n })); }, '「経費なし」を受け付けました');
 }
-function undoNone(e) { if (confirm(e.label + '　' + jpDate(e.date) + '\n「経費なし」を取り消しますか？')) homeCall(async () => setData(await call('yuiExpenseDelete', { code: e.code })), '「経費なし」を取り消しました'); }
+function undoNone(e) { if (confirm(e.label + '　' + jpDate(e.date) + '\n「経費なし」を取り消しますか？')) homeCall(async () => write('yuiExpenseDrop', { code: e.code }), '「経費なし」を取り消しました'); }
 
 // 入力・直す
 /** 前の入力と同じ区間・金額・内訳で、新しく入力する。お客様と日付は選び直す（写真は写さない） */
@@ -317,18 +338,17 @@ function readDraft() { try { return JSON.parse(localStorage.getItem(DRAFT) || 'n
 function hasDraft() { const d = readDraft(); return !!d && !!(d.detail || Object.values(d.lines || {}).some(l => l.some(x => x.amount || x.memo)) || kept[d.code]); }
 function dropDraft() { const d = readDraft(); if (d && d.code) keepPhotos(d.code, []); clearDraft(); }
 function restart() { if (confirm('書きかけの内容と写真を消して、最初から入力しますか？')) { dropDraft(); openForm(null); } }
-/** 直す：前回の一覧のままなら、最新になってから開く（ほかの端末で直した・入金済みになったかもしれない） */
-async function openEntry(c) {
-  if (stale) {
-    drawSync('最新の内容を確認してから開きます…');
-    const g = ++gen; try { await latest(); } catch (e) { return; } if (g !== gen || $('home').classList.contains('hidden')) return; // 待っている間に別の操作をした
-  }
+/** 直す：待たずに開く。裏で届いた最新の内容と違っていたら、apply が開き直す（ほかの端末で直した・入金済みになった） */
+function openEntry(c) {
   const e = D.entries.find(x => x.code === c); e ? openForm(e) : drawHome('この入力は、すでに取り消されています');
 }
 function drawSync(t) {
   $('sync').innerHTML = t ? esc(t) : loadErr ? '最新の内容を読み込めませんでした。前回の一覧を出しています。<button type="button" onclick="refresh()">もう一度読み込む</button>' : '最新の内容を確認しています…';
   $('sync').classList.toggle('hidden', !stale);
 }
+/** 入力の中身を比べるための形（空の値・並び順・写真の番号の違いは無視する） */
+const plain = x => Array.isArray(x) ? x.map(plain) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).filter(k => x[k]).sort().map(k => [k, plain(x[k])])) : x;
+const entrySig = e => JSON.stringify([e.id, e.date, e.detail, isLocked(e), e.photos.map(p => p.item || '').sort(), plain({ a: e.amounts, l: e.lines, p: e.pay, q: e.pays, n: e.noReceipts })]);
 /** 担当のお客様を先に、撮影日が今日に近い順で並べる */
 function customerOptions(list) {
   const near = c => Math.min(...(c.dates || []).map(d => Math.abs(new Date(d + 'T00:00:00') - Date.now())), Infinity);
@@ -382,7 +402,7 @@ function openForm(e, copy, pre) {
   $('send').textContent = sendLabel(); $('del').textContent = 'この入力を取り消す'; $('dup').classList.add('hidden');
   document.querySelectorAll('#form select, #form input, #form textarea, .days button').forEach(x => { x.disabled = locked; });
   total(); show('form');
-  wait.forEach(p => { if (p.read === 'wait' && D.read && !p.busy) readPhoto(p); });
+  wait.forEach(p => { if (p.sent && !p.up) p.up = Promise.resolve(); if (p.read === 'wait' && D.read && !p.busy) readPhoto(p); });
   if (wait.some(p => p.read && p.read !== 'wait' && p.read.items.some(l => !l.line && !l.done))) { fillAuto(); drawReads(); }
 }
 const sendLabel = () => cur ? 'この内容に直す' : '送信する';
@@ -569,7 +589,7 @@ async function addPhotos(files, item) {
   if (!D.items.some(i => i.key === item)) return;
   clearErr(); let bad = '';
   const room = MAX_PHOTOS - photos.length; if (files.length > room) bad = '領収書は' + MAX_PHOTOS + '枚までです。入りきらなかった分は、別の入力に分けてください';
-  const add = (src, name) => { const p = { src, name, item, key: hex(16), read: D.read ? 'wait' : null }; photos.push(p); shown[item] = true; delete noRec[item]; if (D.read) readPhoto(p); };
+  const add = (src, name) => { const p = { src, name, item, key: hex(16), read: D.read ? 'wait' : null }; photos.push(p); shown[item] = true; delete noRec[item]; upload(p).catch(() => {}); if (D.read) readPhoto(p); };
   for (const f of files.slice(0, room)) {
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) { try { add(await loadPdf(f), f.name); } catch (x) { bad = x.message || 'PDFを読み込めませんでした'; } continue; }
     try {
@@ -587,7 +607,8 @@ async function addPhotos(files, item) {
 /** 領収書を読み取って、空いている欄に入れる。読めなくても入力・送信はそのままできる */
 async function readPhoto(p) {
   let x; p.busy = true;
-  try { x = await call('yuiExpenseRead', { data: p.src, titles: D.items.map(i => i.title) }); }
+  const up = await upload(p).then(() => true, () => false); // 先に預けた写真を読んでもらう（同じ写真を2回送らない）
+  try { x = await call('yuiExpenseRead', Object.assign({ titles: D.items.map(i => i.title) }, up ? { photoId: p.key } : { data: p.src })); }
   catch (e) { x = { readable: false, items: [], error: e.message }; }
   p.busy = false; if (p.read !== 'wait') return; // 送信した
   fitTitles(x.items, p.item);
@@ -689,25 +710,23 @@ async function save() {
   gen++; photos.forEach(p => { if (p.read === 'wait') p.read = null; }); drawReads(); // 読み取りの途中でも送れる。あとから値は変えない
   busy(true, '送信しています…');
   try {
-    const isNew = !cur || cur.fresh; // fresh：入力は届いたが、写真がまだ
-    setData(await call('yuiExpenseSave', { code, isNew: !cur, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines, pay: v.pay, pays: v.pays, noReceipts: v.noReceipts }, keep: photos.filter(p => p.id).map(p => p.id) }));
-    if (!cur) clearDraft(); keepPhotos(code, unsent());
-    cur = Object.assign({}, D.entries.find(e => e.code === code), { fresh: isNew });
-    const rest = photos.filter(p => !p.id);
-    for (let i = 0; i < rest.length; i++) {
-      $('send').textContent = '写真を送っています… ' + (i + 1) + '/' + rest.length;
-      try { setData(await call('yuiExpensePhoto', { code, photoId: rest[i].key, data: rest[i].src, item: rest[i].item })); }
-      catch (e) { throw new Error('入力は受け付けましたが、領収書の写真が' + (rest.length - i) + '枚まだ送れていません。もう一度ボタンを押してください。（' + e.message + '）'); }
-      rest[i].id = D.photo; seen[D.photo] = rest[i].src; keepPhotos(code, unsent());
+    const isNew = !cur, rest = unsent(), up = async () => { if (rest.some(p => !p.sent)) $('send').textContent = '領収書を送っています…'; await Promise.all(rest.map(upload)); $('send').textContent = '送信しています…'; };
+    const x = { code, isNew, entry: { id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: v.lines, pay: v.pay, pays: v.pays, noReceipts: v.noReceipts }, keep: photos.filter(p => p.id).map(p => p.id), photos: rest.map(p => ({ id: p.key, item: p.item })) };
+    x.rid = ridOf(x); await up();
+    if ((await write('yuiExpensePut', x)).missing) { // 預けてから日がたって消えた写真を、もう一度送る
+      rest.forEach(p => { p.up = null; p.sent = false; }); await up();
+      if ((await write('yuiExpensePut', x)).missing) throw new Error('領収書を送れませんでした。もう一度ボタンを押してください');
     }
+    rest.forEach(p => { p.id = 'q' + p.key; seen[p.id] = p.src; });
+    if (!cur) clearDraft(); keepPhotos(code, []);
     drawHome(isNew ? '経費を受け付けました' : '入力を直しました');
-  } catch (e) { err(e.message); $('send').textContent = cur && cur.fresh ? 'もう一度送る' : sendLabel(); }
+  } catch (e) { err(e.message); $('send').textContent = sendLabel(); }
   busy(false);
 }
 async function removeEntry() {
   if (!delArmed) { delArmed = true; $('del').textContent = 'もう一度押すと取り消します'; return; }
   busy(true);
-  try { setData(await call('yuiExpenseDelete', { code: cur.code })); keepPhotos(cur.code, []); drawHome('入力を取り消しました'); } catch (e) { err(e.message); }
+  try { await write('yuiExpenseDrop', { code: cur.code }); keepPhotos(cur.code, []); drawHome('入力を取り消しました'); } catch (e) { err(e.message); }
   busy(false);
 }
 $('form').addEventListener('input', e => {
@@ -752,43 +771,75 @@ function askUrl() {
     location.replace('yui-expense.html?' + new URLSearchParams({ u, s }));
   };
 }
-/** 最新の一覧を読み込む。入力の途中なら、入れた内容はそのままで選択肢だけ新しくする */
+const bare = d => JSON.stringify(Object.assign({}, d, { at: 0, age: 0, wait: 0 })); // 一覧の中身（受け取った時刻などは除く）
+/** 届いた一覧に入れ替える。入力の途中なら、入れた内容はそのままで選択肢だけ新しくする */
+function apply(d) {
+  const first = !D, items = D && JSON.stringify(D.items) + D.read, was = bare(D);
+  const form = !$('form').classList.contains('hidden'), sending = form && $('send').disabled;
+  if (!first && !cur && form) keepDraft(); // 項目が変わることがあるので、一覧を入れ替える前に今の入力を残す
+  setData(d);
+  if (sending) return;
+  const has = c => d.entries.find(e => e.code === c), draft = readDraft();
+  if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
+  Object.keys(kept).forEach(c => { const e = has(c); if (e ? isLocked(e) : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
+  if (first) start();
+  else if (!form) { if (was === bare(d)) drawSync(); else if (!document.querySelector('#home button[disabled]')) redraw(); }
+  else if (cur) { // 直している入力が、ほかの場所で変わっていた
+    const e = has(code);
+    if (!e) { gen++; drawHome('この入力は、すでに取り消されています'); }
+    else if (entrySig(e) !== entrySig(cur)) { openForm(e); $('copied').textContent = 'ほかの場所で内容が変わっていたので、最新の内容を出しました。'; $('copied').classList.remove('hidden'); }
+    else { if (e.state !== cur.state) $('invoiced').classList.toggle('hidden', isLocked(e) || e.state !== 'invoiced'); cur = e; }
+  }
+  else if (has(code)) { gen++; drawHome('前回の入力は届いていました'); }
+  else if (items !== JSON.stringify(d.items) + d.read) openForm(null);
+  else { const want = $('customer').value || (readDraft() || {}).id || q.get('id') || '', html = customerOptions(d.customers);
+    if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); }
+    drawWho(); }
+}
+/** サーバーが覚えている一覧（すぐ届く）を出し、同時に管理表から取り直した一覧（数秒）も待つ */
 function refresh() {
   loadErr = null; if (D && !$('home').classList.contains('hidden')) drawSync();
-  return loading = (auth.u ? call('yuiExpenseInfo') : Promise.reject(new Error('このURLは使えません'))).then(d => {
-    const first = !D, items = D && JSON.stringify(D.items) + D.read;
-    if (!first && !cur && !$('form').classList.contains('hidden')) keepDraft(); // 項目が変わることがあるので、一覧を入れ替える前に今の入力を残す
-    setData(d);
-    const has = c => d.entries.find(e => e.code === c), draft = readDraft();
-    if (draft && has(draft.code)) clearDraft(); // 届いていた入力の下書きは消す（送れていない写真は残す）
-    Object.keys(kept).forEach(c => { const e = has(c); if (e ? isLocked(e) : c !== code && !(draft && draft.code === c)) keepPhotos(c, []); }); // 取り消した・もう送れない入力の写真は消す
-    if (first) start();
-    else if ($('form').classList.contains('hidden')) drawHome();
-    else if (!cur && has(code)) { gen++; drawHome('前回の入力は届いていました'); }
-    else if (!cur && items !== JSON.stringify(d.items) + d.read) openForm(null);
-    else if (!cur) { const want = $('customer').value || (readDraft() || {}).id || q.get('id') || '', html = customerOptions(d.customers);
-      if (html !== options) { $('customer').innerHTML = options = html; $('customer').value = want; if ($('customer').selectedIndex < 0) $('customer').value = ''; drawShoots(true); drawAuto(); }
-      drawWho(); }
-    return true;
-  }, e => {
-    loadErr = e;
-    if (!D || /使えません/.test(e.message)) { try { localStorage.removeItem(CACHE); } catch (x) {} if ($('loading')) $('loading').remove(); ['home', 'form', 'back'].forEach(x => $(x).classList.add('hidden')); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; if (!auth.u || /使えません/.test(e.message)) askUrl(); }
-    else if (!$('home').classList.contains('hidden')) drawSync();
-    return false;
+  if (!auth.u) return loading = ready.then(() => failed(new Error('このURLは使えません')));
+  const n = epoch; let done = false;
+  const quick = call('yuiExpenseHome').then(async d => { await ready; if (!d.none && !done && n === epoch) apply(d); return !d.none; }, () => false);
+  const fresh = call('yuiExpenseHome', { fresh: true }).then(async d => { await ready; done = true; if (n === epoch) apply(d); return true; }, async e => { await ready; done = true; return failed(e); });
+  return loading = quick.then(ok => ok || fresh);
+}
+function failed(e) {
+  if (!stale && !/使えません/.test(e.message)) return true; // サーバーの一覧は出ている
+  loadErr = e;
+  if (!D || /使えません/.test(e.message)) { try { localStorage.removeItem(CACHE); } catch (x) {} if ($('loading')) $('loading').remove(); ['home', 'form', 'back'].forEach(x => $(x).classList.add('hidden')); $('loadMsg').textContent = e.message; $('loadMsg').className = 'msg err'; if (!auth.u || /使えません/.test(e.message)) askUrl(); }
+  else if (!$('home').classList.contains('hidden')) drawSync();
+  return false;
+}
+// 前回の一覧はすぐ出す。送っていない写真を読み終わるまでの一瞬だけ、ボタンは押せない
+const ready = openKept();
+(() => {
+  let c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
+  if (c && c.d && Date.now() - c.at < 30 * 864e5) {
+    D = c.d;
+    if (q.get('id')) ready.then(() => { if ($('loading')) start(); });
+    else { $('home').inert = true; start(); ready.then(() => { $('home').inert = false; if (Object.keys(kept).length && !$('home').classList.contains('hidden')) redraw(); }); }
+  }
+  refresh();
+})();
+// 次からはページそのものも、この端末に置いたものをすぐ開く（裏で新しくする）
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  ['yui-expense.html', 'yui-delivery.html'].forEach(x => navigator.serviceWorker.register('yui-sens-sw.js', { scope: './' + x }).catch(() => {}));
+  navigator.serviceWorker.addEventListener('message', e => { // ページが新しくなった：一覧を見ているだけなら、すぐ新しいものに替える
+    let at = 0; try { at = Number(sessionStorage.getItem('yui-new')); } catch (x) {}
+    if (e.data !== 'yui-new' || Date.now() - at < 6e4 || $('home').classList.contains('hidden') || document.querySelector('#home button[disabled]')) return;
+    try { sessionStorage.setItem('yui-new', Date.now()); } catch (x) { return; }
+    location.reload();
   });
 }
-openKept().then(() => {
-  let c = null; try { c = JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) {}
-  if (c && c.d && Date.now() - c.at < 30 * 864e5) { D = c.d; start(); }
-  refresh();
-});
 
 // ホーム画面から開くと、ページは閉じられずに残る。一覧に戻ってきたら最新にする（半日たっていたらページごと新しくする）
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !gotAt || stale || $('home').classList.contains('hidden')) return;
   const past = Date.now() - gotAt;
   if (past > 12 * 36e5 && navigator.onLine) location.reload();
-  else if (past > 10 * 6e4) { stale = true; loadErr = null; drawSync(); refresh(); }
+  else if (past > 6e4) refresh(); // 出ている一覧はそのまま、裏で新しくする
 });
 
 // スマホのブラウザで開いているときだけ、ホーム画面への置き方を出す

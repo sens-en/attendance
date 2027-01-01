@@ -1,6 +1,7 @@
 // 画面から呼ばれる操作。動きは元の Apps Script（Code.gs）と同じ。
 // 記録は D1 に書き、Google（カレンダー・写真・メール・表への写し）と LINE は c.job() にためて後から行う。
 import { readReceipt } from './receipt.js';
+import { askYui, refreshInfo, viewInfo, keepFile, putFile, getFile, findFile, putExpense, dropExpense, ackExpense } from './expense.js';
 import { AppError, fmt, parts, parseDate, parseDateTime, timeStr, toMin, fromMin, wdOf, distance, isEmail, DAY } from './lib.js';
 import { P } from './ctx.js';
 
@@ -1027,12 +1028,7 @@ async function yuiExpenseStaff(c, p) {
   return u;
 }
 async function yuiStaffAsk(c, p, op, data, ms, staff) {
-  const u = await (staff || yuiExpenseStaff)(c, p);
-  try {
-    const res = await fetch(c.env.YUI_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, signal: AbortSignal.timeout(ms),
-      body: JSON.stringify({ key: c.env.YUI_KEY, op, data: Object.assign({ u }, data), test: c.isTest }) });
-    return JSON.parse(await res.text());
-  } catch (e) { return {}; }
+  return askYui(c.env, await (staff || yuiExpenseStaff)(c, p), op, data, ms, c.isTest);
 }
 async function yuiExpenseAsk(c, p, op, data) {
   const j = await yuiStaffAsk(c, p, op, data, op === 'expenseInfo' || op === 'expenseView' ? 30000 : 90000);
@@ -1044,13 +1040,16 @@ async function yuiExpenseAsk(c, p, op, data) {
 const YUI_EXPENSE_PAYS = ['会社のカード', '会社の振込', '渡された現金', '立て替え']; // 管理表の EXPENSE_PAY と同じ言葉
 const expenseCode = v => { if (!/^k[0-9a-f]{15}$/.test(String(v || ''))) throw new AppError('ページを読み込み直してから、もう一度お試しください'); return String(v); };
 async function yuiExpenseInfo(c, p) { return yuiExpenseAsk(c, p, 'expenseInfo', {}); }
-async function yuiExpenseSave(c, p) {
+// 前のページを開いたままの人から（管理表の返事を待つ）。今のページは下の yuiExpensePut
+async function yuiExpenseSave(c, p) { return yuiExpenseAsk(c, p, 'expenseSave', expenseInput(p)); }
+/** 入力の形を確かめて、管理表へ渡す形にする */
+function expenseInput(p) {
   p = p || {};
   const e = p.entry || {}, amounts = {};
   const code = expenseCode(p.code);
   if (!/^[A-Z]-\d{6}-\d{3,}$/.test(String(e.id || ''))) throw new AppError('お客様を選んでください');
   if (!YMD.test(e.date || '')) throw new AppError('使った日を選んでください');
-  if (e.none === true) return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: { id: e.id, date: e.date, none: true }, keep: [] }); // 「経費なし」
+  if (e.none === true) return { code, isNew: p.isNew === true, entry: { id: e.id, date: e.date, none: true }, keep: [] }; // 「経費なし」
   for (const [k, v] of Object.entries(e.amounts || {}).slice(0, 30)) {
     if (!Number.isInteger(v) || v < 0 || v > 9999999) throw new AppError('金額は、数字だけで入れてください');
     if (v) amounts[k.slice(0, 40)] = v;
@@ -1076,9 +1075,35 @@ async function yuiExpenseSave(c, p) {
   if (e.noReceipt !== undefined) pay.noReceipt = String(e.noReceipt || '').slice(0, 40); // 前のページ
   if (e.noReceipts !== undefined) pay.noReceipts = Object.fromEntries(Object.keys(amounts).filter(k => (e.noReceipts || {})[k]).map(k => [k, String(e.noReceipts[k]).slice(0, 40)])); // 項目ごと
   const keep = (Array.isArray(p.keep) ? p.keep : []).map(String).filter(x => /^[\w-]{1,100}$/.test(x)).slice(0, 10);
-  return yuiExpenseAsk(c, p, 'expenseSave', { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null, pay), keep });
+  return { code, isNew: p.isNew === true, entry: Object.assign({ id: e.id, date: e.date, amounts, detail }, Object.keys(lines).length ? { lines } : null, pay), keep };
 }
-/** 領収書を1枚（写真は JPEG。ページで小さくしてから送る。PDF は元のまま） */
+// ここから、管理表の返事を待たない形（src/expense.js）
+const withRead = (c, d) => Object.assign({}, d, { read: !!c.env.ANTHROPIC_API_KEY });
+const photoCode = v => { if (!/^[0-9a-f]{16}$/.test(String(v || ''))) throw new AppError('この領収書は送れません。撮り直すか、別のファイルを選んでください'); return String(v); };
+/** 一覧。手元にあるものをすぐ返す（なければ none）。fresh：管理表から取り直す */
+async function yuiExpenseHome(c, p) {
+  const u = await yuiExpenseStaff(c, p);
+  if ((p || {}).fresh) await refreshInfo(c, u);
+  const d = await viewInfo(c, u);
+  return d ? withRead(c, d) : { none: true };
+}
+/** 領収書を1枚預かる（選んだときに先に送っておく） */
+async function yuiExpenseFile(c, p) {
+  const u = await yuiExpenseStaff(c, p), { data } = expenseFile((p || {}).data), pid = photoCode(data && p.photoId);
+  await keepFile(c, u, pid, data);
+  return { photoId: pid };
+}
+async function yuiExpensePut(c, p) {
+  const u = await yuiExpenseStaff(c, p), input = expenseInput(p);
+  const photos = (Array.isArray(p.photos) ? p.photos : []).slice(0, 10).map(x => ({ id: photoCode((x || {}).id), item: String((x || {}).item || '').slice(0, 40) }));
+  if (!/^[0-9a-f]{16}$/.test(String(p.rid || ''))) throw new AppError('ページを読み込み直してから、もう一度お試しください');
+  const d = await putExpense(c, u, input, input.entry.none ? [] : photos, p.rid);
+  return d.missing ? d : withRead(c, d);
+}
+async function yuiExpenseDrop(c, p) { const u = await yuiExpenseStaff(c, p); return withRead(c, await dropExpense(c, u, expenseCode((p || {}).code))); }
+async function yuiExpenseAck(c, p) { const u = await yuiExpenseStaff(c, p); return withRead(c, await ackExpense(c, u, (p || {}).seq)); }
+
+/** 領収書を1枚（前のページから。写真は JPEG。ページで小さくしてから送る。PDF は元のまま） */
 async function yuiExpensePhoto(c, p) {
   p = p || {};
   const code = expenseCode(p.code);
@@ -1090,9 +1115,12 @@ async function yuiExpensePhoto(c, p) {
 async function yuiExpenseView(c, p) {
   const photo = String((p || {}).photo || '');
   if (!/^[\w-]{1,100}$/.test(photo)) throw new AppError('この写真は見られません。ページを開き直してください');
-  const raw = String((await yuiExpenseAsk(c, p, 'expenseView', { photo })).data || '');
+  const u = await yuiExpenseStaff(c, p), hit = await findFile(c.db, u, photo); // 最近送った・見た写真は、預かっている分をすぐ返す
+  if (!hit.data && !hit.id) throw new AppError('写真を読み込めませんでした。もう一度押してください');
+  const raw = hit.data || String((await yuiExpenseAsk(c, p, 'expenseView', { photo: hit.id })).data || '');
   const data = 'data:' + (/^JVBERi0/.test(raw) ? 'application/pdf' : 'image/jpeg') + ';base64,' + raw;
   if (!expenseFile(data).data) throw new AppError('この領収書は表示できません');
+  if (!hit.data) c.ectx.waitUntil(putFile(c.db, u, photo, raw, c.now).catch(e => console.error('putFile', e && e.message)));
   return { data };
 }
 /** 受け取るのは JPEG と PDF だけ（中身の先頭も確かめる） */
@@ -1107,7 +1135,8 @@ async function yuiExpenseRead(c, p) {
   p = p || {};
   const manual = '領収書を読み取れませんでした。金額を手で入れてください';
   const u = await yuiExpenseStaff(c, p);
-  const { data, pdf } = expenseFile(p.data);
+  let { data, pdf } = expenseFile(p.data);
+  if (!data && p.photoId) { data = await getFile(c.db, u, photoCode(p.photoId)); pdf = /^JVBERi0/.test(data); } // 預けてある領収書を読む（同じ写真を2回送らない）
   const titles = [...new Set((Array.isArray(p.titles) ? p.titles : []).map(x => String(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
   if (!c.env.ANTHROPIC_API_KEY || !data || !titles.length) throw new AppError(manual);
   const day = fmt(c.now, 'yyyy-MM-dd');
@@ -1286,4 +1315,5 @@ export async function checkMissedClockOut(c) {
 export const API = { login, getStaffNames, punch, calendarMonth, savePlan, deletePlan, decidePlan, requestFix, myMonth, nowStatus,
   todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
   yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead,
+  yuiExpenseHome, yuiExpenseFile, yuiExpensePut, yuiExpenseDrop, yuiExpenseAck,
   yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie };

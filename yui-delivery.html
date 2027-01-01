@@ -98,7 +98,7 @@ function autoExpire() {
   showAuto();
 }
 function showAuto() { $('expire').classList.toggle('auto', !!F.expireAuto); $('expireHelp').textContent = expireHelp(); }
-const DRAFT = 'yui-delivery-draft:' + auth.u + (only && ':' + only);
+const DRAFT = 'yui-delivery-draft:' + auth.u + (only && ':' + only), CACHE = 'yui-delivery-cache:' + auth.u + (only && ':' + only);
 
 let D = null, step = 'home', busy = false;
 let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, addName, known（サプライズが内緒でない：true／内緒：false／まだ：null）, sendId, sendKey }
@@ -110,7 +110,7 @@ async function call(fn, arg) {
   try { const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args: [Object.assign({}, auth, arg)] }), credentials: 'omit' }); j = await r.json(); }
   catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
   if (!j.ok) throw new Error(j.error || 'エラーが起きました');
-  if (j.data && j.data.customers) D = j.data;
+  if (j.data && j.data.customers) { D = j.data; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d: D })); } catch (e) {} }
   return j.data;
 }
 const HOME = only ? 'お客様の画面に戻る' : '一覧に戻る';
@@ -283,7 +283,16 @@ $('view').addEventListener('input', e => {
   keep();
 });
 $('back').addEventListener('click', () => { if (!busy) DO.back(); });
-call('yuiDeliveryInfo').then(() => { restore(); if (only && step === 'home') openForm(only); draw(); }, e => { $('view').innerHTML = ''; error(e.message); });
+// 前回の一覧（この端末だけに残す・7日）をすぐ出し、裏で最新にする。送れるかどうかは、送るときに管理表が確かめる
+const begin = () => { restore(); if (only && step === 'home') openForm(only); draw(); };
+let shownAt = false;
+try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.at < 7 * 864e5 && (!only || c.d.customers.some(x => x.id === only))) { D = c.d; D.today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); begin(); shownAt = true; } } catch (e) {}
+call('yuiDeliveryInfo').then(() => {
+  if (!shownAt) return begin();
+  if (F && !cust(F.id)) { F = R = null; step = 'home'; }
+  if (!busy && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) draw(); // 入力の途中なら、画面は描き直さない
+}, e => { if (/使えません/.test(e.message) || !shownAt) { try { localStorage.removeItem(CACHE); } catch (x) {} D = F = null; $('view').innerHTML = ''; } error(e.message); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('yui-sens-sw.js', { scope: './yui-delivery.html' }).catch(() => {});
 // 開いたままにして戻ってきたら、一覧を新しくする
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && step === 'home' && !busy) call('yuiDeliveryInfo').then(draw, () => {}); });
 </script>
