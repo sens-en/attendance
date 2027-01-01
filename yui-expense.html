@@ -417,6 +417,10 @@ const itemSum = k => rows[k].reduce((a, l) => a + lineSum(l), 0);
 const split = k => opened[k] || rows[k].length > 1 || rows[k].some(l => l.round);
 /** 分けて入れた区間・読み取った内容 → 内訳の文 */
 const lineText = () => [...new Set(D.items.flatMap(i => rows[i.key]).filter(l => l.memo.trim() && lineSum(l)).map(l => l.memo.trim() + (l.round && !/往復/.test(l.memo) ? ' 往復' : '')))].join('／').slice(0, 1000);
+const CARD = '会社のカード', NO_PAPER = i => /在来線|バス/.test(i.title); // 電車・バスは、領収書が出ないことがほとんど
+/** 会社のカードだけで払った項目は、領収書も理由もなければ「あとで付ける」として送る（電車・バスは、ない理由を選んでもらう） */
+const cardLater = i => !isLocked(cur) && !NO_PAPER(i) && !noRec[i.key] && !photosOf(i.key).length && rows[i.key].every(l => l.pay === CARD);
+const whyNoRec = i => noRec[i.key] || (cardLater(i) ? LATER : '');
 function values() {
   const amounts = {}, lines = {}, by = {}, pays = {}; let bad = '';
   D.items.forEach(i => rows[i.key].filter(lineSum).forEach(x => { by[x.pay || ''] = (by[x.pay || ''] || 0) + lineSum(x); }));
@@ -432,7 +436,7 @@ function values() {
     const used = l.filter(lineSum).map(x => Object.assign({ memo: x.memo.trim(), amount: num(x.amount), round: !!x.round }, mixed && x.pay && x.pay !== pay ? { pay: x.pay } : null));
     if (used.length > 1 || used[0].memo || used[0].round) lines[i.key] = used;
   });
-  return { by, pay, pays, noReceipts: Object.fromEntries(D.items.filter(i => amounts[i.key] && noRec[i.key] && !photosOf(i.key).length).map(i => [i.key, noRec[i.key]])), id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
+  return { by, pay, pays, noReceipts: Object.fromEntries(D.items.filter(i => amounts[i.key] && whyNoRec(i) && !photosOf(i.key).length).map(i => [i.key, whyNoRec(i)])), id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
 const words = t => /楽曲/.test(t) ? ['申請を分けて入力', 'もう1件の申請を足す', '申請先', '', false]
@@ -534,7 +538,7 @@ function total() {
   D.items.forEach(i => { if (!split(i.key)) return; if ($('s-' + i.key)) $('s-' + i.key).textContent = yen(itemSum(i.key));
     rows[i.key].forEach((l, n) => { const c = $('c-' + i.key + '-' + n); if (c) c.textContent = l.round && lineSum(l) ? yen(num(l.amount)) + ' × 2 ＝ ' + yen(lineSum(l)) : ''; }); });
   document.querySelectorAll('#money [data-cat]').forEach(b => { b.textContent = yen(D.items.filter(i => i.category === b.dataset.cat).reduce((a, i) => a + itemSum(i.key), 0)); });
-  fillPays(); fillDetail(); const v = values(); $('total').textContent = yen(v.total); drawPay(v);
+  fillPays(); fillDetail(); drawCardLater(); const v = values(); $('total').textContent = yen(v.total); drawPay(v);
 }
 const payOf = p => PAYS.includes(p) ? p : '';
 /** 払い方をまだ選んでいない料金に、自動で入れる：同じ項目の中で選んだもの → 前に選んだもの */
@@ -555,17 +559,21 @@ function drawPay(v) {
   $('payNote').innerHTML = locked ? '' : [cash && D.cash ? `渡された現金：今回 <b>${yen(cash)}</b> → 残り <b>${yen(left)}</b>${left < 0 ? '<span class="warn">残りより多くなっています。金額と支払い方法を確かめてください</span>' : ''}` : '',
     adv ? `立て替え <b>${yen(adv)}</b> は、この撮影の納品がすべて完了した月の、翌月25日（土日・祝日なら前の平日）に支払います。` : ''].filter(Boolean).join('<br>');
 }
+/** 払い方を変えて「会社のカード」になった・ちがうものになったとき、領収書の欄も描き直す */
+function drawCardLater() {
+  if (D.items.filter(visible).some(i => { const b = $('ph-' + i.key); return b && b.card !== undefined && b.card !== cardLater(i); })) { if (errAt && /^q-r-/.test(errAt.id)) clearErr(); drawPhotos(isLocked(cur)); }
+}
 /** 項目ごとの領収書：写真と、写真がないときの理由 */
 function drawPhotos(locked) {
   const list = D.items.filter(visible);
   list.forEach(i => {
     const k = i.key, box = $('ph-' + k); if (!box) return;
-    const own = photosOf(k), why = noRec[k];
+    const own = photosOf(k), why = whyNoRec(i), card = box.card = cardLater(i);
     const tiles = own.map((p, n) => { const at = photos.indexOf(p), name = `${esc(short(i))}の領収書 ${n + 1}枚目`; return `<div class="photo"><button type="button" class="see" data-see="${at}" aria-label="${name}を見る">${isPdf(p) ? `<span class="pdf">PDF</span><span class="fn">${esc(p.name || (n + 1) + '枚目')}</span><u>表示する</u>` : p.src ? `<img src="${esc(p.src)}" alt="">` : p.loading ? '読み込み中…' : `${n + 1}枚目<br><u>表示する</u>`}</button>${locked ? '' : `<button type="button" class="px" data-i="${at}" aria-label="${name}を外す">×</button>`}</div>`; }).join('') +
       (locked || photos.length >= MAX_PHOTOS ? '' : `<button type="button" class="add" data-add="${esc(k)}"><i>＋</i><span>${own.length ? '領収書を<br>足す' : '領収書を撮る・選ぶ'}</span></button>`);
-    const reasons = NO_REC.filter(x => x === why || (x === IN_OTHER ? list.length > 1 : x !== NO_REC[0] || /在来線|バス/.test(i.title))); // 使う場面のある理由だけ
+    const reasons = NO_REC.filter(x => x === why || (x === IN_OTHER ? list.length > 1 : x !== NO_REC[0] || NO_PAPER(i))); // 使う場面のある理由だけ
     box.innerHTML = (tiles ? `<div class="photos">${tiles}</div>` : '') + (own.length ? '' : locked ? `<p class="why">領収書：${esc(why || '記録なし')}</p>` :
-      `<p class="why">領収書がないとき</p><div class="choice">${reasons.map(x => `<button type="button" data-norec="${x}" class="${why === x ? 'on' : ''}" aria-pressed="${why === x}">${x.replace('領収書に', '<br>領収書に')}</button>`).join('')}</div>`);
+      `<p class="why">${card ? '会社のカードなので、領収書はあとで付けても送れます' : '領収書がないとき'}</p><div class="choice">${reasons.map(x => `<button type="button" data-norec="${x}" class="${why === x ? 'on' : ''}" aria-pressed="${why === x}">${x.replace('領収書に', '<br>領収書に')}</button>`).join('')}</div>`);
     box.querySelectorAll('.see').forEach(b => { b.onclick = () => seePhoto(photos[b.dataset.see]); });
     box.querySelectorAll('.px').forEach(b => { b.onclick = () => { shown[k] = true; dropPhoto(photos.splice(Number(b.dataset.i), 1)[0]); clearErr(); fillAuto(); syncPhotos(); }; });
     box.querySelectorAll('.add').forEach(b => { b.onclick = () => { pickFor = k; $('file').value = ''; $('file').click(); }; });
@@ -708,7 +716,7 @@ async function save() {
   if (!v.date) return fieldErr('date', '使った日を選んでください');
   if (!D.items.some(visible)) return fieldErr('money', '使ったものを選んで、金額を入れてください');
   for (const i of D.items.filter(visible)) { // 上から順に確かめる
-    const own = photosOf(i.key).length, why = noRec[i.key];
+    const own = photosOf(i.key).length, why = whyNoRec(i);
     if (!own && !why) return fieldErr('r-' + i.key, short(i) + 'の領収書を付けるか、ない理由を選んでください');
     if (!own && why === IN_OTHER && !photos.length) return fieldErr('r-' + i.key, 'ほかの項目に、領収書がまだ付いていません');
     if (!itemSum(i.key) && !rows[i.key].some(x => isNaN(num(x.amount)))) { fieldErr('y-' + i.key + '-0', short(i) + 'の金額を入れてください（使っていなければ、上の「' + short(i) + '」をもう一度押すと消えます）'); return $('m-' + i.key).focus({ preventScroll: true }); }
