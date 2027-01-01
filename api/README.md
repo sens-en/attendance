@@ -17,6 +17,7 @@
 | `src/jobs.js` | 後から行う仕事（`outbox` 表）。失敗したら時間をあけてやり直す。祝日の取り込み |
 | `src/import.js` | スプレッドシート → D1 の取り込みと、突き合わせ |
 | `src/expense.js` | 経費入力（Sensツール）を速くする仕組み。送信はここで受け付けてすぐ返し、管理表_結へは返事のあとと毎分、人ごとに順番に入れる（`yui_exp_jobs`）。一覧は前に受け取ったもの（`yui_exp_info`）に重ねて返す。領収書は1週間だけ預かる（`yui_exp_files`） |
+| `src/watch.js` | 管理表_結の見張り（10分おき）。自動処理が止まった・お申込みが管理表へ届かないとき、管理者へメール |
 | `src/index.js` | 受け口、管理用の操作（`_admin`）、時間で動く処理 |
 | `schema.sql` | D1 の表 |
 | `apps-script/` | Google 側の裏方（[README](apps-script/README.md)） |

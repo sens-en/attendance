@@ -5,6 +5,7 @@ import { Ctx } from './ctx.js';
 import { API, checkBirthdays, checkMissedClockOut, yuiStepsSend, yuiIcs } from './api.js';
 import { drain, gas, getMeta, resyncOps, refreshHolidays } from './jobs.js';
 import { drainExpense, cleanExpense } from './expense.js';
+import { watchYui } from './watch.js';
 import { importAll, importConfig, verify, TAB_NAME } from './import.js';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Test-Key, X-Test-Now, X-Test-Mail', 'Access-Control-Max-Age': '86400' };
@@ -80,6 +81,8 @@ export default {
     } else {                                    // 毎分
       // 10分おきに、片山さんが表で直したスタッフ・設定・会社概要を取り込む
       if (live && c.meta.google === 'on' && new Date(c.now).getUTCMinutes() % 10 === 3) await pullConfig(env).catch(e => console.error('config', e.message));
+      // 10分おきに、管理表_結の自動処理が止まっていないか確かめる（返事を待つ間も、ほかの仕事は止めない）
+      if (live && new Date(c.now).getUTCMinutes() % 10 === 7) ectx.waitUntil(watchYui(env).catch(e => console.error('watchYui', e && e.message)));
     }
     await c.flushJobs();
     await Promise.all([drain(env, 50000, 8), drainExpense(env, 90000).catch(e => console.error('drainExpense', e && e.message))]);
@@ -150,6 +153,7 @@ async function admin(c, [key, op, p]) {
     case 'verify': return verify(db, p.tabs || await dump(p.tabNames), p.tables); // 表と D1 の突き合わせ
     case 'config': return pullConfig(env);
     case 'gas': return gas(env, p.ops || [], 120000);                       // 裏方をそのまま呼ぶ
+    case 'watch': return watchYui(env);                                     // 管理表_結の見張りを今すぐ
     case 'drain': return drain(env, p.budget || 25000, p.batch || 8);
     case 'resync': return gas(env, await resyncOps(db, p.tables || []), 120000);
     case 'holidays': return refreshHolidays(db);
