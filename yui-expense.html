@@ -122,6 +122,8 @@
   .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
   .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
   .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
+  /* 「動画を送る」：同じ画面の上に重ねて開く */
+  #video { position:fixed; inset:0; z-index:20; padding-top:env(safe-area-inset-top); background:var(--card); } #video iframe { display:block; width:100%; height:100%; border:0; background:var(--bg); } html.video { overflow:hidden; }
   /* ホーム画面への置き方 */
   .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
   .addHome summary img { width:40px; height:40px; border-radius:9px; box-shadow:0 0 0 1px var(--line); flex:none; } .addHome summary span { flex:1; } .addHome summary small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .addHome summary:after { content:"開く"; font-size:14px; font-weight:400; color:var(--main); } .addHome[open] summary:after { content:"閉じる"; }
@@ -176,6 +178,7 @@
     <div class="foot2"><div class="sumAll">合計<b id="total" aria-live="polite">¥0</b></div><button type="button" id="send" onclick="save()"></button></div>
   </section>
 </main>
+<div id="video" class="hidden"></div>
 <dialog id="viewer" aria-label="領収書の写真"><div class="pan"><img id="viewImg" alt="領収書の写真"><iframe id="viewPdf" title="領収書のPDF" class="hidden"></iframe><a id="viewOpen" class="pdfOpen hidden" target="_blank" rel="noopener">PDFを開く</a></div><div class="vbar"><button type="button" id="viewZoom">拡大</button><button type="button" id="viewClose">閉じる</button></div></dialog>
 <script>
 const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
@@ -828,7 +831,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   ['yui-expense.html', 'yui-delivery.html'].forEach(x => navigator.serviceWorker.register('yui-sens-sw.js', { scope: './' + x }).catch(() => {}));
   navigator.serviceWorker.addEventListener('message', e => { // ページが新しくなった：一覧を見ているだけなら、すぐ新しいものに替える
     let at = 0; try { at = Number(sessionStorage.getItem('yui-new')); } catch (x) {}
-    if (e.data !== 'yui-new' || Date.now() - at < 6e4 || $('home').classList.contains('hidden') || document.querySelector('#home button[disabled]')) return;
+    if (e.data !== 'yui-new' || Date.now() - at < 6e4 || V.open || $('home').classList.contains('hidden') || document.querySelector('#home button[disabled]')) return;
     try { sessionStorage.setItem('yui-new', Date.now()); } catch (x) { return; }
     location.reload();
   });
@@ -836,11 +839,41 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 // ホーム画面から開くと、ページは閉じられずに残る。一覧に戻ってきたら最新にする（半日たっていたらページごと新しくする）
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !gotAt || stale || $('home').classList.contains('hidden')) return;
+  if (document.hidden || !gotAt || stale || V.open || $('home').classList.contains('hidden')) return;
   const past = Date.now() - gotAt;
   if (past > 12 * 36e5 && navigator.onLine) location.reload();
   else if (past > 6e4) refresh(); // 出ている一覧はそのまま、裏で新しくする
 });
+
+/* 「動画を送る」は、ページを移らずにこの画面の中で開く。iPhoneのホーム画面のアイコンは、置いたページだけをアプリとして扱い、
+   別のページへ移ると上にURLの出る簡易ブラウザになる（読み込みもやり直しになる）。先に裏で読んでおくので、押すとすぐ出る */
+const V = { frame: null, at: 0, open: false };
+const videoDoc = () => { try { return V.frame.contentDocument; } catch (e) { return null; } };
+function loadVideo() {
+  if (V.frame) V.frame.remove();
+  const f = V.frame = document.createElement('iframe'); f.title = '完成動画の送信'; V.at = 0;
+  f.addEventListener('load', () => {
+    const d = videoDoc(), home = d && d.getElementById('toHome'); V.at = Date.now(); if (!home) return;
+    d.head.insertAdjacentHTML('beforeend', '<style>header{padding-top:0!important}</style>'); // 画面の上の余白は、外側で空けている
+    home.addEventListener('click', e => { e.preventDefault(); closeVideo(); });
+  });
+  f.src = $('toDelivery').href; $('video').append(f);
+}
+function showVideo(on) { V.open = on; $('video').classList.toggle('hidden', !on); document.documentElement.classList.toggle('video', on); document.querySelectorAll('body > header, body > main').forEach(x => { x.inert = on; }); }
+function openVideo() {
+  const d = V.frame && videoDoc(), lost = V.at && !(d && d.getElementById('toHome')), failed = d && d.querySelector('#msg.err') && !d.querySelector('#view > *');
+  if (!V.frame || lost || failed) loadVideo();
+  else if (V.at && Date.now() - V.at > 2e4) { V.at = Date.now(); d.dispatchEvent(new Event('visibilitychange')); } // 出ている一覧はそのまま、裏で新しくする
+  showVideo(true);
+}
+function closeVideo() { showVideo(false); if (history.state && history.state.video) history.back(); }
+$('toDelivery').addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return; // パソコンで別のタブに開くとき
+  e.preventDefault(); if (V.open) return;
+  history.pushState(Object.assign({}, history.state, { video: 1 }), ''); openVideo(); // 「戻る」でも一覧に戻れるように
+});
+addEventListener('popstate', e => { const on = !!(e.state && e.state.video); if (on !== V.open) on ? openVideo() : showVideo(false); });
+if (auth.u) { if (history.state && history.state.video) openVideo(); else if (!q.get('id')) ready.then(() => setTimeout(() => { if (!V.frame) loadVideo(); }, 300)); }
 
 // スマホのブラウザで開いているときだけ、ホーム画面への置き方を出す
 (() => {
