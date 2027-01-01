@@ -123,7 +123,7 @@
   .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
   .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
   .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
-  /* 「動画を送る」：同じ画面の上に重ねて開く */
+  /* 「動画を送信」：同じ画面の上に重ねて開く */
   #video { position:fixed; inset:0; z-index:20; padding-top:env(safe-area-inset-top); background:var(--card); } #video iframe { display:block; width:100%; height:100%; border:0; background:var(--bg); } html.video { overflow:hidden; }
   /* ホーム画面への置き方 */
   .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
@@ -153,7 +153,7 @@
     <p class="sync hidden" id="sync" role="status"></p>
     <div class="tools">
       <button type="button" class="tool main" onclick="openForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.4-1.8L14.300 21 12 19.200 9.700 21l-2.300-1.800L5 21zM9 8h6M9 12h6"/></svg>経費を入力</button>
-      <a class="tool" id="toDelivery" href="yui-delivery.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9v6l5-3z"/></svg>動画を送る</a>
+      <a class="tool" id="toDelivery" href="yui-delivery.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9v6l5-3z"/></svg>動画を送信</a>
     </div>
     <div class="msg" id="homeMsg" role="alert"></div>
     <div id="problems"></div>
@@ -866,7 +866,7 @@ document.addEventListener('visibilitychange', () => {
   else if (past > 6e4) refresh(); // 出ている一覧はそのまま、裏で新しくする
 });
 
-/* 「動画を送る」は、ページを移らずにこの画面の中で開く。iPhoneのホーム画面のアイコンは、置いたページだけをアプリとして扱い、
+/* 「動画を送信」は、ページを移らずにこの画面の中で開く。iPhoneのホーム画面のアイコンは、置いたページだけをアプリとして扱い、
    別のページへ移ると上にURLの出る簡易ブラウザになる（読み込みもやり直しになる）。先に裏で読んでおくので、押すとすぐ出る */
 const V = { frame: null, at: 0, open: false };
 const videoDoc = () => { try { return V.frame.contentDocument; } catch (e) { return null; } };
