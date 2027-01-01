@@ -25,9 +25,9 @@
   :focus-visible { outline:3px solid #8ab4f8; outline-offset:1px; }
   .hidden { display:none !important; }
   header { position:sticky; top:0; z-index:5; padding-top:env(safe-area-inset-top); background:var(--card); border-bottom:1px solid var(--line); }
-  .bar { max-width:600px; margin:0 auto; min-height:54px; padding:0 14px; display:flex; align-items:center; gap:6px; }
-  h1 { font-size:18px; font-weight:700; margin:0; flex:1; }
-  .who { margin:0; font-size:14px; color:var(--sub); }
+  .bar { position:relative; max-width:600px; margin:0 auto; min-height:54px; padding:0 14px; display:flex; align-items:center; gap:6px; }
+  h1 { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:18px; font-weight:700; margin:0; } /* 見出しは、左右のボタンに関係なく画面の中央 */
+  .who { margin:0 0 0 auto; font-size:14px; color:var(--sub); }
   .back { border:0; background:none; color:var(--main); font-size:16px; min-height:48px; padding:0 12px 0 0; }
   main { max-width:600px; margin:0 auto; padding:12px 12px 24px; }
   /* 一覧 */
