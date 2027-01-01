@@ -872,7 +872,7 @@ const V = { frame: null, at: 0, open: false };
 const videoDoc = () => { try { return V.frame.contentDocument; } catch (e) { return null; } };
 function loadVideo() {
   if (V.frame) V.frame.remove();
-  const f = V.frame = document.createElement('iframe'); f.title = '完成動画の送信'; V.at = 0;
+  const f = V.frame = document.createElement('iframe'); f.title = '動画を送信する'; V.at = 0;
   f.addEventListener('load', () => {
     const d = videoDoc(), home = d && d.getElementById('toHome'); V.at = Date.now(); if (!home) return;
     d.head.insertAdjacentHTML('beforeend', '<style>header{padding-top:0!important}</style>'); // 画面の上の余白は、外側で空けている
