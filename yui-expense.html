@@ -79,6 +79,7 @@
   .money .hd { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:2px 0 8px; font-weight:700; } .money .hd b { font-size:18px; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .money .part { display:grid; grid-template-columns:minmax(0,1fr) auto 44px; gap:6px 10px; align-items:center; background:var(--bg); border-radius:6px; padding:8px 0 8px 8px; margin-bottom:8px; }
   .money .part .memo { grid-column:1 / 3; min-width:0; }
+  .money .song { display:grid; gap:8px; }
   .money .part .x { width:44px; height:48px; padding:0; border:0; background:none; color:var(--sub); font-size:22px; }
   .money .part .rt { display:flex; align-items:center; gap:8px; min-height:48px; white-space:nowrap; }
   .money .part .rt input { width:24px; height:24px; margin:0; accent-color:var(--main); }
@@ -386,7 +387,7 @@ function openForm(e, copy, pre) {
   $('date').value = v.date; $('detail').value = v.detail;
   lastPay = payOf(v.pay); noRec = Object.fromEntries(Object.entries(v.noReceipts || {}).filter(x => NO_REC.includes(x[1])));
   rows = {}; opened = {}; shown = {}; (v.shown || []).forEach(k => { shown[k] = true; }); // 押しただけの項目も、書きかけに残す
-  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pay: num(x.amount) ? payOf(x.pay || (v.pays || {})[i.key] || v.pay) : '', pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false, pay: v.amounts[i.key] ? payOf((v.pays || {})[i.key] || v.pay) : '' }]; });
+  D.items.forEach(i => { const l = (v.lines || {})[i.key]; rows[i.key] = l && l.length ? l.map(x => ({ memo: x.memo || '', org: x.org, amount: comma(x.amount), round: !!x.round, hand: !!x.hand, pay: num(x.amount) ? payOf(x.pay || (v.pays || {})[i.key] || v.pay) : '', pk: x.pk, pn: x.pn })) : [{ memo: '', amount: comma(v.amounts[i.key]), round: false, pay: v.amounts[i.key] ? payOf((v.pays || {})[i.key] || v.pay) : '' }]; });
   const wait = kept[code] && !locked ? kept[code].slice() : []; // まだ送っていない写真を戻し、読み取った金額とつなぎ直す
   wait.forEach(p => { if (p.read && p.read !== 'wait') p.read.items.forEach((l, n) => { l.done = !!(l.line || l.done); l.line = null; Object.values(rows).forEach(r => r.forEach(x => { if (x.pk === p.key && x.pn === n) { x.p = p; l.line = x; } })); }); });
   photos = (e ? e.photos.map(p => ({ id: p.id, item: p.item, src: seen[p.id] || '' })) : []).concat(wait);
@@ -434,7 +435,7 @@ function values() {
   return { by, pay, pays, noReceipts: Object.fromEntries(D.items.filter(i => amounts[i.key] && noRec[i.key] && !photosOf(i.key).length).map(i => [i.key, noRec[i.key]])), id: $('customer').value, date: $('date').value, detail: $('detail').value.trim(), amounts, lines, bad, total: Object.values(amounts).reduce((a, b) => a + b, 0) };
 }
 /** 項目に合わせた言葉：[ボタン, 足すボタン, 欄の名前, 入力例, 往復を出すか] */
-const words = t => /楽曲/.test(t) ? ['申請を分けて入力', 'もう1件の申請を足す', '申請先と曲数', 'レコード協会 3曲分', false]
+const words = t => /楽曲/.test(t) ? ['申請を分けて入力', 'もう1件の申請を足す', '申請先', '', false]
   : /DVD/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚・送料込み', false]
   : /配送/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'DVD 2枚 〇〇様へ', false]
   : /衣装/.test(t) ? ['1件ずつ計算', 'もう1件足す', '内容', 'ドレス 1着・送料込み', false]
@@ -447,6 +448,19 @@ const words = t => /楽曲/.test(t) ? ['申請を分けて入力', 'もう1件�
   : /宿泊/.test(t) ? ['1泊ずつ・1人ずつ計算', 'もう1泊・1人分を足す', '内容', '〇〇ホテル 1泊目', false]
   : /ロケ地/.test(t) ? ['1か所ずつ計算', 'もう1か所を足す', '内容', '〇〇公園 撮影許可', false]
   : ['1件ずつ計算', 'もう1件足す', '内容', '電池', false];
+/* 楽曲の申請：申請先は選び、曲数などは書く。管理表には今までどおり1つの文（l.memo）で送る（例：JASRAC 3曲分。その他は、書いた文のまま） */
+const SONG_ORGS = [['日本レコード協会', /(一般社団法人\s*)?(日本)?レコード協会|RIAJ/gi], ['JASRAC', /(一般社団法人\s*)?日本音楽著作権協会|JASRAC/gi], ['株式会社NexTone', /(株式会社|\(株\)|（株）|㈱)?\s*(NexTone|ネクストーン)/gi]], OTHER_ORG = 'その他';
+const isSong = i => /楽曲/.test(i.title);
+/** 前の入力・領収書の読み取りの文から、申請先（l.org）と残りの文（l.txt）を分ける。領収書から申請先が分からなければ、選んでもらう */
+function song(l) {
+  if (l.txt !== undefined) return l;
+  const hit = SONG_ORGS.find(([, re]) => l.memo.search(re) >= 0);
+  if (l.org === undefined) l.org = hit ? hit[0] : !l.memo.trim() || (l.p && !l.hand) ? '' : OTHER_ORG;
+  l.txt = hit && hit[0] === l.org ? l.memo.replace(hit[1], ' ').replace(/[（(]\s*[）)]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s:：・、,／/-]+|[\s:：・、,／/-]+$/g, '') : l.memo;
+  return songMemo(l);
+}
+function songMemo(l) { l.memo = (SONG_ORGS.some(o => o[0] === l.org) ? [l.org, l.txt.trim()].filter(Boolean).join(' ') : l.txt).slice(0, 60); return l; }
+const songHint = l => l.org === OTHER_ORG ? '申請先の名前と曲数' : '曲数など（例：3曲分）';
 /** 入力欄を出す項目：押したものと、もう入っているもの（領収書の読み取り・前の入力） */
 const visible = i => !!shown[i.key] || rows[i.key].some(l => !blank(l)) || photosOf(i.key).length > 0;
 const photosOf = k => photos.filter(p => p.item === k);
@@ -479,7 +493,8 @@ function drawMoney() {
     const k = esc(i.key), l = rows[i.key], w = words(i.title), title = esc(short(i));
     const yenBox = (x, n) => `<span class="yen"><input type="text" inputmode="numeric" enterkeyhint="next" id="m-${k}${n ? '-' + n : ''}" data-k="${k}" data-n="${n}" data-f="amount" autocomplete="off" placeholder="0" value="${esc(x.amount)}"${split(i.key) ? ` aria-label="${title} ${n + 1}つ目の金額"` : ''}></span>`;
     const pick = n => `<div class="pick choice" id="q-y-${k}-${n}" role="group" aria-label="${title}${l.length > 1 ? ' ' + (n + 1) + 'つ目' : ''}の支払い方法"></div>`;
-    const memo = (x, n) => `<div class="det memo" id="q-z-${k}-${n}"><input type="text" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="memo" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="${w[2]}（例：${w[3]}）" aria-label="${title}${split(i.key) ? ' ' + (n + 1) + 'つ目' : ''}の${w[2]}" value="${esc(x.memo)}"></div>`;
+    const memo = (x, n) => isSong(i) ? (song(x), `<div class="det memo song" id="q-z-${k}-${n}"><select id="o-${k}-${n}" data-k="${k}" data-n="${n}" data-f="org" aria-label="${title}${split(i.key) ? ' ' + (n + 1) + 'つ目' : ''}の申請先"><option value="">申請先を選んでください</option>${SONG_ORGS.map(o => o[0]).concat(OTHER_ORG).map(o => `<option${x.org === o ? ' selected' : ''}>${o}</option>`).join('')}</select>` +
+      `<input type="text" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="txt" maxlength="45" autocomplete="off" enterkeyhint="next" placeholder="${songHint(x)}" aria-label="${songHint(x)}" value="${esc(x.txt)}"></div>`) : `<div class="det memo" id="q-z-${k}-${n}"><input type="text" id="t-${k}-${n}" data-k="${k}" data-n="${n}" data-f="memo" maxlength="60" autocomplete="off" enterkeyhint="next" placeholder="${w[2]}（例：${w[3]}）" aria-label="${title}${split(i.key) ? ' ' + (n + 1) + 'つ目' : ''}の${w[2]}" value="${esc(x.memo)}"></div>`;
     const rc = `<div class="rc" id="q-r-${k}" role="group" aria-label="${title}の領収書"><div id="ph-${k}"></div><div id="rd-${k}" aria-live="polite"></div></div>`;
     const more = t => locked || l.length >= MAX_LINES ? '' : `<button type="button" class="more" data-more="${k}" aria-label="${title}：${t}">＋ ${t}</button>`;
     if (!split(i.key)) return head + `<div class="${box} one" data-item="${k}"><div class="ttl">${title}${i.help ? `<small>${esc(i.help)}</small>` : ''}</div>${rc}<div><label for="m-${k}">金額</label>${more(w[0])}</div>${yenBox(l[0], 0)}${memo(l[0], 0)}${pick(0)}</div>`;
@@ -490,7 +505,7 @@ function drawMoney() {
   drawing = false; drawPhotos(locked); drawReads();
   document.querySelectorAll('#money [data-more]').forEach(b => { b.onclick = () => {
     const k = b.dataset.more; if (split(k)) rows[k].push({ memo: '', amount: '', round: false }); opened[k] = true; // 1回目は今の金額を1つ目にする
-    changed(); $('t-' + k + '-' + (rows[k].length - 1)).focus();
+    changed(); const at = k + '-' + (rows[k].length - 1); ($('o-' + at) || $('t-' + at)).focus();
   }; });
   document.querySelectorAll('#money .pick').forEach(b => { b.onclick = e => {
     const t = e.target.closest('[data-pick]'); if (!t || t.disabled) return;
@@ -621,13 +636,13 @@ async function readPhoto(p) {
 /** 押した項目の領収書として読む。押した項目が1つも出てこなければ、全部その項目の金額にする（1枚にほかの項目もあるときは、分けて入れる） */
 function fitTitles(items, item) { if (!items.some(l => l.title === item)) items.forEach(l => { l.title = item; }); }
 const reads = () => photos.map((p, i) => ({ p, no: photosOf(p.item).indexOf(p) + 1, at: i, r: p.read })).filter(x => x.r && x.r !== 'wait');
-const blank = l => !l.amount.trim() && !l.memo.trim();
+const blank = l => !l.amount.trim() && !(l.txt === undefined ? l.memo : l.txt).trim(); // 楽曲の申請先を選んだだけなら、まだ空とみなす（あとから付けた領収書の金額が入るように）
 const placed = l => !!l.line && Object.values(rows).some(r => r.includes(l.line)) && !!lineSum(l.line);
 /** 読み取った金額を、項目の1つとして足す */
 function place(p, l) {
   const i = D.items.find(d => d.title === l.title); if (!i) return;
   const r = rows[i.key], line = { memo: l.detail || '', amount: comma(l.amount), round: false, p }, at = r.findIndex(blank);
-  if (at >= 0) r[at] = line; else if (r.length < MAX_LINES) r.push(line); else return;
+  if (at >= 0) { const org = r[at].org; if (org && isSong(i) && !song(line).org) { line.org = org; songMemo(line); } r[at] = line; } else if (r.length < MAX_LINES) r.push(line); else return;
   if (p.item !== i.key && !photosOf(i.key).length && !noRec[i.key]) noRec[i.key] = IN_OTHER; // ホテル代と駐車場代が1枚の領収書など
   l.line = line; line.pk = p.key; line.pn = p.read.items.indexOf(l);
 }
@@ -697,6 +712,8 @@ async function save() {
   if (legacy && !v.detail) { legacy = false; $('q-detail').classList.add('hidden'); } // 前の内訳を消したら、料金ごとに書いてもらう
   for (const i of D.items) for (const [n, l] of rows[i.key].entries()) {
     if (!lineSum(l)) continue;
+    if (!legacy && isSong(i) && !song(l).org) { fieldErr('z-' + i.key + '-' + n, '申請先を選んでください'); return $('o-' + i.key + '-' + n).focus({ preventScroll: true }); }
+    if (!legacy && isSong(i) && !l.memo.trim()) { fieldErr('z-' + i.key + '-' + n, '申請先の名前を入れてください'); return $('t-' + i.key + '-' + n).focus({ preventScroll: true }); }
     if (!legacy && !l.memo.trim()) { fieldErr('z-' + i.key + '-' + n, short(i) + 'の' + words(i.title)[2] + 'を入れてください'); return $('t-' + i.key + '-' + n).focus({ preventScroll: true }); }
     if (!l.pay) return fieldErr('y-' + i.key + '-' + n, short(i) + 'の支払い方法を選んでください');
   }
@@ -736,12 +753,16 @@ $('form').addEventListener('input', e => {
   if (errAt && errAt.contains(e.target)) clearErr();
   undup();
   const t = e.target, x = t.dataset.f && rows[t.dataset.k][t.dataset.n];
-  if (x) { x[t.dataset.f] = t.dataset.f === 'round' ? t.checked : t.value; x.hand = true; fillDetail(); } // 手で直した金額は、もう自動では変えない
+  if (x) {
+    x[t.dataset.f] = t.dataset.f === 'round' ? t.checked : t.value; if (t.dataset.f !== 'org') x.hand = true;
+    if (x.txt !== undefined) { songMemo(x); const b = $('t-' + t.dataset.k + '-' + t.dataset.n); b.placeholder = songHint(x); b.setAttribute('aria-label', songHint(x)); }
+    fillDetail();
+  } // 手で直した金額は、もう自動では変えない
   else { auto[t.id] = false; if (t.id === 'customer') drawShoots(!cur); else if (t.id === 'date') drawShoots(); }
   if (e.target.id !== 'file') { drawAuto(); drawReads(); }
   total(); keepDraft();
 });
-const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, amount: l.amount, round: l.round, hand: l.hand, pay: l.pay, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
+const rowsDraft = () => Object.fromEntries(D.items.map(i => [i.key, rows[i.key].map(l => ({ memo: l.memo, org: l.org, amount: l.amount, round: l.round, hand: l.hand, pay: l.pay, pk: l.p ? l.pk : undefined, pn: l.p ? l.pn : undefined }))]));
 function keepDraft() {
   if (!cur) { const v = values(); try { localStorage.setItem(DRAFT, JSON.stringify({ code, id: v.id, date: v.date, detail: v.detail, amounts: v.amounts, lines: rowsDraft(), pay: lastPay, pays: v.pays, noReceipts: noRec, shown: Object.keys(shown) })); } catch (x) {} }
 }
