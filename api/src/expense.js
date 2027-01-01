@@ -132,6 +132,21 @@ export async function viewInfo(c, u, max = QUICK) {
   return d;
 }
 
+/* ---------------- 動画の納品（yui-delivery.html）の一覧 ---------------- */
+// 同じ表に「d:番号」（撮影表のURLから開いたお客様1組だけのものは「d:番号:管理ID」）で覚える。送る・取り消すは、いつも管理表の返事を待つ
+const deliveryKey = (u, only) => 'd:' + u + (only ? ':' + only : '');
+/** 管理表から届いた一覧を覚える。at：その一覧の時刻（古いもので上書きしない）。changed：送った・取り消したあと（もう片方の一覧は古くなるので消す） */
+export async function keepDelivery(db, u, only, data, at, changed) {
+  if (!data || !Array.isArray(data.customers)) return;
+  const d = { staff: data.staff, today: data.today, days: data.days, customers: data.customers }, key = deliveryKey(u, only);
+  await db.batch([infoSt(db, key, d, at)].concat(changed ? [db.prepare('DELETE FROM yui_exp_info WHERE u <> ?1 AND (u = ?2 OR u LIKE ?3)').bind(key, deliveryKey(u), deliveryKey(u) + ':%')] : []));
+}
+export async function dropDelivery(db, u, only) { await db.prepare('DELETE FROM yui_exp_info WHERE u = ?').bind(deliveryKey(u, only)).run(); }
+export async function viewDelivery(db, u, only) {
+  const row = await db.prepare('SELECT data, at FROM yui_exp_info WHERE u = ?').bind(deliveryKey(u, only)).first();
+  return row && Date.now() - row.at <= QUICK ? JSON.parse(row.data) : null;
+}
+
 /* ---------------- 受け付け ---------------- */
 
 const jobSt = (c, u, code, op, payload, rid) => c.db.prepare('INSERT INTO yui_exp_jobs (u, code, op, payload, rid, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(u, code, op, JSON.stringify(c.isTest ? Object.assign({ test: true }, payload) : payload), rid || '', c.now);

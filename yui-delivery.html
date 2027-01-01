@@ -105,12 +105,15 @@ let F = null;    // 入力中：{ id, movies, url, expire, message, addOpen, add
 let R = null;    // 確認中：{ review, opened, checked, last, sameOk, secretOk }
 let bad = {}, sent = null, cancel = null, toast = ''; // toast：取り消したあと、一覧の上に出す
 
-async function call(fn, arg) {
-  let j;
+let epoch = 0; // 送った・取り消したたびに増やす（その前に頼んだ一覧が遅れて届いても、古い状態に戻さない）
+async function call(fn, arg, quiet) {
+  let j; const n = epoch, list = /Info|Home/.test(fn), change = !list && !(arg || {}).check;
+  if (change) early = null; // 送る・取り消すと、前に確かめた結果は使えない
   try { const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args: [Object.assign({}, auth, arg)] }), credentials: 'omit' }); j = await r.json(); }
   catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
   if (!j.ok) throw new Error(j.error || 'エラーが起きました');
-  if (j.data && j.data.customers) { D = j.data; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d: D })); } catch (e) {} }
+  if (change) epoch++;
+  if (!quiet && j.data && j.data.customers && !(list && n !== epoch)) { D = j.data; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d: D })); } catch (e) {} }
   return j.data;
 }
 const HOME = only ? 'お客様の画面に戻る' : '一覧に戻る';
@@ -219,6 +222,7 @@ function draw() {
   $('toHome').classList.toggle('hidden', !!only || step !== 'home');
   $('view').innerHTML = { home: drawHome, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
   if (id && $(id) && $(id) !== document.activeElement) $(id).focus();
+  checkEarly();
 }
 
 function openForm(id) {
@@ -231,15 +235,30 @@ function toggle(key) {
   F.movies = F.movies.includes(key) ? F.movies.filter(k => k !== key) : F.movies.concat(key);
   if (!askKnown()) F.known = null;
 }
-function validate() {
-  bad = {}; const url = F.url.trim();
+function problems() {
+  const bad = {}, url = F.url.trim();
   if (!F.movies.length) bad.movies = 'ムービーを選んでください';
   if (askKnown() && F.known !== true) bad.known = F.known === false ? 'お相手に内緒のムービーは、ここからは送れません' : 'どちらかを選んでください';
   if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(url)) bad.url = url ? 'URLだけを貼ってください（https:// から始まるもの）' : '動画のURLを貼ってください';
   if (!F.expire) bad.expire = 'ダウンロードの期限を入れてください';
-  else if (F.expire === 'none' && GIGA.test(url)) { F.expire = ''; bad.expire = 'ギガファイル便は、期限を入れてください'; }
+  else if (F.expire === 'none' && GIGA.test(url)) bad.expire = 'ギガファイル便は、期限を入れてください';
+  return bad;
+}
+function validate() {
+  bad = problems(); if (bad.expire && F.expire === 'none') F.expire = '';
   const first = Object.keys(bad)[0]; if (first) { draw(); $('q-' + first).scrollIntoView({ block: 'center' }); }
   return !first;
+}
+/* 「内容を確認する」を押す前に、入力がそろったら裏で管理表に確かめておく（お客様には何も送らない。送るときに、管理表がもう一度全部確かめる） */
+let early = null, earlyT = 0; // { key, at, p：確かめた結果 }
+const earlyKey = () => JSON.stringify([F.id, F.movies, F.url.trim(), F.expire, F.known === true]);
+function checkEarly() {
+  clearTimeout(earlyT); if (step !== 'form' || busy || !F) return;
+  earlyT = setTimeout(() => { if (step === 'form' && !busy && F && !(early && early.key === earlyKey()) && !Object.keys(problems()).length && cust(F.id).groups.length === 1) askCheck(); }, 600);
+}
+function askCheck() {
+  const x = early = { key: earlyKey(), at: Date.now(), bad: false, p: call('yuiDeliverySend', body({ check: true }), true) };
+  x.p.catch(() => { x.bad = true; }); return x.p;
 }
 const DO = {
   home: () => { F = R = sent = null; only ? openForm(only) : go('home'); },
@@ -252,7 +271,12 @@ const DO = {
     Object.assign(F, { addOpen: false, addName: '' });
     const m = cust(F.id).movies.find(x => !had.includes(x.key)); if (m) toggle(m.key);
   }),
-  review: () => { if (validate()) work(async () => { const r = await call('yuiDeliverySend', body({ check: true })); R = { review: r.review }; step = 'review'; scrollTo(0, 0); }); },
+  review: () => { if (validate()) work(async () => {
+    const r = await (early && early.key === earlyKey() && !early.bad && Date.now() - early.at < 18e4 ? early.p.catch(askCheck) : askCheck());
+    if (r.review) { R = { review: r.review }; step = 'review'; }
+    else { await call('yuiDeliveryInfo'); const c = cust(F.id); sent = { id: F.id, label: c.label, movies: names(c, F.movies), to: 'グループLINE「' + (c.groups[0] || '') + '」', sendId: F.sendId }; F = R = null; step = 'sent'; } // 前に押したときに、もう送れていた
+    scrollTo(0, 0);
+  }); },
   edit: () => go('form'),
   send: () => work(async () => {
     const c = cust(F.id), info = { id: F.id, label: c.label, movies: names(c, F.movies), to: R.review.to, sendId: F.sendId };
@@ -280,18 +304,20 @@ $('view').addEventListener('input', e => {
   if (t.id === 'expire') { F.expireAuto = false; showAuto(); }
   if (t.id === 'none') { F.expireAuto = false; F.expire = t.checked ? 'none' : ''; draw(); }
   if (t.dataset.chk) { R[t.dataset.chk] = t.checked; draw(); }
-  keep();
+  keep(); checkEarly();
 });
 $('back').addEventListener('click', () => { if (!busy) DO.back(); });
 // 前回の一覧（この端末だけに残す・7日）をすぐ出し、裏で最新にする。送れるかどうかは、送るときに管理表が確かめる
 const begin = () => { restore(); if (only && step === 'home') openForm(only); draw(); };
 let shownAt = false;
 try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.at < 7 * 864e5 && (!only || c.d.customers.some(x => x.id === only))) { D = c.d; D.today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); begin(); shownAt = true; } } catch (e) {}
+let fresh = false;
+if (!shownAt) call('yuiDeliveryHome', null, true).then(d => { if (d.none || fresh || shownAt) return; D = d; begin(); shownAt = true; }, () => {}); // この端末で初めて：サーバーが覚えている一覧を先に出す
 call('yuiDeliveryInfo').then(() => {
-  if (!shownAt) return begin();
+  fresh = true; if (!shownAt) { shownAt = true; return begin(); }
   if (F && !cust(F.id)) { F = R = null; step = 'home'; }
   if (!busy && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) draw(); // 入力の途中なら、画面は描き直さない
-}, e => { if (/使えません/.test(e.message) || !shownAt) { try { localStorage.removeItem(CACHE); } catch (x) {} D = F = null; $('view').innerHTML = ''; } error(e.message); });
+}, e => { fresh = true; if (/使えません/.test(e.message) || !shownAt) { try { localStorage.removeItem(CACHE); } catch (x) {} D = F = null; $('view').innerHTML = ''; } error(e.message); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('yui-sens-sw.js', { scope: './yui-delivery.html' }).catch(() => {});
 // 開いたままにして戻ってきたら、一覧を新しくする
 document.addEventListener('visibilitychange', () => { if (!document.hidden && D && step === 'home' && !busy) call('yuiDeliveryInfo').then(draw, () => {}); });

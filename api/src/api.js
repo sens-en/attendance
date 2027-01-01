@@ -1,7 +1,7 @@
 // 画面から呼ばれる操作。動きは元の Apps Script（Code.gs）と同じ。
 // 記録は D1 に書き、Google（カレンダー・写真・メール・表への写し）と LINE は c.job() にためて後から行う。
 import { readReceipt } from './receipt.js';
-import { askYui, refreshInfo, viewInfo, keepFile, putFile, getFile, findFile, putExpense, dropExpense, ackExpense } from './expense.js';
+import { askYui, refreshInfo, viewInfo, keepFile, putFile, getFile, findFile, putExpense, dropExpense, ackExpense, keepDelivery, dropDelivery, viewDelivery } from './expense.js';
 import { AppError, fmt, parts, parseDate, parseDateTime, timeStr, toMin, fromMin, wdOf, distance, isEmail, DAY } from './lib.js';
 import { P } from './ctx.js';
 
@@ -1027,8 +1027,8 @@ async function yuiExpenseStaff(c, p) {
   await yuiSigMatch(c, p, 'expense:' + u);
   return u;
 }
-async function yuiStaffAsk(c, p, op, data, ms, staff) {
-  return askYui(c.env, await (staff || yuiExpenseStaff)(c, p), op, data, ms, c.isTest);
+async function yuiStaffAsk(c, p, op, data, ms) {
+  return askYui(c.env, await yuiExpenseStaff(c, p), op, data, ms, c.isTest);
 }
 async function yuiExpenseAsk(c, p, op, data) {
   const j = await yuiStaffAsk(c, p, op, data, op === 'expenseInfo' || op === 'expenseView' ? 30000 : 90000);
@@ -1161,10 +1161,20 @@ async function yuiDeliveryStaff(c, p) {
 }
 async function yuiDeliveryAsk(c, p, op, data) {
   if ((p || {}).only) data = Object.assign({ only: String(p.only) }, data);
-  const j = await yuiStaffAsk(c, p, op, data, op === 'deliveryInfo' ? 30000 : 90000, yuiDeliveryStaff);
+  const u = await yuiDeliveryStaff(c, p), only = String((p || {}).only || ''), read = op === 'deliveryInfo' || data.check === true, at = Date.now();
+  const j = await askYui(c.env, u, op, data, op === 'deliveryInfo' ? 30000 : 90000, c.isTest);
   if (!j.ok) throw new AppError(op === 'deliveryInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : '終わったか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（お客様に二重には届きません）');
-  if (j.data && j.data.error) throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
+  if (j.data && j.data.error) {
+    if (op === 'deliveryInfo') await dropDelivery(c.db, u, only); // 使えなくなったURLで、前の一覧を出さない
+    throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
+  }
+  try { await keepDelivery(c.db, u, only, j.data, read ? at : Date.now(), !read); } catch (e) { console.error('keepDelivery', e && e.message); } // 覚えられなくても、送れたことはそのまま伝える
   return j.data;
+}
+/** 前に管理表から受け取った一覧（すぐ返る）。なければ { none: true } */
+async function yuiDeliveryHome(c, p) {
+  const u = await yuiDeliveryStaff(c, p), d = await viewDelivery(c.db, u, String((p || {}).only || ''));
+  return d ? Object.assign(d, { today: fmt(c.now, 'yyyy-MM-dd') }) : { none: true };
 }
 const deliveryText = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function deliveryId(p) {
@@ -1316,4 +1326,4 @@ export const API = { login, getStaffNames, punch, calendarMonth, savePlan, delet
   todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
   yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead,
   yuiExpenseHome, yuiExpenseFile, yuiExpensePut, yuiExpenseDrop, yuiExpenseAck,
-  yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie };
+  yuiDeliveryHome, yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie };

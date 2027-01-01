@@ -392,6 +392,22 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
     const ng = await Promise.all([cerr('yuiDeliveryInfo', { u, s: os }), cerr('yuiDeliveryInfo', { u, only: 'Y-209901-001', s: os }), cerr('yuiDeliveryInfo', { u, only: cid, s: xs }), cerr('yuiDeliverySend', sd(Object.assign({}, oa, { id: 'Y-209901-001' }))), cerr('yuiExpenseInfo', oa), cerr('yuiExpenseInfo', { u, s: os })]);
     check('納品：お客様だけのURLは、ほかのお客様・経費入力・一覧には使えない', ng.every(e => /使えません/.test(e)) && asked.length === 0, ng.join('／')); reply = keep;
   }
+  { // 前の一覧を覚えておいて、すぐ返す
+    const D = (n, x) => ({ ok: true, data: Object.assign({ staff: '片山', today: '2020-01-01', days: 10, customers: [{ id: cid, label: '版' + n }] }, x) }), oa = { u, only: cid, s: nodeCrypto.createHmac('sha256', env.YUI_KEY).update('delivery:' + u + ':' + cid).digest('hex').slice(0, 32) };
+    const home = a => callApi('yuiDeliveryHome', a || au).then(r => r.out), label = async a => ((await home(a)).customers || [{}])[0].label; sqlite.exec("DELETE FROM yui_exp_info WHERE u LIKE 'd:%'");
+    check('納品の速い一覧：まだなければ none', (await home()).none === true);
+    reply = D(1); await callApi('yuiDeliveryInfo', au); asked.length = 0; const h = await home();
+    check('納品の速い一覧：覚えた一覧をすぐ返す（管理表に聞かない・今日の日付は今のもの）', h.customers[0].label === '版1' && h.today > '2020-01-01' && asked.length === 0, JSON.stringify(h));
+    check('納品の速い一覧：ほかの人・お客様だけのURLには出さない', (await home(oa)).none === true && /使えません/.test(await cerr('yuiDeliveryHome', { u, s: csig })) && /使えません/.test(await cerr('yuiDeliveryHome', { u, only: 'Y-209901-001', s: oa.s })));
+    await callApi('yuiDeliveryInfo', oa); reply = D(2, { sent: true, review: { to: 'x' } }); await callApi('yuiDeliverySend', sd({ check: false }));
+    check('納品の速い一覧：送ったら新しくなり、お客様だけの前の一覧は消える', await label() === '版2' && (await home()).sent === undefined && (await home(oa)).none === true);
+    const f1 = globalThis.fetch; let open; const wait = new Promise(r => { open = r; }); globalThis.fetch = async (a, o) => { const b = JSON.parse(o.body); if (b.op === 'deliveryInfo') { await wait; return { text: async () => JSON.stringify(D('古い')) }; } return f1(a, o); };
+    const slow = callApi('yuiDeliveryInfo', au); await new Promise(r => setTimeout(r, 20)); reply = D(3); await callApi('yuiDeliveryCancel', sd()); open(); await slow; globalThis.fetch = f1;
+    check('納品の速い一覧：取り消しと重なった古い返事で戻らない', await label() === '版3');
+    reply = { ok: true, data: { error: '貼り間違い' } }; await cerr('yuiDeliverySend', sd()); check('納品の速い一覧：送る前の確かめで断られても一覧は残る', await label() === '版3');
+    check('納品の速い一覧：経費の一覧とは混ざらない', sqlite.prepare('SELECT * FROM yui_exp_info WHERE u = ?').all(u).length === 0);
+    reply = { ok: true, data: { error: 'このURLは使えません' } }; await cerr('yuiDeliveryInfo', au); check('納品の速い一覧：使えなくなったら消す', (await home()).none === true);
+  }
   reply = 'down'; check('納品：返事がなければ、送り直しを案内', /二重には届きません/.test(await cerr('yuiDeliverySend', sd())) && /読み込めません/.test(await cerr('yuiDeliveryInfo', au)));
   globalThis.fetch = f0;
 }
