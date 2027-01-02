@@ -1151,31 +1151,35 @@ async function yuiExpenseDelete(c, p) { return yuiExpenseAsk(c, p, 'expenseDelet
 /* ---------------- 動画の納品（結。スタッフ用。yui-delivery.html。URLの番号・署名は経費入力と同じ） ---------------- */
 // お客様のLINEへ送るのも、記録も、確かめるのも管理表（79_納品ページ.js）。ここは形だけを見て渡す。送信番号はページが決め、送り直しても二重に届かない
 // 撮影表の「動画を送信」のURL（only：管理ID）は、そのお客様に送ることだけができる。署名は「delivery:番号:管理ID」なので、経費入力ページやほかのお客様には使えない
-async function yuiDeliveryStaff(c, p) {
+// 楽曲の証書（下の yuiLicense…）も同じ作り。tool：どちらのページか
+const DELIVERY = { sig: 'delivery', key: 'd', info: 'deliveryInfo', from: '撮影表の「動画を送信」' }, LICENSE = { sig: 'license', key: 'l', info: 'licenseInfo', from: '楽曲申請表の「証書を送信」' };
+async function yuiToolStaff(c, p, tool) {
   if (!(p || {}).only) return yuiExpenseStaff(c, p);
   if (!c.env.YUI_KEY || !c.env.YUI_URL) throw new AppError('このページは準備中です');
   const u = String(p.u || ''), only = String(p.only);
-  if (!/^[0-9a-f]{16}$/.test(u) || !/^[A-Z]-\d{6}-\d{3,}$/.test(only) || (p.id && p.id !== only)) throw new AppError('このURLは使えません。撮影表の「動画を送信」から、もう一度開いてください');
-  await yuiSigMatch(c, p, 'delivery:' + u + ':' + only);
+  if (!/^[0-9a-f]{16}$/.test(u) || !/^[A-Z]-\d{6}-\d{3,}$/.test(only) || (p.id && p.id !== only)) throw new AppError('このURLは使えません。' + tool.from + 'から、もう一度開いてください');
+  await yuiSigMatch(c, p, tool.sig + ':' + u + ':' + only);
   return u;
 }
-async function yuiDeliveryAsk(c, p, op, data) {
+async function yuiToolAsk(c, p, tool, op, data) {
   if ((p || {}).only) data = Object.assign({ only: String(p.only) }, data);
-  const u = await yuiDeliveryStaff(c, p), only = String((p || {}).only || ''), read = op === 'deliveryInfo' || data.check === true, at = Date.now();
-  const j = await askYui(c.env, u, op, data, op === 'deliveryInfo' ? 30000 : 90000, c.isTest);
-  if (!j.ok) throw new AppError(op === 'deliveryInfo' ? 'いま読み込めません。少し時間をおいて開き直してください' : '終わったか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（お客様に二重には届きません）');
+  const u = await yuiToolStaff(c, p, tool), only = String((p || {}).only || ''), info = op === tool.info, read = info || data.check === true, at = Date.now();
+  const j = await askYui(c.env, u, op, data, info ? 30000 : 90000, c.isTest);
+  if (!j.ok) throw new AppError(info ? 'いま読み込めません。少し時間をおいて開き直してください' : '終わったか確認できませんでした。電波の良い所で、もう一度ボタンを押してください（お客様に二重には届きません）');
   if (j.data && j.data.error) {
-    if (op === 'deliveryInfo') await dropDelivery(c.db, u, only); // 使えなくなったURLで、前の一覧を出さない
+    if (info) await dropDelivery(c.db, tool.key, u, only); // 使えなくなったURLで、前の一覧を出さない
     throw new AppError(String(j.data.error).slice(0, 200)); // 管理表がスタッフに見せるために書いた文
   }
-  try { await keepDelivery(c.db, u, only, j.data, read ? at : Date.now(), !read); } catch (e) { console.error('keepDelivery', e && e.message); } // 覚えられなくても、送れたことはそのまま伝える
+  try { await keepDelivery(c.db, tool.key, u, only, j.data, read ? at : Date.now(), !read); } catch (e) { console.error('keepDelivery', e && e.message); } // 覚えられなくても、送れたことはそのまま伝える
   return j.data;
 }
 /** 前に管理表から受け取った一覧（すぐ返る）。なければ { none: true } */
-async function yuiDeliveryHome(c, p) {
-  const u = await yuiDeliveryStaff(c, p), d = await viewDelivery(c.db, u, String((p || {}).only || ''));
+async function yuiToolHome(c, p, tool) {
+  const u = await yuiToolStaff(c, p, tool), d = await viewDelivery(c.db, tool.key, u, String((p || {}).only || ''));
   return d ? Object.assign(d, { today: fmt(c.now, 'yyyy-MM-dd') }) : { none: true };
 }
+async function yuiDeliveryHome(c, p) { return yuiToolHome(c, p, DELIVERY); }
+const yuiDeliveryAsk = (c, p, op, data) => yuiToolAsk(c, p, DELIVERY, op, data);
 const deliveryText = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 function deliveryId(p) {
   const id = String((p || {}).id || '');
@@ -1210,6 +1214,43 @@ async function yuiDeliveryMovie(c, p) {
   if (!name) throw new AppError('ムービーの名前を入れてください');
   return yuiDeliveryAsk(c, p, 'deliveryMovie', { id, name });
 }
+
+/* ---------------- 楽曲の証書（結。スタッフ用。yui-license.html。URLの番号・署名は経費入力と同じ） ---------------- */
+// お客様へ送るのも、申請の状況も、記録も管理表（79_証書ページ.js）。証書のファイルは、付けたときに先に預かり（yuiLicenseFile）、送るときに番号から中身を取り出して渡す
+const yuiLicenseAsk = (c, p, op, data) => yuiToolAsk(c, p, LICENSE, op, data);
+async function yuiLicenseHome(c, p) { return yuiToolHome(c, p, LICENSE); }
+async function yuiLicenseInfo(c, p) { return yuiLicenseAsk(c, p, 'licenseInfo', {}); }
+/** 申請先・申請の状況を変える */
+async function yuiLicenseSave(c, p) {
+  p = p || {};
+  const id = deliveryId(p), song = deliveryText(p.song, 200), k = licenseRight(p.k);
+  if (!song) throw new AppError('ページを読み込み直してから、もう一度お試しください');
+  return yuiLicenseAsk(c, p, 'licenseSave', Object.assign({ id, song, k }, p.state !== undefined ? { state: deliveryText(p.state, 20) } : { to: deliveryText(p.to, 20) }));
+}
+const licenseRight = k => { if (k !== 'c' && k !== 'n') throw new AppError('ページを読み込み直してから、もう一度お試しください'); return k; };
+/** 証書を1枚預かる（選んだときに先に送っておく） */
+async function yuiLicenseFile(c, p) {
+  const u = await yuiToolStaff(c, p, LICENSE), { data } = expenseFile((p || {}).data);
+  if (!data || !/^[0-9a-f]{16}$/.test(String(p.photoId || ''))) throw new AppError('このファイルは送れません。撮り直すか、別のファイルを選んでください');
+  await keepFile(c, u, p.photoId, data);
+  return { photoId: p.photoId };
+}
+async function yuiLicenseSend(c, p) {
+  p = p || {};
+  const u = await yuiToolStaff(c, p, LICENSE), id = deliveryId(p), sendId = deliverySendId(p), check = p.check === true, missing = [];
+  const certs = (Array.isArray(p.certs) ? p.certs : []).slice(0, 2).map(x => {
+    const k = licenseRight((x || {}).k), songs = (Array.isArray(x.songs) ? x.songs : []).slice(0, 30).map(s => deliveryText(s, 200)).filter(Boolean);
+    const files = (Array.isArray(x.files) ? x.files : []).slice(0, 5).map(f => ({ id: String(f) }));
+    if (!songs.length) throw new AppError('証書が、どの曲のものか選んでください');
+    if (!files.length || files.some(f => !/^[0-9a-f]{16}$/.test(f.id))) throw new AppError('証書を付けてください');
+    return { k, songs, files };
+  });
+  if (!certs.length) throw new AppError('証書を付けてください');
+  if (!check) for (const x of certs) for (const f of x.files) { f.data = await getFile(c.db, u, f.id); if (!f.data) missing.push(f.id); }
+  if (missing.length) return { missing }; // 預かってから日がたって消えた。ページがもう一度送る
+  return yuiLicenseAsk(c, p, 'licenseSend', { id, sendId, certs, message: deliveryText(p.message, 300), check, checked: p.checked === true, secretOk: p.secretOk === true, knownOk: p.knownOk === true });
+}
+async function yuiLicenseCancel(c, p) { return yuiLicenseAsk(c, p, 'licenseCancel', { id: deliveryId(p), sendId: deliverySendId(p) }); }
 
 async function bookFind(c, p) {
   p = p || {};
@@ -1326,4 +1367,5 @@ export const API = { login, getStaffNames, punch, calendarMonth, savePlan, delet
   todoList, todoSave, todoToggle, todoDelete, reportGet, reportSave, infoGet, profileSave, keyLogin, bookSlots, bookCreate, bookInfo, bookCancel, yuiSlots, yuiApply, yuiReschedule, yuiContractInfo, yuiContract, yuiStep, yuiSurveyInfo, yuiSurvey,
   yuiExpenseInfo, yuiExpenseSave, yuiExpensePhoto, yuiExpenseView, yuiExpenseDelete, yuiExpenseRead,
   yuiExpenseHome, yuiExpenseFile, yuiExpensePut, yuiExpenseDrop, yuiExpenseAck,
-  yuiDeliveryHome, yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie };
+  yuiDeliveryHome, yuiDeliveryInfo, yuiDeliverySend, yuiDeliveryCancel, yuiDeliveryMovie,
+  yuiLicenseHome, yuiLicenseInfo, yuiLicenseSave, yuiLicenseFile, yuiLicenseSend, yuiLicenseCancel };

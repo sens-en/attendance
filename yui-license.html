@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#ffffff">
+<title>証書を送信する</title>
+<style>
+  /* スタッフ用の仕事の画面（経費入力・動画を送信と同じ見た目）。間違えて送らないことを優先する */
+  :root { --bg:#f1f3f5; --card:#fff; --text:#1c2126; --sub:#4d5761; --line:#d3d8dd; --box:#8b95a0; --main:#1a56c4; --tint:#e8f0fe; --accent:#c4161c; --ok:#1b7a3d; }
+  * { box-sizing:border-box; }
+  html { scroll-padding:70px 0 110px; -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:16px; line-height:1.5; }
+  button, input, textarea { font-family:inherit; }
+  button { cursor:pointer; } button[disabled] { opacity:.45; cursor:default; }
+  :focus-visible { outline:3px solid #8ab4f8; outline-offset:1px; }
+  .hidden { display:none !important; }
+  header { position:sticky; top:0; z-index:5; padding-top:env(safe-area-inset-top); background:var(--card); border-bottom:1px solid var(--line); }
+  .bar { position:relative; max-width:600px; margin:0 auto; min-height:54px; padding:0 14px; display:flex; align-items:center; gap:6px; }
+  h1 { position:absolute; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:18px; font-weight:700; margin:0; } /* 見出しは、左右のボタンに関係なく画面の中央 */ h2 { font-size:15px; margin:22px 4px 8px; } h2:first-child { margin-top:6px; }
+  .who { margin:0 0 0 auto; max-width:calc(50% - 78px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; color:var(--sub); }
+  .back.top { display:flex; align-items:center; text-decoration:none; }
+  .back { border:0; background:none; color:var(--main); font-size:16px; min-height:48px; padding:0 12px 0 0; }
+  main { max-width:600px; margin:0 auto; padding:12px 12px 40px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px 14px; margin:0 0 10px; }
+  .q.bad { border:2px solid var(--accent); }
+  .qt { display:block; font-size:16px; font-weight:700; margin:0 0 6px; }
+  .opt2 { font-size:13px; font-weight:400; color:var(--sub); margin-left:8px; }
+  .help { font-size:14px; color:var(--sub); margin:8px 0 0; }
+  .big { font-size:19px; font-weight:700; line-height:1.4; margin:0; }
+  .fieldErr { color:var(--accent); font-size:15px; font-weight:700; margin:10px 0 0; }
+  input[type=text], input[type=url], input[type=date], input[type=search], textarea { width:100%; height:50px; font-size:17px; color:var(--text); padding:0 12px; border:1px solid var(--box); border-radius:6px; background:#fff; -webkit-appearance:none; appearance:none; }
+  textarea { height:auto; min-height:84px; padding:10px 12px; line-height:1.5; resize:vertical; }
+  input::placeholder, textarea::placeholder { color:#7a848e; }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; min-height:54px; padding:8px 12px; font-size:17px; font-weight:700; line-height:1.35; text-align:center; color:#fff; background:var(--main); border:1px solid var(--main); border-radius:8px; margin:10px 0 0; text-decoration:none; }
+  .btn.o { color:var(--main); background:#fff; } .btn.red { background:var(--accent); border-color:var(--accent); } .btn.red.o { color:var(--accent); background:#fff; }
+  .link { font-size:15px; text-decoration:underline; text-underline-offset:4px; color:var(--main); background:none; border:0; padding:0; min-height:48px; }
+  /* 一覧 */
+  .cust { display:block; width:100%; text-align:left; color:var(--text); font-size:16px; line-height:1.5; }
+  .cust .top { display:flex; justify-content:space-between; gap:12px; font-weight:700; } .cust .top i { font-style:normal; color:var(--main); font-size:20px; line-height:1.2; }
+  .sub { font-size:14px; color:var(--sub); }
+  .st { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; margin:8px 0 0; padding:8px 0 0; border-top:1px solid var(--line); font-size:15px; }
+  .st b { font-weight:400; text-align:right; white-space:nowrap; } .st .until { grid-column:1 / -1; margin-top:-4px; } .g { color:var(--ok); } .r { color:var(--accent); font-weight:700 !important; }
+  .empty { text-align:center; color:var(--sub); padding:24px 0; margin:0; }
+  /* ムービー・送り先を選ぶ */
+  .pick { display:flex; width:100%; align-items:center; gap:12px; min-height:56px; padding:8px 12px; margin:8px 0 0; text-align:left; font-size:16px; line-height:1.4; color:var(--text); background:#fff; border:1px solid var(--box); border-radius:6px; }
+  .pick:before { content:""; flex:none; width:24px; height:24px; border:2px solid var(--box); border-radius:5px; font-size:17px; font-weight:700; line-height:20px; text-align:center; color:#fff; }
+  .pick[role=radio]:before { border-radius:50%; } .pick[aria-checked=true] { background:var(--tint); border-color:var(--main); box-shadow:inset 0 0 0 1px var(--main); font-weight:700; } .pick[aria-checked=true]:before { content:"✓"; background:var(--main); border-color:var(--main); }
+  .pick span { flex:1; min-width:0; overflow-wrap:anywhere; } .pick small { display:block; font-size:14px; font-weight:400; color:var(--sub); } .pick small.r { color:var(--accent); }
+  .tag { display:inline-block; font-style:normal; font-size:12px; font-weight:700; color:#7a4b00; background:#fff1cc; border:1px solid #e3c25c; border-radius:4px; padding:0 6px; margin-left:6px; vertical-align:1px; white-space:nowrap; }
+  .row { display:flex; gap:8px; align-items:center; } .row .pick { flex:1; } .row .x { flex:none; min-width:52px; min-height:56px; margin-top:8px; font-size:15px; color:var(--accent); background:none; border:0; text-decoration:underline; text-underline-offset:3px; }
+  .chk { display:flex; gap:12px; align-items:flex-start; min-height:48px; padding:10px 0; font-size:16px; line-height:1.45; } .chk input { flex:none; width:26px; height:26px; margin:0; accent-color:var(--main); } .chk.off { color:var(--sub); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  /* 確認 */
+  .dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 16px; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--line); font-size:15px; } .dl dt { color:var(--sub); } .dl dd { margin:0; overflow-wrap:anywhere; white-space:pre-line; }
+  .note, .warn, .msg.err, .done { border-radius:8px; padding:12px 14px; margin:0 0 10px; font-size:15px; }
+  .note { background:#fff7e0; border:1px solid #e3c25c; } .warn, .msg.err { background:#fdecec; color:var(--accent); border:1px solid var(--accent); font-weight:700; } .warn p { margin:4px 0 0; color:var(--text); font-weight:400; }
+  .done { background:#e6f4ea; color:var(--ok); border:1px solid #9fd3b0; font-weight:700; font-size:16px; } .msg { display:none; } .msg.err { display:block; }
+  .say { margin:10px 0 0; padding:10px 12px; background:var(--bg); border-radius:6px; font-size:15px; }
+  /* 曲と、申請の様子 */
+  .songs { display:grid; grid-template-columns:minmax(0,1fr) 74px 74px; gap:6px 8px; margin:8px 0 0; padding:8px 0 0; border-top:1px solid var(--line); font-size:15px; } .songs span { overflow-wrap:anywhere; } .songs b { font-weight:400; text-align:center; white-space:nowrap; } .songs .h { font-size:13px; color:var(--sub); }
+  .wait { color:#8a4b00; } .mute { color:var(--sub); }
+  .song .name { font-size:17px; font-weight:700; margin:0; overflow-wrap:anywhere; }
+  .right { margin:12px 0 0; padding:10px 0 0; border-top:1px solid var(--line); } .right > p { margin:0 0 6px; font-size:15px; font-weight:700; display:flex; justify-content:space-between; gap:8px; } .right > p span { font-weight:400; font-size:14px; color:var(--ok); }
+  select { width:100%; height:50px; font-family:inherit; font-size:16px; color:var(--text); padding:0 30px 0 10px; border:1px solid var(--box); border-radius:6px; -webkit-appearance:none; appearance:none; background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%231a56c4' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center/12px; } select[disabled] { opacity:.5; }
+  .two { grid-template-columns:5fr 4fr; } .two label { min-width:0; font-size:13px; color:var(--sub); } .two select { margin-top:3px; }
+  .saved { min-height:22px; margin:4px 4px 0; font-size:14px; color:var(--sub); } .saved.ok { color:var(--ok); }
+  /* 証書のファイル */
+  .files { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; } .files:empty { display:none; }
+  .file { position:relative; } .file .see { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; height:108px; padding:4px; overflow:hidden; font-size:14px; color:var(--main); background:#fff; border:1px solid var(--box); border-radius:6px; } .file .see.on { border:2px solid var(--ok); }
+  .file img { max-width:100%; max-height:76px; object-fit:contain; } .file .pdf { font-size:18px; font-weight:700; color:var(--accent); } .file .fn { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:12px; line-height:1.3; color:var(--sub); overflow-wrap:anywhere; } .file u { font-size:13px; text-underline-offset:2px; } .file .seen { font-size:13px; font-weight:700; color:var(--ok); }
+  .file .px { position:absolute; top:-8px; right:-8px; width:40px; height:40px; font-size:20px; line-height:1; color:#fff; background:none; border:0; padding:0; } .file .px:before { content:"×"; display:block; width:28px; height:28px; margin:6px; line-height:27px; border-radius:50%; background:var(--accent); }
+  .which { margin:14px 0 0; font-size:15px; font-weight:700; }
+  #viewer { width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0; background:#14181c; } #viewer::backdrop { background:#14181c; }
+  #viewer .pan { position:absolute; inset:0 0 72px; overflow:auto; display:flex; } #viewer img { margin:auto; max-width:100%; max-height:100%; } #viewer img.big { max-width:none; max-height:none; width:220%; height:auto; flex:none; align-self:flex-start; margin:0; }
+  #viewer iframe { flex:1; border:0; background:#fff; } #viewer .pdfOpen { margin:auto; padding:18px 28px; font-size:18px; font-weight:700; color:var(--text); background:#fff; border-radius:8px; }
+  #viewer .vbar { position:absolute; left:0; right:0; bottom:0; height:72px; display:flex; gap:10px; padding:10px 14px; } #viewer .vbar button { flex:1; font-size:17px; font-weight:700; border:1px solid #fff; border-radius:8px; color:#fff; background:none; } #viewer .vbar button + button { color:var(--text); background:#fff; }
+</style>
+</head>
+<body>
+<header><div class="bar"><button type="button" class="back hidden" id="back">‹ 戻る</button><a class="back top hidden" id="toHome">‹ ホーム</a><h1>証書を送信する</h1><p class="who" id="who"></p></div></header>
+<main>
+  <div class="msg" id="msg" role="alert"></div>
+  <div id="view"><p class="empty">読み込んでいます…</p></div>
+  <input type="file" id="file" class="hidden" accept="image/*,application/pdf" multiple>
+</main>
+<dialog id="viewer" aria-label="証書"><div class="pan"><img id="viewImg" alt="証書"><iframe id="viewPdf" title="証書のPDF" class="hidden"></iframe><a id="viewOpen" class="pdfOpen hidden" target="_blank" rel="noopener">PDFを開く</a></div><div class="vbar"><button type="button" id="viewZoom">拡大</button><button type="button" id="viewClose">閉じる</button></div></dialog>
+<script>
+const API = 'https://attendance-api.shiny-smoke-8cd0.workers.dev/';
+const q = new URLSearchParams(location.search);
+const auth = { u: q.get('u') || '', s: q.get('s') || '' }; // 経費入力ページと同じ番号・署名
+const only = q.get('id') || ''; if (only) auth.only = only; // 楽曲申請表の「証書を送信」から：そのお客様だけのURL（一覧は出さない）
+const $ = id => document.getElementById(id);
+if (!only) { $('toHome').href = 'yui-expense.html?' + new URLSearchParams({ u: auth.u, s: auth.s }); $('toHome').classList.remove('hidden'); } // アプリで開くと、ブラウザの戻るボタンがない。読み込めないときも戻れるように
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.toString(16).padStart(2, '0')).join('');
+const jp = d => d ? d.replace(/-/g, '/') + '(' + '日月火水木金土'[new Date(d + 'T00:00:00').getDay()] + ')' : ''; // 日付の書き方は、管理表・メール・LINEとそろえる
+const when = iso => { const x = new Date(iso); return jp(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0')) + ' ' + x.getHours() + ':' + String(x.getMinutes()).padStart(2, '0'); };
+const CACHE = 'yui-license-cache:' + auth.u + (only && ':' + only);
+const RIGHT = { c: '著作権', n: '著作隣接権' }, SENT = '送付済み', NONE = '申請不要'; // 状況の言葉は管理表の MUSIC_SHEET.S と同じ
+const MOVIE = { OP: 'オープニング', ER: 'エンドロール', PF: 'プロフィール', SP: 'サプライズ' };
+const MAX_FILES = 5, MAX_PDF = 2 * 1024 * 1024;
+
+let D = null, step = 'home', busy = false, id = '';
+let F = null;   // 入力中：{ c: { files, songs }, n: {…}, message, known, sendId, sendKey }。files：[{ key, src, name, up, seen }]
+let R = null;   // 確認中：{ review, checked, secretOk }
+let bad = {}, sent = null, cancel = null, toast = '', saving = 0, saved = '';
+
+let epoch = 0; // 送った・変えたたびに増やす（その前に頼んだ一覧が遅れて届いても、古い状態に戻さない）
+async function call(fn, arg, quiet) {
+  let j; const n = epoch, list = /Info|Home/.test(fn), change = /Send|Cancel|Save/.test(fn) && !(arg || {}).check;
+  try { const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args: [Object.assign({}, auth, arg)] }), credentials: 'omit' }); j = await r.json(); }
+  catch (e) { throw new Error('通信できませんでした。電波の良い所でもう一度お試しください'); }
+  if (!j.ok) throw new Error(j.error || 'エラーが起きました');
+  if (change) epoch++;
+  if (!quiet && j.data && j.data.customers && !(list && n !== epoch)) setData(j.data);
+  return j.data;
+}
+function setData(d) { D = d; try { localStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d })); } catch (e) {} }
+const cust = () => D.customers.find(c => c.id === id);
+const error = text => { $('msg').textContent = text || ''; $('msg').className = text ? 'msg err' : 'msg'; if (text) scrollTo(0, 0); };
+const dis = ok => ok && !busy ? '' : ' disabled';
+const left = s => ['c', 'n'].filter(k => s[k].state !== SENT && s[k].state !== NONE);
+const daysTo = d => Math.round((new Date(d + 'T00:00:00Z') - new Date(D.today + 'T00:00:00Z')) / 864e5);
+const away = d => { const n = daysTo(d); return n > 0 ? 'あと' + n + '日' : n === 0 ? '今日' : Math.abs(n) + '日前'; };
+const certText = c => RIGHT[c.k] + 'の証書（' + c.songs.join('・') + '）';
+
+function go(s) { step = s; bad = {}; error(''); draw(); scrollTo(0, 0); }
+async function work(fn) {
+  if (busy) return; busy = true; error(''); draw();
+  try { await fn(); } catch (e) { error(e.message); } finally { busy = false; draw(); }
+}
+
+/* ---------------- お客様の一覧・申請の様子 ---------------- */
+const stateClass = (s, k) => s[k].state === SENT ? 'g' : s[k].state === NONE ? 'mute' : s.urgent ? 'r' : 'wait';
+function drawHome() {
+  const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(c.wedding ? jp(c.wedding) + '・' + away(c.wedding) : '未定')}・${esc(c.id)}</span>` +
+    `<span class="songs"><span class="h">曲</span><b class="h">著作権</b><b class="h">著作隣接権</b>${c.songs.map(s => `<span>${esc(s.title)}</span><b class="${stateClass(s, 'c')}">${esc(s.c.state)}</b><b class="${stateClass(s, 'n')}">${esc(s.n.state)}</b>`).join('')}</span></button>`;
+  return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + (D.customers.length ? '<h2>あなたが申請担当のお客様</h2>' + D.customers.map(card).join('') : '<p class="empty">あなたが申請担当のお客様は、いまいません。<br>いるはずのときは、楽曲申請表の「申請担当」と、<br>ヒアリングシートの「楽曲」を確認してください。</p>');
+}
+const noteSecret = c => c.surprise ? '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>' : '';
+function drawCust() {
+  const c = cust(), opt = (list, v, blank) => (blank ? `<option value=""${v ? '' : ' selected'}>選ぶ</option>` : '') + list.concat(v && !list.includes(v) ? [v] : []).map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([c.wedding ? jp(c.wedding) + '（' + away(c.wedding) + '）' : '未定', c.venue].filter(Boolean).join('・'))}</span></div>` + noteSecret(c) +
+    `<button type="button" class="btn" data-do="form"${dis(!saving)}>証書を送る</button><h2>申請の様子</h2>` +
+    c.songs.map((s, i) => `<div class="q song"><p class="name">${esc(s.title)}</p><span class="sub">${esc([s.artist, MOVIE[s.type] || s.type].filter(Boolean).join('・'))}</span>` + ['c', 'n'].map(k =>
+      `<div class="right"><p>${RIGHT[k]}${s[k].sent ? `<span>${esc(jp(s[k].sent))} に送付</span>` : ''}</p><div class="two"><label>申請先<select id="to-${i}-${k}" data-set="to" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices[k], s[k].to, true)}</select></label><label>状況<select id="st-${i}-${k}" data-set="state" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices.state, s[k].state)}</select></label></div></div>`).join('') + '</div>').join('') +
+    `<p class="saved${saving || !saved ? '' : ' ok'}" id="saved" role="status">${savedText()}</p>` +
+    (c.sends.length ? '<h2>送った証書</h2>' + c.sends.map(s => `<div class="q">${s.certs.map(x => `<b>${esc(certText(x))}</b><br>` + x.files.map((u, n) => `<a class="link" style="display:inline-flex;align-items:center;margin-right:18px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${x.files.length > 1 ? n + 1 + '枚目を' : ''}開く</a>`).join('')).join('<br>')}<br><span class="sub">${esc(when(s.at))} に${esc(s.staff)}さんが送りました・${esc(s.to)}</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button></div>`).join('') : '');
+}
+const savedText = () => saving ? '保存しています…' : saved || '変えると、すぐに保存します（楽曲申請表にも入ります）。紙で渡したときは、状況を「送付済み」にしてください。';
+const showSaved = () => { const e = $('saved'); if (!e) return; e.textContent = savedText(); e.classList.toggle('ok', !saving && !!saved); const b = $('view').querySelector('[data-do=form]'); if (b) b.disabled = !!saving || busy; };
+let chain = Promise.resolve();
+/** 申請先・状況を変えた：画面はそのまま、裏で1つずつ保存する。だめだったら元に戻す */
+function save(el) {
+  const c = cust(), s = c.songs[el.dataset.i], k = el.dataset.k, f = el.dataset.set, was = Object.assign({}, s[k]), value = el.value, cid = id;
+  s[k][f] = value; if (f === 'state') s[k].sent = value === SENT ? D.today : '';
+  saving++; saved = ''; error(''); showSaved();
+  chain = chain.then(async () => {
+    let d = null;
+    try { d = await call('yuiLicenseSave', { id: cid, song: s.title, k, [f]: value }, true); saved = '✓ 保存しました'; }
+    catch (e) { const now = (D.customers.find(x => x.id === cid) || { songs: [] }).songs.find(x => x.title === s.title); if (now && now[k][f] === value) now[k] = was; saved = ''; error(e.message + '（変える前に戻しました）'); }
+    saving--;
+    if (!saving && d && d.customers) setData(d);
+    if (step === 'cust' && !saving && !(document.activeElement || {}).matches?.('select')) draw(); else showSaved();
+  });
+}
+
+/* ---------------- 証書を送る ---------------- */
+const picks = k => cust().songs.filter(s => s[k].state !== NONE); // 申請のいらない曲は出さない
+const unsent = k => picks(k).filter(s => s[k].state !== SENT).map(s => s.title);
+const certs = () => ['c', 'n'].filter(k => F[k].files.length).map(k => ({ k, songs: picks(k).map(s => s.title).filter(t => F[k].songs.includes(t)), files: F[k].files.map(p => p.key) }));
+const askKnown = () => certs().some(x => x.songs.some(t => (cust().songs.find(s => s.title === t) || {}).secret));
+const isPdf = p => /^data:application\/pdf/.test(p.src);
+function tiles(k, review) {
+  return `<div class="files">` + F[k].files.map((p, n) => { const name = RIGHT[k] + 'の証書 ' + (n + 1) + '枚目';
+    return `<div class="file"><button type="button" class="see${review && p.seen ? ' on' : ''}" data-see="${k}${n}" aria-label="${name}を見る">${isPdf(p) ? `<span class="pdf">PDF</span><span class="fn">${esc(p.name)}</span>` : `<img src="${esc(p.src)}" alt="">`}${review ? p.seen ? '<span class="seen">✓ 開きました</span>' : '<u>開く</u>' : '<u>見る</u>'}</button>${review ? '' : `<button type="button" class="px" data-drop="${k}${n}" aria-label="${name}を外す"></button>`}</div>`; }).join('') + '</div>';
+}
+function drawForm() {
+  const c = cust(), err = k => bad[k] ? `<p class="fieldErr">${esc(bad[k])}</p>` : '', box = k => 'class="q' + (bad[k] ? ' bad' : '') + '" id="q-' + k + '"';
+  let h = `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([jp(c.wedding) || '未定', c.venue].filter(Boolean).join('・'))}</span></div>` + noteSecret(c);
+  for (const k of ['c', 'n']) {
+    const list = picks(k); if (!list.length) continue;
+    const on = F[k].songs, n = F[k].files.length, to = [...new Set(list.map(s => s[k].to).filter(Boolean))].join('・');
+    h += `<div ${box(k)}><span class="qt">${RIGHT[k]}の証書<span class="opt2">${esc(to)}</span></span>${tiles(k)}` +
+      (n < MAX_FILES ? `<button type="button" class="btn o" data-add="${k}"${dis(true)}>${n ? '＋ もう1枚付ける' : '＋ PDFか写真を付ける'}</button>` : '') +
+      (!n ? '<p class="help">届いていなければ、付けなくても送れます。</p>' : list.length === 1 ? `<p class="which">曲：${esc(list[0].title)}</p>` : '<p class="which">どの曲の証書ですか？</p>' + list.map(s =>
+        `<button type="button" class="pick" role="checkbox" aria-checked="${on.includes(s.title)}" data-song="${k}" data-title="${esc(s.title)}"><span>${esc(s.title)}<small>${esc(s[k].state === SENT ? '送付済み' + (s[k].sent ? '（' + jp(s[k].sent) + '）' : '') + '・もう一度送ります' : [s.artist, MOVIE[s.type] || s.type].filter(Boolean).join('・'))}</small></span></button>`).join('')) + err(k) + '</div>';
+  }
+  if (askKnown()) {
+    const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
+    h += `<div ${box('known')}><span class="qt">サプライズムービーの曲は、お相手に内緒ですか？</span>${opt(false, 'はい、内緒です')}${opt(true, 'いいえ、お二人とも知っています')}${err('known')}</div>` +
+      (F.known === false ? '<div class="warn">ここからは送れません<p>曲名が、お相手に見えてしまいます。お相手に内緒のムービーは、ご依頼の方の<b>別の管理ID</b>から送ります。見つからなければ、管理者に知らせてください。</p></div>' : '');
+  }
+  h += c.problem ? `<div class="warn">${esc(c.problem)}<p>このままでは送れません。管理者に知らせてください。</p></div>` : `<div class="q"><span class="qt">送り先</span>${esc(c.to)}</div>`;
+  h += `<div class="q"><label class="qt" for="message">お客様への一言<span class="opt2">なくても送れます</span></label><textarea id="message" maxlength="300">${esc(F.message)}</textarea></div>` + err('all');
+  return h + `<button type="button" class="btn" data-do="review"${dis(!c.problem)}>${busy ? '確かめています…' : '内容を確認する'}</button>`;
+}
+/** 写真は長い辺 2000px の JPEG に、PDFは元のまま。付けたらすぐ預けておく（送るときに待たないように） */
+async function addFiles(k, list) {
+  error(''); let why = '';
+  const room = MAX_FILES - F[k].files.length; if (list.length > room) why = '証書は、それぞれ' + MAX_FILES + '枚までです';
+  for (const f of list.slice(0, room)) {
+    try {
+      let src;
+      if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+        if (f.size > MAX_PDF) throw new Error('「' + f.name + '」は大きすぎます。PDFは2MBまでです（大きいときは、写真に撮って付けてください）');
+        src = await new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok('data:application/pdf;base64,' + String(r.result).split(',')[1]); r.onerror = ng; r.readAsDataURL(f); });
+        if (!/base64,JVBERi0/.test(src)) throw new Error('「' + f.name + '」はPDFとして読み込めませんでした');
+      } else {
+        const url = URL.createObjectURL(f), img = new Image();
+        try { await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = url; }); } catch (e) { throw new Error('「' + f.name + '」は読み込めませんでした。写真（JPEG・PNG）かPDFを選んでください'); }
+        const z = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight)), v = document.createElement('canvas'), x = v.getContext('2d');
+        v.width = Math.round(img.naturalWidth * z); v.height = Math.round(img.naturalHeight * z);
+        x.fillStyle = '#fff'; x.fillRect(0, 0, v.width, v.height); x.drawImage(img, 0, 0, v.width, v.height); URL.revokeObjectURL(url);
+        src = v.toDataURL('image/jpeg', .85);
+      }
+      const p = { key: hex(16), src, name: f.name || '' }; F[k].files.push(p); upload(p).catch(() => {});
+    } catch (e) { why = e.message || '読み込めませんでした'; }
+  }
+  delete bad[k]; delete bad.all; if (why) bad[k] = why; draw();
+}
+const upload = p => p.up = p.up || call('yuiLicenseFile', { photoId: p.key, data: p.src }, true).catch(e => { p.up = null; throw e; });
+const allFiles = () => F.c.files.concat(F.n.files);
+/** 中身が同じ間は同じ送信番号（送り直しても、お客様に二重に届かない）。1つでも直したら新しい番号 */
+function sendId() {
+  const key = JSON.stringify([id, certs(), F.message]);
+  if (F.sendKey !== key) { F.sendKey = key; F.sendId = hex(32); }
+  return F.sendId;
+}
+const body = more => Object.assign({ id, certs: certs(), message: F.message.trim(), sendId: sendId(), knownOk: F.known === true }, more);
+function validate() {
+  bad = {}; const list = certs();
+  if (!list.length) bad.all = '証書を、どちらか1つは付けてください';
+  list.forEach(x => { if (!x.songs.length) bad[x.k] = 'どの曲の証書か、選んでください'; });
+  if (askKnown() && F.known !== true) bad.known = F.known === false ? 'お相手に内緒の曲は、ここからは送れません' : 'どちらかを選んでください';
+  const first = Object.keys(bad)[0]; if (first) { draw(); const e = $('q-' + first) || $('view').querySelector('.fieldErr'); if (e) e.scrollIntoView({ block: 'center' }); }
+  return !first;
+}
+function drawReview() {
+  const c = cust(), v = R.review, list = certs(), seen = allFiles().every(p => p.seen), ready = seen && R.checked && (!c.surprise || v.mail || R.secretOk);
+  const chk = (k, text, on) => `<label class="chk${on === false ? ' off' : ''}"><input type="checkbox" data-chk="${k}"${R[k] ? ' checked' : ''}${on === false ? ' disabled' : ''}><span>${text}</span></label>`;
+  return noteSecret(c) + (v.again.length ? `<div class="note"><b>前にも送っています。</b>${v.again.map(esc).join('、')}。もう一度送ってよいか、確かめてください。</div>` : '') +
+    `<div class="q"><span class="qt">この内容で送ります</span><p class="big">${esc(c.label)}</p><dl class="dl">` + [['送り先', v.to]].concat(list.map(x => [RIGHT[x.k], x.songs.map(t => '「' + t + '」').join('\n') + '（' + x.files.length + '枚）']), [['一言', F.message.trim() || 'なし']]).map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('') + '</dl></div>' +
+    `<div class="q"><span class="qt">証書を開いて確かめる</span>` + list.map(x => `<p class="help" style="margin:6px 0">${RIGHT[x.k]}</p>` + tiles(x.k, true)).join('') +
+    chk('checked', `全部開いて、<b>${esc(c.label)}</b>の証書で、<b>曲も合っている</b>と確かめました`, seen) + (c.surprise && !v.mail ? chk('secretOk', '送り先のグループに、<b>お相手がいない</b>と確かめました') : '') + '</div>' +
+    (seen ? '' : '<p class="help" style="text-align:center">証書を全部開くと、チェックを付けられます。</p>') +
+    `<button type="button" class="btn" data-do="send"${dis(ready)}>${busy ? '送っています…' : 'お客様に送る'}</button><button type="button" class="btn o" data-do="edit"${dis(true)}>直す</button>`;
+}
+function drawSent() {
+  return `<div class="done">✓ ${esc(sent.label)}に送りました</div><div class="q">${sent.certs.map(x => `<b>${esc(certText(x))}</b><br>`).join('')}<span class="sub">${esc(sent.to)}</span><p class="help">楽曲申請表の状況は「送付済み」になりました。</p><button type="button" class="btn red o" data-cancel="${esc(sent.sendId)}">この送信を取り消す</button></div><button type="button" class="btn" data-do="cust">お客様の画面に戻る</button>` +
+    (only ? '' : '<button type="button" class="btn o" data-do="home">一覧に戻る</button>');
+}
+function drawCancel() {
+  const c = cust(), s = c.sends.find(x => x.sendId === cancel);
+  if (!s) return '<div class="note">この送信は、もう取り消してあります。</div><button type="button" class="btn" data-do="cust">お客様の画面に戻る</button>';
+  const mail = /^メール/.test(s.to), names = s.certs.map(x => RIGHT[x.k]).join('・') + 'の証書', at = when(s.at).split(' ')[0];
+  return `<div class="q"><span class="qt">この送信を取り消しますか？</span><p class="big">${esc(c.label)}</p>${s.certs.map(x => `<p class="big">${esc(certText(x))}</p>`).join('')}<p class="help">・送った証書のリンクは、開けなくなります<br>・申請の状況は、送る前に戻ります<br>・${mail ? 'メールで' : 'グループLINEに'}、次のお知らせを送ります</p>` +
+    `<p class="say">${at === jp(D.today) ? '先ほど' : esc(at) + 'に'}お送りした${esc(names)}は、こちらの手違いでした。恐れ入りますが、お使いにならずにお待ちください。あらためてお送りいたします。</p></div>` +
+    (mail ? '<div class="warn">メールに付けた証書は、お客様のもとに残ります</div>' : '') +
+    `<button type="button" class="btn red" data-do="cancel"${dis(true)}>${busy ? '取り消しています…' : '取り消して、お知らせを送る'}</button><button type="button" class="btn o" data-do="back"${dis(true)}>やめる</button>`;
+}
+function draw() {
+  if (!D) return;
+  if (step !== 'home' && !cust()) { step = 'home'; F = R = null; }
+  const f = document.activeElement, fid = f && f.id;
+  $('who').textContent = only ? D.staff + 'さん' : ''; // Sensツールの中では、名前はホームにだけ出す
+  $('back').classList.toggle('hidden', step === 'home' || (only && step === 'cust'));
+  $('toHome').classList.toggle('hidden', !!only || step !== 'home');
+  $('view').innerHTML = { home: drawHome, cust: drawCust, form: drawForm, review: drawReview, sent: drawSent, cancel: drawCancel }[step]();
+  if (fid && $(fid) && $(fid) !== document.activeElement) $(fid).focus();
+}
+
+/* ---------------- 証書を見る ---------------- */
+function see(p) {
+  const pdf = isPdf(p), inline = pdf && navigator.pdfViewerEnabled && matchMedia('(hover:hover) and (pointer:fine)').matches, done = () => { if (!p.seen) { p.seen = true; if (step === 'review') draw(); } }; // パソコンはその場で、スマホは別の画面で開く
+  $('viewImg').classList.toggle('hidden', pdf); $('viewZoom').classList.toggle('hidden', pdf); $('viewPdf').classList.toggle('hidden', !inline); $('viewOpen').classList.toggle('hidden', !pdf || inline);
+  const bytes = () => Uint8Array.from(atob(p.src.split(',')[1]), c => c.charCodeAt(0));
+  if (pdf) { p.url = p.url || URL.createObjectURL(new Blob([bytes()], { type: 'application/pdf' })); $('viewOpen').href = p.url; if (inline) $('viewPdf').src = p.url; }
+  else $('viewImg').src = p.src;
+  let app = false; try { app = !!(navigator.standalone || parent.navigator.standalone); } catch (e) {}
+  const f = pdf && app && window.File ? new File([bytes()], (p.name || '証書').replace(/\.pdf$/i, '') + '.pdf', { type: 'application/pdf' }) : null; // iPhoneのホーム画面から開いたときは別の画面を出せないので、共有の画面で中身を見せる
+  $('viewOpen').onclick = ev => { if (f && navigator.canShare && navigator.canShare({ files: [f] })) { ev.preventDefault(); navigator.share({ files: [f] }).catch(() => {}); } done(); };
+  if (!pdf || inline) done();
+  zoom(false); $('viewer').showModal();
+}
+function zoom(on) { $('viewImg').classList.toggle('big', on); $('viewZoom').textContent = on ? '全体を見る' : '拡大'; }
+$('viewZoom').onclick = $('viewImg').onclick = () => zoom(!$('viewImg').classList.contains('big'));
+$('viewClose').onclick = () => $('viewer').close();
+
+/* ---------------- 動かす ---------------- */
+const open = x => { id = x; F = R = null; toast = ''; saved = ''; go('cust'); };
+const DO = {
+  home: () => { F = R = sent = null; toast = ''; go(only ? 'cust' : 'home'); },
+  cust: () => { F = R = sent = null; toast = ''; saved = ''; go('cust'); },
+  form: () => { const one = k => ({ files: [], songs: picks(k).length === 1 ? [picks(k)[0].title] : unsent(k) }); F = { c: one('c'), n: one('n'), message: '', known: null }; R = null; go('form'); }, // はじめは、まだ送っていない曲を全部選んでおく
+  review: () => { if (validate()) work(async () => {
+    const r = await call('yuiLicenseSend', body({ check: true }), true);
+    if (r.review) { R = { review: r.review }; step = 'review'; } else finish((cust() || {}).to, r); // 前に押したときに、もう送れていた
+    scrollTo(0, 0);
+  }); },
+  edit: () => go('form'),
+  send: () => work(async () => {
+    const send = async () => { await Promise.all(allFiles().map(upload)); return call('yuiLicenseSend', body({ checked: R.checked === true, secretOk: R.secretOk === true })); };
+    let r = await send();
+    if (r.missing) { allFiles().forEach(p => { if (r.missing.includes(p.key)) p.up = null; }); r = await send(); } // 預けてから日がたって消えた
+    if (r.missing) throw new Error('証書を送れませんでした。もう一度「お客様に送る」を押してください（二重には届きません）');
+    finish(R.review.to, r); scrollTo(0, 0);
+  }),
+  cancel: () => work(async () => { const label = cust().label; await call('yuiLicenseCancel', { id, sendId: cancel }); F = R = sent = null; step = 'cust'; saved = ''; toast = label + 'への送信を取り消しました'; scrollTo(0, 0); }),
+  back: () => { step === 'review' ? go('form') : step === 'cancel' ? go(sent ? 'sent' : 'cust') : step === 'cust' ? DO.home() : DO.cust(); }
+};
+function finish(to, r) { if (r && r.customers) setData(r); sent = { label: cust().label, certs: certs(), to, sendId: F.sendId }; F = R = null; step = 'sent'; }
+let addTo = '';
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled || busy) return;
+  const s = b.dataset;
+  if (s.open) open(s.open);
+  else if (s.add) { addTo = s.add; $('file').value = ''; $('file').click(); }
+  else if (s.see) see(F[s.see[0]].files[Number(s.see.slice(1))]);
+  else if (s.drop) { F[s.drop[0]].files.splice(Number(s.drop.slice(1)), 1); draw(); }
+  else if (s.song) { const now = F[s.song].songs; F[s.song].songs = now.includes(s.title) ? now.filter(t => t !== s.title) : now.concat(s.title); delete bad[s.song]; draw(); }
+  else if (s.known) { F.known = s.known === 'true'; delete bad.known; draw(); }
+  else if (s.cancel) { cancel = s.cancel; go('cancel'); }
+  else if (s.do) DO[s.do]();
+});
+$('file').addEventListener('change', e => { const list = [...e.target.files]; if (F && addTo && list.length) addFiles(addTo, list); });
+$('view').addEventListener('change', e => { if (e.target.dataset.set) save(e.target); });
+$('view').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'message') F.message = t.value;
+  if (t.dataset.chk) { R[t.dataset.chk] = t.checked; draw(); }
+});
+// パソコン：ファイルを、著作権・著作隣接権の枠の上に置いても付けられる
+['dragover', 'drop'].forEach(ev => document.addEventListener(ev, e => {
+  if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault(); if (ev !== 'drop' || step !== 'form' || busy) return;
+  const box = e.target.closest && e.target.closest('#q-c, #q-n'); if (box) addFiles(box.id.slice(2), [...e.dataTransfer.files]);
+}));
+$('back').addEventListener('click', () => { if (!busy) DO.back(); });
+// 前回の一覧（この端末だけに残す・7日）をすぐ出し、裏で最新にする。送れるかどうかは、送るときに管理表が確かめる
+const begin = () => { if (only && step === 'home' && D.customers[0]) { id = D.customers[0].id; step = 'cust'; } draw(); };
+let shownAt = false, fresh = false;
+try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.at < 7 * 864e5 && (!only || c.d.customers.some(x => x.id === only))) { D = c.d; D.today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); begin(); shownAt = true; } } catch (e) {}
+if (!shownAt) call('yuiLicenseHome', null, true).then(d => { if (d.none || fresh || shownAt) return; D = d; begin(); shownAt = true; }, () => {}); // この端末で初めて：サーバーが覚えている一覧を先に出す
+const calm = () => !busy && !saving && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName); // 入力の途中なら、画面は描き直さない
+call('yuiLicenseInfo').then(() => { fresh = true; if (!shownAt) { shownAt = true; return begin(); } if (calm()) draw(); },
+  e => { fresh = true; if (/使えません/.test(e.message) || !shownAt) { try { localStorage.removeItem(CACHE); } catch (x) {} D = F = null; $('view').innerHTML = ''; } error(e.message); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('yui-sens-sw.js', { scope: './yui-license.html' }).catch(() => {});
+// 開いたままにして戻ってきたら、一覧を新しくする
+document.addEventListener('visibilitychange', () => { if (!document.hidden && D && (step === 'home' || step === 'cust') && calm()) call('yuiLicenseInfo').then(() => { if (calm()) draw(); }, () => {}); });
+</script>
+</body>
+</html>

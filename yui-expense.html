@@ -35,6 +35,7 @@
   #mark { width:34px; height:34px; } .who { margin-left:auto; }
   .tools { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .tool { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:96px; padding:10px 6px; font-size:17px; font-weight:700; line-height:1.35; color:var(--main); background:var(--card); border:1px solid var(--main); border-radius:8px; text-decoration:none; } .tool.main { color:#fff; background:var(--main); }
+  .tools.three .tool.main { grid-column:1 / -1; flex-direction:row; gap:10px; min-height:72px; }
   .tool svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   #list h2 { font-size:16px; margin:26px 4px 0; } #list .empty { padding:20px 0; }
   .month { display:flex; justify-content:space-between; font-size:15px; font-weight:700; margin:8px 4px; } summary.month { min-height:44px; align-items:center; margin:0 4px; cursor:pointer; list-style:none; } summary.month::-webkit-details-marker { display:none; } summary.month span:first-child:after { content:"▼"; font-size:11px; color:var(--main); margin-left:8px; } details[open] > summary.month span:first-child:after { content:"▲"; }
@@ -123,7 +124,7 @@
   .cash { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:12px 0 0; } .cash p { margin:0; font-size:14px; color:var(--sub); } .cash .left { display:flex; justify-content:space-between; align-items:baseline; font-size:16px; font-weight:700; color:var(--text); } .cash .left b { font-size:20px; font-variant-numeric:tabular-nums; } .cash .low { color:var(--accent); font-weight:700; }
   .todo { background:#fff7e0; border:1px solid #e3c25c; border-radius:8px; margin:12px 0 0; padding:12px 14px; } .todo h2 { font-size:16px; margin:0; } .todo .t { border-top:1px solid #e3c25c; margin-top:10px; padding-top:10px; font-weight:700; } .todo .t span { font-weight:400; } .todo .acts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; } .todo .acts button { min-height:48px; font-size:16px; font-weight:700; border-radius:6px; border:1px solid var(--main); color:var(--main); background:#fff; } .todo .acts button:first-child { color:#fff; background:var(--main); }
   .entry .body { padding:12px 14px 10px; } .entry .acts.one { grid-template-columns:1fr; }
-  /* 「動画を送信」：同じ画面の上に重ねて開く */
+  /* 「動画を送信」「証書を送信」：同じ画面の上に重ねて開く */
   #video { position:fixed; inset:0; z-index:20; padding-top:env(safe-area-inset-top); background:var(--card); } #video iframe { display:block; width:100%; height:100%; border:0; background:var(--bg); } html.video { overflow:hidden; }
   /* ホーム画面への置き方 */
   .addHome { background:var(--card); border:1px solid var(--line); border-radius:8px; margin:24px 0 0; } .addHome summary { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 14px; font-weight:700; cursor:pointer; list-style:none; } .addHome summary::-webkit-details-marker { display:none; }
@@ -154,6 +155,7 @@
     <div class="tools">
       <button type="button" class="tool main" onclick="openForm(null)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-2.4-1.8L14.300 21 12 19.200 9.700 21l-2.300-1.800L5 21zM9 8h6M9 12h6"/></svg>経費を入力</button>
       <a class="tool" id="toDelivery" href="yui-delivery.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9v6l5-3z"/></svg>動画を送信</a>
+      <a class="tool hidden" id="toLicense" href="yui-license.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>証書を送信</a>
     </div>
     <div class="msg" id="homeMsg" role="alert"></div>
     <div id="problems"></div>
@@ -192,7 +194,7 @@ if (q.get('id') || q.get('openExternalBrowser')) try { // お客様を選んだU
 } catch (e) {}
 else if (history.state && history.state.id) q.set('id', history.state.id);
 const $ = id => document.getElementById(id);
-$('toDelivery').href = 'yui-delivery.html?' + new URLSearchParams(auth); // 番号・署名は同じ
+$('toDelivery').href = 'yui-delivery.html?' + new URLSearchParams(auth); $('toLicense').href = 'yui-license.html?' + new URLSearchParams(auth); // 番号・署名は同じ
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yen = n => '¥' + Number(n || 0).toLocaleString('ja-JP');
 const MAX_PHOTOS = 10, DRAFT = 'yui-expense-draft:' + auth.u;
@@ -266,6 +268,7 @@ function redraw() { const y = scrollY; drawHome($('toast').textContent); scrollT
 // 一覧
 function drawHome(message) {
   $('who').textContent = D.staff + ' さん';
+  $('toLicense').classList.toggle('hidden', !D.license); document.querySelector('.tools').classList.toggle('three', !!D.license); // 楽曲の申請をする人だけ
   $('toast').textContent = message || ''; $('toast').classList.toggle('hidden', !message);
   const by = {};
   D.entries.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(e => { const k = e.date.slice(0, 7); (by[k] = by[k] || []).push(e); });
@@ -862,7 +865,7 @@ const ready = openKept();
 })();
 // 次からはページそのものも、この端末に置いたものをすぐ開く（裏で新しくする）
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  ['yui-expense.html', 'yui-delivery.html'].forEach(x => navigator.serviceWorker.register('yui-sens-sw.js', { scope: './' + x }).catch(() => {}));
+  ['yui-expense.html', 'yui-delivery.html', 'yui-license.html'].forEach(x => navigator.serviceWorker.register('yui-sens-sw.js', { scope: './' + x }).catch(() => {}));
   navigator.serviceWorker.addEventListener('message', e => { // ページが新しくなった：一覧を見ているだけなら、すぐ新しいものに替える
     let at = 0; try { at = Number(sessionStorage.getItem('yui-new')); } catch (x) {}
     if (e.data !== 'yui-new' || Date.now() - at < 6e4 || V.open || $('home').classList.contains('hidden') || document.querySelector('#home button[disabled]')) return;
@@ -879,35 +882,39 @@ document.addEventListener('visibilitychange', () => {
   else if (past > 6e4) refresh(); // 出ている一覧はそのまま、裏で新しくする
 });
 
-/* 「動画を送信」は、ページを移らずにこの画面の中で開く。iPhoneのホーム画面のアイコンは、置いたページだけをアプリとして扱い、
+/* 「動画を送信」「証書を送信」は、ページを移らずにこの画面の中で開く。iPhoneのホーム画面のアイコンは、置いたページだけをアプリとして扱い、
    別のページへ移ると上にURLの出る簡易ブラウザになる（読み込みもやり直しになる）。先に裏で読んでおくので、押すとすぐ出る */
-const V = { frame: null, at: 0, open: false };
-const videoDoc = () => { try { return V.frame.contentDocument; } catch (e) { return null; } };
-function loadVideo() {
-  if (V.frame) V.frame.remove();
-  const f = V.frame = document.createElement('iframe'); f.title = '動画を送信する'; V.at = 0;
+const V = { open: '' }, FRAMES = { toDelivery: { title: '動画を送信する', frame: null, at: 0 }, toLicense: { title: '証書を送信する', frame: null, at: 0 } }; // V.open：今開いているほうのボタン
+const pageIn = k => { try { return FRAMES[k].frame.contentDocument; } catch (e) { return null; } };
+function loadPage(k) {
+  const x = FRAMES[k]; if (x.frame) x.frame.remove();
+  const f = x.frame = document.createElement('iframe'); f.title = x.title; x.at = 0; f.classList.toggle('hidden', V.open !== k);
   f.addEventListener('load', () => {
-    const d = videoDoc(), home = d && d.getElementById('toHome'); V.at = Date.now(); if (!home) return;
+    const d = pageIn(k), home = d && d.getElementById('toHome'); x.at = Date.now(); if (!home) return;
     d.head.insertAdjacentHTML('beforeend', '<style>header{padding-top:0!important}</style>'); // 画面の上の余白は、外側で空けている
-    home.addEventListener('click', e => { e.preventDefault(); closeVideo(); });
+    home.addEventListener('click', e => { e.preventDefault(); closePage(); });
   });
-  f.src = $('toDelivery').href; $('video').append(f);
+  f.src = $(k).href; $('video').append(f);
 }
-function showVideo(on) { V.open = on; $('video').classList.toggle('hidden', !on); document.documentElement.classList.toggle('video', on); document.querySelectorAll('body > header, body > main').forEach(x => { x.inert = on; }); }
-function openVideo() {
-  const d = V.frame && videoDoc(), lost = V.at && !(d && d.getElementById('toHome')), failed = d && d.querySelector('#msg.err') && !d.querySelector('#view > *');
-  if (!V.frame || lost || failed) loadVideo();
-  else if (V.at && Date.now() - V.at > 2e4) { V.at = Date.now(); d.dispatchEvent(new Event('visibilitychange')); } // 出ている一覧はそのまま、裏で新しくする
-  showVideo(true);
+function showPage(k) {
+  V.open = k; Object.keys(FRAMES).forEach(x => { if (FRAMES[x].frame) FRAMES[x].frame.classList.toggle('hidden', x !== k); });
+  $('video').classList.toggle('hidden', !k); document.documentElement.classList.toggle('video', !!k); document.querySelectorAll('body > header, body > main').forEach(x => { x.inert = !!k; });
 }
-function closeVideo() { showVideo(false); if (history.state && history.state.video) history.back(); }
-$('toDelivery').addEventListener('click', e => {
+function openPage(k) {
+  const x = FRAMES[k], d = x.frame && pageIn(k), lost = x.at && !(d && d.getElementById('toHome')), failed = d && d.querySelector('#msg.err') && !d.querySelector('#view > *');
+  if (!x.frame || lost || failed) loadPage(k);
+  else if (x.at && Date.now() - x.at > 2e4) { x.at = Date.now(); d.dispatchEvent(new Event('visibilitychange')); } // 出ている一覧はそのまま、裏で新しくする
+  showPage(k);
+}
+function closePage() { showPage(''); if (history.state && history.state.video) history.back(); }
+Object.keys(FRAMES).forEach(k => $(k).addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey) return; // パソコンで別のタブに開くとき
   e.preventDefault(); if (V.open) return;
-  history.pushState(Object.assign({}, history.state, { video: 1 }), ''); openVideo(); // 「戻る」でも一覧に戻れるように
-});
-addEventListener('popstate', e => { const on = !!(e.state && e.state.video); if (on !== V.open) on ? openVideo() : showVideo(false); });
-if (auth.u) { if (history.state && history.state.video) openVideo(); else if (!q.get('id')) ready.then(() => setTimeout(() => { if (!V.frame) loadVideo(); }, 300)); }
+  history.pushState(Object.assign({}, history.state, { video: k }), ''); openPage(k); // 「戻る」でも一覧に戻れるように
+}));
+const openIn = state => { const k = state && state.video; return FRAMES[k] ? k : k ? 'toDelivery' : ''; }; // 前のページのまま残った 1 は「動画を送信」
+addEventListener('popstate', e => { const k = openIn(e.state); if (k !== V.open) k ? openPage(k) : showPage(''); });
+if (auth.u) { if (openIn(history.state)) openPage(openIn(history.state)); else if (!q.get('id')) ready.then(() => setTimeout(() => ['toDelivery'].concat(D && D.license ? 'toLicense' : []).forEach(k => { if (!FRAMES[k].frame) loadPage(k); }), 300)); }
 
 // スマホのブラウザで開いているときだけ、ホーム画面への置き方を出す
 (() => {

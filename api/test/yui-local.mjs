@@ -412,6 +412,34 @@ check('アンケート：管理表へ送る仕事（種類・評価は数字・�
   globalThis.fetch = f0;
 }
 
+// ───── 楽曲の証書（yui-license.html。URLの番号・署名は経費入力と同じ） ─────
+{
+  const u = 'ce'.repeat(8), sig = x => nodeCrypto.createHmac('sha256', env.YUI_KEY).update(x).digest('hex').slice(0, 32), xs = sig('expense:' + u), au = { u, s: xs }, f0 = globalThis.fetch;
+  let reply = { ok: true, data: { staff: '片山', choices: { c: ['JASRAC'] }, customers: [{ id: cid, label: '版1' }] } }; asked.length = 0;
+  globalThis.fetch = async (url, o) => { asked.push(JSON.parse(o.body)); if (reply === 'down') throw new Error('timeout'); return { status: 200, text: async () => JSON.stringify(reply) }; };
+  const FNS = ['yuiLicenseHome', 'yuiLicenseInfo', 'yuiLicenseSave', 'yuiLicenseFile', 'yuiLicenseSend', 'yuiLicenseCancel'], pdf = 'JVBERi0xLjQK', jpg = '/9j/4AAQSkZJRg==', f1 = '1'.repeat(16), f2 = '2'.repeat(16);
+  const sd = x => Object.assign({}, au, { id: cid, sendId: '2'.repeat(32), certs: [{ k: 'c', songs: [' 曲1 ', '曲2'], files: [f1, f2], x: 1 }, { k: 'n', songs: ['曲1'], files: [f1] }], message: ' どうぞ ', x: 1 }, x);
+  check('証書：署名が違えば何もできない（管理表にも聞かない）', (await Promise.all(FNS.map(fn => cerr(fn, sd({ s: csig, photoId: f1, data: 'data:application/pdf;base64,' + pdf, song: '曲1', k: 'c', state: '申請中' }))))).every(e => /使えません/.test(e)) && asked.length === 0);
+  check('証書の速い一覧：まだなければ none → 開いたあとは、すぐ返す（選択肢も）', (await callApi('yuiLicenseHome', au)).out.none === true && (await callApi('yuiLicenseInfo', au)).out.staff === '片山' && (await callApi('yuiLicenseHome', au)).out.choices.c[0] === 'JASRAC' && asked.length === 1 && asked[0].op === 'licenseInfo' && (await callApi('yuiDeliveryHome', au)).out.none === true);
+  asked.length = 0; await callApi('yuiLicenseSave', Object.assign({}, au, { id: cid, song: '曲1', k: 'n', to: '日本レコード協会', x: 1 })); await callApi('yuiLicenseSave', Object.assign({}, au, { id: cid, song: '曲1', k: 'c', state: '申請中' }));
+  check('証書：申請先・状況を変える（決めた項目だけを渡す）', JSON.stringify(asked.map(a => a.data)) === JSON.stringify([{ u, id: cid, song: '曲1', k: 'n', to: '日本レコード協会' }, { u, id: cid, song: '曲1', k: 'c', state: '申請中' }]) && /読み込み直して/.test(await cerr('yuiLicenseSave', Object.assign({}, au, { id: cid, song: '曲1', k: 'z', state: 'x' }))), JSON.stringify(asked.map(a => a.data)));
+  check('証書：JPEGとPDFだけ預かる', /送れません/.test(await cerr('yuiLicenseFile', Object.assign({}, au, { photoId: f1, data: 'data:image/png;base64,iVBORw0KGgo=' }))) && /送れません/.test(await cerr('yuiLicenseFile', Object.assign({}, au, { photoId: 'x', data: 'data:application/pdf;base64,' + pdf }))));
+  asked.length = 0; let r = (await callApi('yuiLicenseSend', sd({ check: true }))).out; check('証書：「内容を確認する」は、ファイルの中身を渡さない', asked.length === 1 && asked[0].data.check === true && asked[0].data.certs[0].files[0].data === undefined && asked[0].data.certs[0].songs.join() === '曲1,曲2', JSON.stringify(asked[0]));
+  asked.length = 0; r = (await callApi('yuiLicenseSend', sd({ checked: true }))).out; check('証書：預かっていないファイルは、ページに送り直してもらう（管理表には聞かない）', r.missing.join() === [f1, f2, f1].join() && asked.length === 0, JSON.stringify(r));
+  await callApi('yuiLicenseFile', Object.assign({}, au, { photoId: f1, data: 'data:application/pdf;base64,' + pdf })); await callApi('yuiLicenseFile', Object.assign({}, au, { photoId: f2, data: 'data:image/jpeg;base64,' + jpg }));
+  reply = { ok: true, data: { staff: '片山', customers: [{ id: cid, label: '版2' }], sent: true } }; r = (await callApi('yuiLicenseSend', sd({ checked: true }))).out;
+  check('証書：預かった中身を付けて渡す・一覧も新しくなる', r.sent && JSON.stringify(asked[0].data) === JSON.stringify({ u, id: cid, sendId: '2'.repeat(32), certs: [{ k: 'c', songs: ['曲1', '曲2'], files: [{ id: f1, data: pdf }, { id: f2, data: jpg }] }, { k: 'n', songs: ['曲1'], files: [{ id: f1, data: pdf }] }], message: 'どうぞ', check: false, checked: true, secretOk: false, knownOk: false }) && (await callApi('yuiLicenseHome', au)).out.customers[0].label === '版2', JSON.stringify(asked[0].data));
+  asked.length = 0; const ngs = [[{ id: '' }, /お客様/], [{ sendId: '1' }, /読み込み直して/], [{ certs: [] }, /証書を付けて/], [{ certs: [{ k: 'c', songs: [], files: [f1] }] }, /どの曲/], [{ certs: [{ k: 'c', songs: ['曲1'], files: [] }] }, /証書を付けて/], [{ certs: [{ k: 'c', songs: ['曲1'], files: ['../x'] }] }, /証書を付けて/]];
+  let okBad = true; for (const [x, re] of ngs) okBad = okBad && re.test(await cerr('yuiLicenseSend', sd(x))); check('証書：足りない・おかしい入力は管理表へ送らない', okBad && asked.length === 0);
+  { const os = sig('license:' + u + ':' + cid), oa = { u, only: cid, s: os }; asked.length = 0; await callApi('yuiLicenseInfo', oa); await callApi('yuiLicenseFile', Object.assign({}, oa, { photoId: f1, data: 'data:application/pdf;base64,' + pdf })); await callApi('yuiLicenseCancel', sd(oa));
+    check('証書：お客様だけのURLで開く・付ける・取り消す', asked.length === 2 && asked.every(a => a.data.only === cid) && asked[1].op === 'licenseCancel'); asked.length = 0;
+    const ng = await Promise.all([cerr('yuiLicenseInfo', { u, s: os }), cerr('yuiLicenseInfo', { u, only: 'Y-209901-001', s: os }), cerr('yuiLicenseInfo', { u, only: cid, s: sig('delivery:' + u + ':' + cid) }), cerr('yuiDeliveryInfo', oa), cerr('yuiLicenseSend', sd(Object.assign({}, oa, { id: 'Y-209901-001' }))), cerr('yuiExpenseInfo', { u, s: os })]);
+    check('証書：お客様だけのURLは、ほかのお客様・動画を送信・経費入力には使えない', ng.every(e => /使えません/.test(e)) && asked.length === 0 && /楽曲申請表の「証書を送信」/.test(await cerr('yuiLicenseInfo', { u, only: 'x', s: os })) && /撮影表の「動画を送信」/.test(await cerr('yuiDeliveryInfo', { u, only: 'x', s: os })), ng.join('／')); }
+  reply = { ok: true, data: { error: 'このURLは使えません' } }; await cerr('yuiLicenseInfo', au); check('証書の速い一覧：使えなくなったら消す', (await callApi('yuiLicenseHome', au)).out.none === true);
+  reply = 'down'; check('証書：返事がなければ、送り直しを案内', /もう一度ボタンを押して/.test(await cerr('yuiLicenseSend', sd({ checked: true }))) && /読み込めません/.test(await cerr('yuiLicenseInfo', au)));
+  globalThis.fetch = f0;
+}
+
 // ───── 初回お打合せお申込みフォームの予約の日時を変える（yuiReschedule） ─────
 env.TEST = '0'; env.YUI_URL = 'https://script.google.com/macros/s/X/exec';
 const sr = (await callApi('yuiSlots', 'TOKEN123')).out;

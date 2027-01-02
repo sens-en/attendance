@@ -39,7 +39,7 @@ export async function getFile(db, u, pid) {
 }
 export async function keepFile(c, u, pid, data) {
   const n = await c.db.prepare('SELECT COUNT(*) AS n FROM yui_exp_files WHERE u = ? AND n = 0 AND at > ?').bind(u, c.now - 864e5).first();
-  if (n.n >= FILES_PER_DAY) throw new AppError('今日送れる領収書の上限になりました。管理者へ連絡してください');
+  if (n.n >= FILES_PER_DAY) throw new AppError('今日送れるファイルの上限になりました。管理者へ連絡してください');
   await putFile(c.db, u, pid, data, c.now);
 }
 /** 写真の番号 → 預かっている中身。まだ管理表に入っていない写真は「q＋写真の番号」。なければ { id：管理表に聞く番号 } */
@@ -133,18 +133,18 @@ export async function viewInfo(c, u, max = QUICK) {
   return d;
 }
 
-/* ---------------- 動画の納品（yui-delivery.html）の一覧 ---------------- */
-// 同じ表に「d:番号」（撮影表のURLから開いたお客様1組だけのものは「d:番号:管理ID」）で覚える。送る・取り消すは、いつも管理表の返事を待つ
-const deliveryKey = (u, only) => 'd:' + u + (only ? ':' + only : '');
+/* ---------------- 動画の納品（yui-delivery.html）・楽曲の証書（yui-license.html）の一覧 ---------------- */
+// 同じ表に「d:番号」（動画）・「l:番号」（証書）で覚える。撮影表・楽曲申請表のURLから開いたお客様1組だけのものは「d:番号:管理ID」。送る・取り消すは、いつも管理表の返事を待つ
+const deliveryKey = (k, u, only) => k + ':' + u + (only ? ':' + only : '');
 /** 管理表から届いた一覧を覚える。at：その一覧の時刻（古いもので上書きしない）。changed：送った・取り消したあと（もう片方の一覧は古くなるので消す） */
-export async function keepDelivery(db, u, only, data, at, changed) {
+export async function keepDelivery(db, k, u, only, data, at, changed) {
   if (!data || !Array.isArray(data.customers)) return;
-  const d = { staff: data.staff, today: data.today, days: data.days, customers: data.customers }, key = deliveryKey(u, only);
-  await db.batch([infoSt(db, key, d, at)].concat(changed ? [db.prepare('DELETE FROM yui_exp_info WHERE u <> ?1 AND (u = ?2 OR u LIKE ?3)').bind(key, deliveryKey(u), deliveryKey(u) + ':%')] : []));
+  const d = { staff: data.staff, today: data.today, days: data.days, choices: data.choices, customers: data.customers }, key = deliveryKey(k, u, only);
+  await db.batch([infoSt(db, key, d, at)].concat(changed ? [db.prepare('DELETE FROM yui_exp_info WHERE u <> ?1 AND (u = ?2 OR u LIKE ?3)').bind(key, deliveryKey(k, u), deliveryKey(k, u) + ':%')] : []));
 }
-export async function dropDelivery(db, u, only) { await db.prepare('DELETE FROM yui_exp_info WHERE u = ?').bind(deliveryKey(u, only)).run(); }
-export async function viewDelivery(db, u, only) {
-  const row = await db.prepare('SELECT data, at FROM yui_exp_info WHERE u = ?').bind(deliveryKey(u, only)).first();
+export async function dropDelivery(db, k, u, only) { await db.prepare('DELETE FROM yui_exp_info WHERE u = ?').bind(deliveryKey(k, u, only)).run(); }
+export async function viewDelivery(db, k, u, only) {
+  const row = await db.prepare('SELECT data, at FROM yui_exp_info WHERE u = ?').bind(deliveryKey(k, u, only)).first();
   return row && Date.now() - row.at <= QUICK ? JSON.parse(row.data) : null;
 }
 

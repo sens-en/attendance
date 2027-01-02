@@ -1,4 +1,4 @@
-// Sensツール（経費入力・動画を送信）：ページを端末に置いておき、次からすぐ開く。データは入れない（ページの形だけ）
+// Sensツール（経費入力・動画を送信・証書を送信）：ページを端末に置いておき、次からすぐ開く。データは入れない（ページの形だけ）
 // 登録する範囲（scope）は1ページずつ。ほかのページには関わらない
 const PAGE = new URL(self.registration.scope).pathname, NAME = 'yui-sens:' + PAGE;
 const get = () => fetch(PAGE, { cache: 'no-cache', credentials: 'omit' }).then(r => { if (!r.ok || r.redirected) throw new Error('http ' + r.status); return r; });
