@@ -193,7 +193,7 @@ function drawReview() {
   return (c.surprise ? '<div class="note"><b>お相手に内緒のご契約です。</b>送り先のグループに、お相手が入っていないか確かめてください。</div>' : '') +
     (v.same ? `<div class="warn">${esc(v.same)}</div>` : '') +
     `<div class="q"><span class="qt">この内容で送ります</span><p class="big">${esc(c.label)}</p><p class="big">${esc(title)}</p><dl class="dl">` +
-    [['種類', again ? '修正版' : 'はじめての送信'], ['送り先', v.to], ['URL', url], ['動画の期限', F.expire === 'none' ? 'なし' : jp(F.expire)], ['確認の期限', left.length || fixing.length || (c.disc && !c.discArrived) ? '全部そろってから' + D.days + '日' : jp(v.until)], ['一言', F.message.trim() || 'なし'], ['このあと', after || '残りはありません。お客様の確認が終わると、検収済みになります']]
+    [['種類', again ? '修正版' : 'はじめての送信'], ['送り先', v.to], ['URL', url], ['動画の期限', F.expire === 'none' ? 'なし' : jp(F.expire)], ['確認の期限', left.length || fixing.length || (c.disc && !c.discArrived) ? '全部そろってから' + D.days + '日' : jp(v.until)], ['一言', F.message.trim() || 'なし'], ['このあと', after || '残りはありません。お客様の確認が終わると、「納品完了」になります']]
       .map(x => `<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('') + '</dl></div>' +
     `<div class="q"><a class="btn o" id="openVideo" style="margin-top:0" href="${esc(url)}" target="_blank" rel="noopener noreferrer">動画を開いて確かめる</a>` +
     chk('checked', `開いて、<b>${esc(c.label)}</b>の<b>${esc(title)}</b>だと確かめました`, !!R.opened) +
