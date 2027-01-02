@@ -99,7 +99,7 @@ const hex = n => [...crypto.getRandomValues(new Uint8Array(n / 2))].map(b => b.t
 const jp = d => d ? d.replace(/-/g, '/') + '(' + '日月火水木金土'[new Date(d + 'T00:00:00').getDay()] + ')' : ''; // 日付の書き方は、管理表・メール・LINEとそろえる
 const when = iso => { const x = new Date(iso); return jp(x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0')) + ' ' + x.getHours() + ':' + String(x.getMinutes()).padStart(2, '0'); };
 const CACHE = 'yui-license-cache:' + auth.u + (only && ':' + only);
-const RIGHT = { c: '著作権', n: '著作隣接権' }, SENT = '送付済み', NONE = '申請不要'; // 状況の言葉は管理表の MUSIC_SHEET.S と同じ
+const RIGHT = { c: '著作権', n: '著作隣接権' }, SENT = '証書送付済み', NG = '許諾不可', NONE = '申請不要'; // 状況の言葉は管理表の MUSIC_SHEET.S と同じ
 const MOVIE = { OP: 'オープニング', ER: 'エンドロール', PF: 'プロフィール', SP: 'サプライズ' };
 const MAX_FILES = 5, MAX_PDF = 2 * 1024 * 1024;
 
@@ -122,7 +122,6 @@ function setData(d) { D = d; try { localStorage.setItem(CACHE, JSON.stringify({ 
 const cust = () => D.customers.find(c => c.id === id);
 const error = text => { $('msg').textContent = text || ''; $('msg').className = text ? 'msg err' : 'msg'; if (text) scrollTo(0, 0); };
 const dis = ok => ok && !busy ? '' : ' disabled';
-const left = s => ['c', 'n'].filter(k => s[k].state !== SENT && s[k].state !== NONE);
 const daysTo = d => Math.round((new Date(d + 'T00:00:00Z') - new Date(D.today + 'T00:00:00Z')) / 864e5);
 const away = d => { const n = daysTo(d); return n > 0 ? 'あと' + n + '日' : n === 0 ? '今日' : Math.abs(n) + '日前'; };
 const certText = c => RIGHT[c.k] + 'の証書（' + c.songs.join('・') + '）';
@@ -134,10 +133,11 @@ async function work(fn) {
 }
 
 /* ---------------- お客様の一覧・申請の様子 ---------------- */
-const stateClass = (s, k) => s[k].state === SENT ? 'g' : s[k].state === NONE ? 'mute' : s.urgent ? 'r' : 'wait';
+const ngOf = s => s.c.state === NG || s.n.state === NG;
+const stateClass = (s, k) => s[k].state === SENT ? 'g' : s[k].state === NONE ? 'mute' : s[k].state === NG || (s.urgent && !ngOf(s)) ? 'r' : 'wait', short = v => v.replace(/^証書/, ''); // 一覧は幅がないので短く
 function drawHome() {
   const card = c => `<button type="button" class="q cust" data-open="${esc(c.id)}"><span class="top"><span>${esc(c.label)}${c.surprise ? '<em class="tag">サプライズ</em>' : ''}</span><i>›</i></span><span class="sub">挙式 ${esc(c.wedding ? jp(c.wedding) + '・' + away(c.wedding) : '未定')}・${esc(c.id)}</span>` +
-    `<span class="songs"><span class="h">曲</span><b class="h">著作権</b><b class="h">著作隣接権</b>${c.songs.map(s => `<span>${esc(s.title)}</span><b class="${stateClass(s, 'c')}">${esc(s.c.state)}</b><b class="${stateClass(s, 'n')}">${esc(s.n.state)}</b>`).join('')}</span></button>`;
+    `<span class="songs"><span class="h">曲</span><b class="h">著作権</b><b class="h">著作隣接権</b>${c.songs.map(s => `<span>${esc(s.title)}</span><b class="${stateClass(s, 'c')}">${esc(short(s.c.state))}</b><b class="${stateClass(s, 'n')}">${esc(short(s.n.state))}</b>`).join('')}</span></button>`;
   return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + (D.customers.length ? '<h2>あなたが申請担当のお客様</h2>' + D.customers.map(card).join('') : '<p class="empty">あなたが申請担当のお客様は、いまいません。<br>いるはずのときは、楽曲申請表の「申請担当」と、<br>ヒアリングシートの「楽曲」を確認してください。</p>');
 }
 const noteSecret = c => c.surprise ? '<div class="note"><b>お相手に内緒のご契約です。</b>送る前に、グループにお相手がいないか確かめてください。</div>' : '';
@@ -146,22 +146,23 @@ function drawCust() {
   return (toast ? `<div class="done" role="status">✓ ${esc(toast)}</div>` : '') + `<div class="q"><p class="big">${esc(c.label)}</p><span class="sub">挙式 ${esc([c.wedding ? jp(c.wedding) + '（' + away(c.wedding) + '）' : '未定', c.venue].filter(Boolean).join('・'))}</span></div>` + noteSecret(c) +
     `<button type="button" class="btn" data-do="form"${dis(!saving)}>証書を送る</button><h2>申請の様子</h2>` +
     c.songs.map((s, i) => `<div class="q song"><p class="name">${esc(s.title)}</p><span class="sub">${esc([s.artist, MOVIE[s.type] || s.type].filter(Boolean).join('・'))}</span>` + ['c', 'n'].map(k =>
-      `<div class="right"><p>${RIGHT[k]}${s[k].sent ? `<span>${esc(jp(s[k].sent))} に送付</span>` : ''}</p><div class="two"><label>申請先<select id="to-${i}-${k}" data-set="to" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices[k], s[k].to, true)}</select></label><label>状況<select id="st-${i}-${k}" data-set="state" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices.state, s[k].state)}</select></label></div></div>`).join('') + '</div>').join('') +
+      `<div class="right"><p>${RIGHT[k]}${s[k].sent ? `<span>${esc(jp(s[k].sent))} に送付</span>` : ''}</p><div class="two"><label>申請先<select id="to-${i}-${k}" data-set="to" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices[k], s[k].to, true)}</select></label><label>状況<select id="st-${i}-${k}" data-set="state" data-i="${i}" data-k="${k}"${dis(true)}>${opt(D.choices.state, s[k].state)}</select></label></div></div>`).join('') + `<p class="fieldErr${ngOf(s) ? '' : ' hidden'}" id="ng-${i}">この曲は使えません。お客様と相談して、曲を変えてください。曲が変わったら、この曲の状況を、2つとも「申請不要」にしてください。</p>` + '</div>').join('') +
     `<p class="saved${saving || !saved ? '' : ' ok'}" id="saved" role="status">${savedText()}</p>` +
     (c.sends.length ? '<h2>送った証書</h2>' + c.sends.map(s => `<div class="q">${s.certs.map(x => `<b>${esc(certText(x))}</b><br>` + x.files.map((u, n) => `<a class="link" style="display:inline-flex;align-items:center;margin-right:18px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${x.files.length > 1 ? n + 1 + '枚目を' : ''}開く</a>`).join('')).join('<br>')}<br><span class="sub">${esc(when(s.at))} に${esc(s.staff)}さんが送りました・${esc(s.to)}</span><button type="button" class="btn red o" data-cancel="${esc(s.sendId)}">この送信を取り消す</button></div>`).join('') : '');
 }
-const savedText = () => saving ? '保存しています…' : saved || '変えると、すぐに保存します（楽曲申請表にも入ります）。紙で渡したときは、状況を「送付済み」にしてください。';
+const savedText = () => saving ? '保存しています…' : saved || '変えると、すぐに保存します（楽曲申請表にも入ります）。紙で渡したときは、状況を「証書送付済み」にしてください。';
 const showSaved = () => { const e = $('saved'); if (!e) return; e.textContent = savedText(); e.classList.toggle('ok', !saving && !!saved); const b = $('view').querySelector('[data-do=form]'); if (b) b.disabled = !!saving || busy; };
 let chain = Promise.resolve();
 /** 申請先・状況を変えた：画面はそのまま、裏で1つずつ保存する。だめだったら元に戻す */
 function save(el) {
   const c = cust(), s = c.songs[el.dataset.i], k = el.dataset.k, f = el.dataset.set, was = Object.assign({}, s[k]), value = el.value, cid = id;
   s[k][f] = value; if (f === 'state') s[k].sent = value === SENT ? D.today : '';
+  const warn = () => { const e = step === 'cust' && id === cid && $('ng-' + el.dataset.i); if (e) e.classList.toggle('hidden', !ngOf(s)); }; warn();
   saving++; saved = ''; error(''); showSaved();
   chain = chain.then(async () => {
     let d = null;
     try { d = await call('yuiLicenseSave', { id: cid, song: s.title, k, [f]: value }, true); saved = '✓ 保存しました'; }
-    catch (e) { const now = (D.customers.find(x => x.id === cid) || { songs: [] }).songs.find(x => x.title === s.title); if (now && now[k][f] === value) now[k] = was; saved = ''; error(e.message + '（変える前に戻しました）'); }
+    catch (e) { const now = (D.customers.find(x => x.id === cid) || { songs: [] }).songs.find(x => x.title === s.title); if (now && now[k][f] === value) { now[k] = was; el.value = was[f]; warn(); } saved = ''; error(e.message + '（変える前に戻しました）'); }
     saving--;
     if (!saving && d && d.customers) setData(d);
     if (step === 'cust' && !saving && !(document.activeElement || {}).matches?.('select')) draw(); else showSaved();
@@ -169,7 +170,7 @@ function save(el) {
 }
 
 /* ---------------- 証書を送る ---------------- */
-const picks = k => cust().songs.filter(s => s[k].state !== NONE); // 申請のいらない曲は出さない
+const picks = k => cust().songs.filter(s => ![NONE, NG].includes(s[k].state)); // 申請のいらない曲・許諾が下りなかった曲は出さない
 const unsent = k => picks(k).filter(s => s[k].state !== SENT).map(s => s.title);
 const certs = () => ['c', 'n'].filter(k => F[k].files.length).map(k => ({ k, songs: picks(k).map(s => s.title).filter(t => F[k].songs.includes(t)), files: F[k].files.map(p => p.key) }));
 const askKnown = () => certs().some(x => x.songs.some(t => (cust().songs.find(s => s.title === t) || {}).secret));
@@ -187,7 +188,7 @@ function drawForm() {
     h += `<div ${box(k)}><span class="qt">${RIGHT[k]}の証書<span class="opt2">${esc(to)}</span></span>${tiles(k)}` +
       (n < MAX_FILES ? `<button type="button" class="btn o" data-add="${k}"${dis(true)}>${n ? '＋ もう1枚付ける' : '＋ PDFか写真を付ける'}</button>` : '') +
       (!n ? '<p class="help">届いていなければ、付けなくても送れます。</p>' : list.length === 1 ? `<p class="which">曲：${esc(list[0].title)}</p>` : '<p class="which">どの曲の証書ですか？</p>' + list.map(s =>
-        `<button type="button" class="pick" role="checkbox" aria-checked="${on.includes(s.title)}" data-song="${k}" data-title="${esc(s.title)}"><span>${esc(s.title)}<small>${esc(s[k].state === SENT ? '送付済み' + (s[k].sent ? '（' + jp(s[k].sent) + '）' : '') + '・もう一度送ります' : [s.artist, MOVIE[s.type] || s.type].filter(Boolean).join('・'))}</small></span></button>`).join('')) + err(k) + '</div>';
+        `<button type="button" class="pick" role="checkbox" aria-checked="${on.includes(s.title)}" data-song="${k}" data-title="${esc(s.title)}"><span>${esc(s.title)}<small>${esc(s[k].state === SENT ? SENT + (s[k].sent ? '（' + jp(s[k].sent) + '）' : '') + '・もう一度送ります' : [s.artist, MOVIE[s.type] || s.type].filter(Boolean).join('・'))}</small></span></button>`).join('')) + err(k) + '</div>';
   }
   if (askKnown()) {
     const opt = (v, t) => `<button type="button" class="pick" role="radio" aria-checked="${F.known === v}" data-known="${v}"><span>${t}</span></button>`;
@@ -250,7 +251,7 @@ function drawReview() {
     `<button type="button" class="btn" data-do="send"${dis(ready)}>${busy ? '送っています…' : 'お客様に送る'}</button><button type="button" class="btn o" data-do="edit"${dis(true)}>直す</button>`;
 }
 function drawSent() {
-  return `<div class="done">✓ ${esc(sent.label)}に送りました</div><div class="q">${sent.certs.map(x => `<b>${esc(certText(x))}</b><br>`).join('')}<span class="sub">${esc(sent.to)}</span><p class="help">楽曲申請表の状況は「送付済み」になりました。</p><button type="button" class="btn red o" data-cancel="${esc(sent.sendId)}">この送信を取り消す</button></div><button type="button" class="btn" data-do="cust">お客様の画面に戻る</button>` +
+  return `<div class="done">✓ ${esc(sent.label)}に送りました</div><div class="q">${sent.certs.map(x => `<b>${esc(certText(x))}</b><br>`).join('')}<span class="sub">${esc(sent.to)}</span><p class="help">楽曲申請表の状況は「証書送付済み」になりました。</p><button type="button" class="btn red o" data-cancel="${esc(sent.sendId)}">この送信を取り消す</button></div><button type="button" class="btn" data-do="cust">お客様の画面に戻る</button>` +
     (only ? '' : '<button type="button" class="btn o" data-do="home">一覧に戻る</button>');
 }
 function drawCancel() {
